@@ -295,7 +295,7 @@ const TemplateEditor: React.FC<{
                       type="button"
                       onClick={() => insert(variable.name)}
                       title={KIND_HINT[variable.kind]}
-                      className="rounded-full bg-white px-2.5 py-1 font-mono text-xs text-slate-700 ring-1 ring-slate-200 transition-colors hover:text-blue-700 hover:ring-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      className="rounded-control bg-white px-2.5 py-1 font-mono text-xs text-slate-700 ring-1 ring-slate-200 transition-colors hover:text-blue-700 hover:ring-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     >
                       {variable.name}
                     </button>
@@ -551,14 +551,14 @@ const TemplateEditor: React.FC<{
                 <button
                   type="button"
                   onClick={() => setConfirmClose(false)}
-                  className="rounded-full bg-white px-3.5 py-2 font-medium text-amber-800 ring-1 ring-amber-200 transition-colors hover:bg-amber-100/60"
+                  className="rounded-control bg-white px-3.5 py-2 font-medium text-amber-800 ring-1 ring-amber-200 transition-colors hover:bg-amber-100/60"
                 >
                   Keep editing
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-full bg-amber-600 px-3.5 py-2 font-medium text-white transition-colors hover:bg-amber-700"
+                  className="rounded-control bg-amber-600 px-3.5 py-2 font-medium text-white transition-colors hover:bg-amber-700"
                 >
                   Discard
                 </button>

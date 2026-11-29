@@ -87,7 +87,7 @@ const Action: React.FC<{ label: string; icon: LucideIcon; onClick: () => void }>
     onClick={onClick}
     aria-label={label}
     title={label}
-    className="grid size-9 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-800"
+    className="grid size-9 place-items-center rounded-control bg-white text-slate-500 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-800"
   >
     <Icon size={15} />
   </button>
@@ -176,7 +176,7 @@ const AuthorityPanel: React.FC<Props> = ({ customer }) => {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
         >
           <UserCog size={14} />
           Add Decision-Maker
@@ -357,7 +357,7 @@ const AuthorityPanel: React.FC<Props> = ({ customer }) => {
                     <button
                       type="button"
                       onClick={() => restanding(row, 'Active')}
-                      className="rounded-full bg-white px-3.5 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+                      className="rounded-control bg-white px-3.5 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
                     >
                       Put back in force
                     </button>

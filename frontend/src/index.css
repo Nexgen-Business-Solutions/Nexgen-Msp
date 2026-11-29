@@ -3,6 +3,8 @@
 @import "./theme/tokens.css";
 
 @theme {
+  /* inputs and buttons: rounded, but well short of a pill */
+  --radius-control: 9px;
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
@@ -180,16 +182,16 @@ body {
 /* DeployOps-style building blocks. Soft grey inputs, rounded-full buttons in the accent colour. */
 @layer components {
   .ui-input {
-    @apply w-full rounded-md border-0 bg-zinc-100/80 px-4 py-3 text-[15px] text-ink transition placeholder:text-zinc-400 focus:bg-white focus:ring-1 focus:ring-brand-500 focus:outline-hidden disabled:opacity-60;
+    @apply w-full rounded-control border-0 bg-zinc-100/80 px-4 py-3 text-[15px] text-ink transition placeholder:text-zinc-400 focus:bg-white focus:ring-1 focus:ring-brand-500 focus:outline-hidden disabled:opacity-60;
   }
   .ui-label {
     @apply mb-1.5 block text-[13px] font-medium text-zinc-600;
   }
   .ui-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-6 py-3 text-[15px] font-medium text-white transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-control bg-brand-500 px-6 py-3 text-[15px] font-medium text-white transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .ui-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-zinc-100 px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-control bg-zinc-100 px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .ui-link {
     @apply font-medium text-brand-600 transition-colors hover:text-brand-700;

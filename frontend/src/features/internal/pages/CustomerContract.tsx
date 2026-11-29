@@ -129,9 +129,9 @@ const FACT_ICON: Record<string, LucideIcon> = {
 
 // DeployOps buttons: the accent for the one thing a panel is for, white and ringed for the rest
 const primary =
-  'inline-flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60';
 const secondary =
-  'inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
+  'inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
 
 // cells line up with the panel's padding at both ends of a row
 const td = 'px-4 py-3 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
@@ -1055,7 +1055,7 @@ export default function CustomerContract() {
             type="date"
             value={heldOn}
             onChange={(event) => setHeldOn(event.target.value)}
-            className="mt-1 h-10 w-full rounded-md border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500"
+            className="mt-1 h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500"
           />
         </label>
       </ConfirmModal>

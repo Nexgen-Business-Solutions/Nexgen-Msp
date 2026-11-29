@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as internal from '@/lib/api/internal';
-import { Eye, Laptop, Plus, SearchX, UserMinus, UserRound, Users } from 'lucide-react';
-import KpiCard from '@/shared/components/KpiCard';
-import RowActionsMenu from '@/shared/components/RowActionsMenu';
+import { ChevronRight, Plus, SearchX, UserRound } from 'lucide-react';
 import TablePagination from '@/shared/components/TablePagination';
 import FilterBar, { type FilterState } from '@/shared/components/FilterBar';
 import ColumnsModal from '@/shared/components/ColumnsModal';
@@ -15,37 +13,57 @@ import NewUserModal from '../components/NewUserModal';
 import { useUserFilterOptions, useUserFilters, useUserList, useUserStats } from '../hooks/useUsers';
 
 const COVERAGE_OPTIONS = [
-  { value: 'no_device', label: 'No device', description: 'Active users with no active device' },
-  {
-    value: 'no_personal_service',
-    label: 'No personal service',
-    description: 'Active users holding nothing of their own',
-  },
-  {
-    value: 'no_service',
-    label: 'Device with no current service',
-    description: 'Active users holding an active Device with no current Device-scoped service',
-  },
+  { value: 'no_device', label: 'No device', description: 'Active, but holds no device' },
+  { value: 'no_personal_service', label: 'No service of their own', description: 'Active, with no personal service' },
+  { value: 'no_service', label: 'Device without a service', description: 'Holds a device that has no service on it' },
   {
     value: 'disabled_with_personal_services',
-    label: 'Disabled with personal services',
-    description: 'Disabled or archived people with open User-scoped services.',
+    label: 'Disabled, still has services',
+    description: 'Disabled or archived, but personal services are still open',
   },
   {
     value: 'disabled_holding_device',
-    label: 'Disabled user still holds a Device',
-    description:
-      'The person is disabled or archived, but a current Device Holder period is still open.',
+    label: 'Disabled, still has a device',
+    description: 'Disabled or archived, but still recorded as holding a device',
   },
-  {
-    value: 'open_requests',
-    label: 'Open requests',
-    description: 'Somebody is already working on them',
-  },
+  { value: 'open_requests', label: 'Has open requests', description: 'A request for them is in progress' },
   {
     value: 'needs_attention',
     label: 'Needs attention',
-    description: 'A missing serial, or a disabled person with open personal services',
+    description: 'A missing serial number, or disabled with open personal services',
+  },
+];
+
+type View = {
+  id: string;
+  label: string;
+  status: string;
+  coverage: string;
+  count?: keyof internal.UserStats;
+  /** a count above zero here is something to clear up, not just a number */
+  alert?: boolean;
+};
+
+// the handful of cuts people reach for, one click each, instead of cards and a filter sheet
+const VIEWS: View[] = [
+  { id: 'all', label: 'Everyone', status: '', coverage: '' },
+  { id: 'active', label: 'Active', status: 'Active', coverage: '', count: 'active_users' },
+  { id: 'no_device', label: 'No device', status: '', coverage: 'no_device', count: 'without_device' },
+  {
+    id: 'disabled_services',
+    label: 'Disabled, still has services',
+    status: '',
+    coverage: 'disabled_with_personal_services',
+    count: 'disabled_with_personal_services',
+    alert: true,
+  },
+  {
+    id: 'disabled_device',
+    label: 'Disabled, still has a device',
+    status: '',
+    coverage: 'disabled_holding_device',
+    count: 'disabled_holding_device',
+    alert: true,
   },
 ];
 
@@ -76,6 +94,7 @@ export default function UsersList() {
   const rows = list.data?.rows ?? [];
   const labels = Object.fromEntries(INTERNAL_USER_LIST.columns.map((column) => [column.key, column.label]));
   const span = shown.length + 1;
+  const open = (row: UserRow) => navigate(`/msp/users/${row.name}`);
 
   const count = (value: number, tone: string) => (
     <span
@@ -177,56 +196,47 @@ export default function UsersList() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          icon={Users}
-          accent="blue"
-          label="Active users"
-          value={stats.data?.active_users ?? 0}
-          caption="People currently in service"
-          loading={stats.isLoading}
-          onView={() => patch({ status: 'Active', coverage: '' })}
-          viewLabel="Show active users"
-        />
-        <KpiCard
-          icon={Laptop}
-          accent="indigo"
-          label="Without a device"
-          value={stats.data?.without_device ?? 0}
-          caption="Active users with no active device"
-          loading={stats.isLoading}
-          onView={() => patch({ coverage: 'no_device', status: '' })}
-          viewLabel="Show users without a device"
-        />
-        <KpiCard
-          icon={UserMinus}
-          tone="alert"
-          accent="slate"
-          label="Disabled with personal services"
-          value={stats.data?.disabled_with_personal_services ?? 0}
-          caption="Disabled or archived people with open User-scoped services"
-          loading={stats.isLoading}
-          onView={() => patch({ coverage: 'disabled_with_personal_services', status: '' })}
-          viewLabel="Show disabled people with personal services"
-        />
-        <KpiCard
-          icon={Laptop}
-          tone="alert"
-          accent="slate"
-          label="Disabled user still holds a Device"
-          value={stats.data?.disabled_holding_device ?? 0}
-          caption="A current Device Holder period is still open"
-          loading={stats.isLoading}
-          onView={() => patch({ coverage: 'disabled_holding_device', status: '' })}
-          viewLabel="Show disabled people still holding a Device"
-        />
-      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1" aria-label="Quick views">
+          {VIEWS.map((view) => {
+            const selected = filters.status === view.status && filters.coverage === view.coverage;
+            const value = view.count ? stats.data?.[view.count] : undefined;
 
-      <div className="flex justify-end">
+            return (
+              <button
+                key={view.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => patch({ status: view.status, coverage: view.coverage })}
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-3.5 py-2 text-sm font-medium transition-colors ${
+                  selected
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {view.label}
+                {value !== undefined && (
+                  <span
+                    className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                      selected
+                        ? 'bg-white/20 text-white'
+                        : view.alert && value > 0
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {value}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <button
           type="button"
           onClick={() => setNewUserOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
         >
           <Plus size={15} />
           New user
@@ -236,8 +246,9 @@ export default function UsersList() {
       <FilterBar
         values={filters as unknown as FilterState}
         search={filters.search}
-        searchPlaceholder="Search name, username, email, department, hostname or serial…"
-        subtitle="Narrow the user register."
+        searchPlaceholder="Search by name, email, device or serial number"
+        subtitle="Narrow the list further."
+        inline={['customer', 'department']}
         onSearch={(value) => patch({ search: value })}
         onApply={(values) =>
           patch({
@@ -249,7 +260,6 @@ export default function UsersList() {
           })
         }
         onClear={clear}
-        onRefresh={() => list.refetch()}
         onExport={() => setPicking(true)}
         onColumns={() => setChoosingColumns(true)}
         fields={[
@@ -276,16 +286,16 @@ export default function UsersList() {
           },
           {
             key: 'service',
-            label: 'Subscribed service',
+            label: 'Service',
             kind: 'select',
             allLabel: 'Any service',
             options: options.data?.services ?? [],
           },
           {
             key: 'coverage',
-            label: 'Coverage',
+            label: 'Situation',
             kind: 'select',
-            allLabel: 'Any coverage',
+            allLabel: 'Any situation',
             options: COVERAGE_OPTIONS,
           },
         ]}
@@ -333,7 +343,14 @@ export default function UsersList() {
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-50 text-slate-400 ring-1 ring-slate-200">
                         <SearchX className="size-[18px]" strokeWidth={1.75} />
                       </span>
-                      No user matches these filters.
+                      No one matches.
+                      <button
+                        type="button"
+                        onClick={clear}
+                        className="font-medium text-blue-600 transition-colors hover:text-blue-700"
+                      >
+                        Clear search and filters
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -344,30 +361,20 @@ export default function UsersList() {
                 rows.map((row) => (
                   <tr
                     key={row.name}
-                    onClick={() => navigate(`/msp/users/${row.name}`)}
-                    className="cursor-pointer transition-colors hover:bg-slate-50/80"
+                    tabIndex={0}
+                    onClick={() => open(row)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') open(row);
+                    }}
+                    className="group cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none"
                   >
                     {shown.map((key) => cell(key, row))}
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex justify-end">
-                        <RowActionsMenu
-                          actions={[
-                            {
-                              label: 'View profile',
-                              icon: Eye,
-                              onClick: () => navigate(`/msp/users/${row.name}`),
-                            },
-                            {
-                              label: 'Their devices',
-                              icon: Laptop,
-                              onClick: () =>
-                                navigate(
-                                  `/msp/devices?q=${encodeURIComponent(row.full_name)}`
-                                ),
-                            },
-                          ]}
-                        />
-                      </div>
+                    <td className="w-8 px-2 py-3 text-right">
+                      <ChevronRight
+                        size={16}
+                        aria-hidden
+                        className="text-slate-300 transition-colors group-hover:text-slate-500"
+                      />
                     </td>
                   </tr>
                 ))}

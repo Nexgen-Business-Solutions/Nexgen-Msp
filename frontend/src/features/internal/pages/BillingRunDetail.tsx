@@ -838,7 +838,7 @@ const LineRow = ({
               if (next !== line.discount_percent) onDiscount(next);
             }}
             placeholder="0"
-            className="h-8 w-16 rounded-md border-0 bg-slate-100/80 px-2 text-right text-sm tabular-nums outline-none transition-colors focus:bg-white focus:ring-1 focus:ring-blue-500"
+            className="h-8 w-16 rounded-control border-0 bg-slate-100/80 px-2 text-right text-sm tabular-nums outline-none transition-colors focus:bg-white focus:ring-1 focus:ring-blue-500"
           />
         ) : line.discount_percent ? (
           `${line.discount_percent}%`
@@ -866,7 +866,7 @@ const LineRow = ({
             onClick={onRemove}
             title="Take this off the run. The service itself is untouched."
             aria-label={`Remove ${line.service_name} from this run`}
-            className="rounded-full px-2.5 py-1 text-xs font-medium text-slate-500 ring-1 ring-transparent transition-colors hover:bg-red-50 hover:text-red-600 hover:ring-red-200"
+            className="rounded-control px-2.5 py-1 text-xs font-medium text-slate-500 ring-1 ring-transparent transition-colors hover:bg-red-50 hover:text-red-600 hover:ring-red-200"
           >
             Remove
           </button>

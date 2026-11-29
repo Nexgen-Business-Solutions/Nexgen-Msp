@@ -233,7 +233,7 @@ const EffectiveDateModal: React.FC<Props> = ({
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 aria-label="Reason"
-                className={inputClass.replace('rounded-md', 'rounded-xl')}
+                className={inputClass.replace('rounded-control', 'rounded-xl')}
               />
               <p className="mt-1 text-[11px] text-slate-500">
                 Explain why this Device goes to somebody else than requested.

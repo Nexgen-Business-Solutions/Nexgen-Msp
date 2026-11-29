@@ -13,7 +13,7 @@ const AppHeader: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) => (
           type="button"
           onClick={onMenuClick}
           aria-label="Open menu"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-ink lg:hidden"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-ink lg:hidden"
         >
           <Menu size={18} />
         </button>

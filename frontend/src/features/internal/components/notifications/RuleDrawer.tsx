@@ -767,7 +767,7 @@ const RuleEditor: React.FC<EditorProps> = ({
                 onReload();
               }}
               disabled={reloading}
-              className="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-control bg-amber-600 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700 disabled:opacity-60"
             >
               <RefreshCw size={14} aria-hidden />
               Reload
@@ -875,7 +875,7 @@ const RuleDrawer: React.FC<DrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-9 shrink-0 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="grid size-9 shrink-0 place-items-center rounded-control text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X size={18} />
           </button>

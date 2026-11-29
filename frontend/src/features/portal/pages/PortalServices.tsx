@@ -132,7 +132,7 @@ export default function PortalServices() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search a service…"
-            className="h-10 w-full rounded-md border-0 bg-white pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none ring-1 ring-slate-200/70 transition placeholder:text-slate-400 focus:ring-1 focus:ring-blue-500"
+            className="h-10 w-full rounded-control border-0 bg-white pl-10 pr-3 text-sm text-slate-900 shadow-sm outline-none ring-1 ring-slate-200/70 transition placeholder:text-slate-400 focus:ring-1 focus:ring-blue-500"
           />
         </div>
         <Select
@@ -240,7 +240,7 @@ export default function PortalServices() {
                       type="button"
                       onClick={() => navigate(holders)}
                       disabled={row.total === 0}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-white"
+                      className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-white"
                     >
                       <Eye size={13} />
                       View assignments

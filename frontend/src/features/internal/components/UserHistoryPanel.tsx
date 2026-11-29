@@ -64,7 +64,7 @@ const UserHistoryPanel: React.FC<{
         type="button"
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
-        className="mt-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900"
+        className="mt-4 inline-flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm font-medium text-slate-600 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900"
       >
         <ChevronDown size={13} className={open ? 'rotate-180 transition-transform' : 'transition-transform'} />
         {open ? 'Hide older activity' : 'Load older activity'}

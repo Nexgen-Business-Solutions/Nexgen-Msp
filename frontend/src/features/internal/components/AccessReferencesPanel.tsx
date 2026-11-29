@@ -191,7 +191,7 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
                 type="button"
                 onClick={() => setChoice('contact')}
                 disabled={access.contact_customers.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:opacity-50"
               >
                 Use the Contact link
               </button>
@@ -199,7 +199,7 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
                 type="button"
                 onClick={() => setChoice('permission')}
                 disabled={access.permission_customers.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:opacity-50"
               >
                 Use the User Permission
               </button>
@@ -209,7 +209,7 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
                   setManual(access.contact_customers[0] ?? access.permission_customers[0] ?? '');
                   setChoice('manual');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
               >
                 <Wrench size={14} />
                 Choose the company

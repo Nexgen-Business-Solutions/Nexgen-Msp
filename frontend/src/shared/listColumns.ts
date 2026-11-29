@@ -56,7 +56,7 @@ export const INTERNAL_USER_LIST: ExportCatalogue = {
     { key: 'last_billed_on', label: 'Last billed on', section: 'Billing' },
     { key: 'covered_until', label: 'Billed up to', section: 'Billing' },
   ],
-  defaults: ['user', 'department', 'status', 'devices', 'active_services', 'ended_services'],
+  defaults: ['user', 'customer', 'department', 'devices', 'active_services', 'status'],
 };
 
 export const INTERNAL_REQUEST_LIST: ExportCatalogue = {

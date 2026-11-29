@@ -262,7 +262,7 @@ const LineReview: React.FC<Props> = ({ request, onContinue, onRejectRequest, con
             <button
               type="button"
               onClick={() => setRejecting(null)}
-              className="rounded-full px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+              className="rounded-control px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -327,7 +327,7 @@ const LineReview: React.FC<Props> = ({ request, onContinue, onRejectRequest, con
                 setRejectingGroup(null);
                 setReason('');
               }}
-              className="rounded-full px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+              className="rounded-control px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
             >
               Cancel
             </button>

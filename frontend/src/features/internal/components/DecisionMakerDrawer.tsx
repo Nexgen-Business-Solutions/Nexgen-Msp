@@ -122,7 +122,7 @@ const DecisionMakerDrawer: React.FC<Props> = ({ open, customer, approver, onClos
             type="button"
             onClick={onClose}
             aria-label="Close details"
-            className="grid size-9 shrink-0 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="grid size-9 shrink-0 place-items-center rounded-control text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X size={18} />
           </button>
@@ -321,7 +321,7 @@ const DecisionMakerDrawer: React.FC<Props> = ({ open, customer, approver, onClos
         <button
           type="button"
           onClick={() => navigate(`/msp/accounts/${encodeURIComponent(approver.user)}`)}
-          className="inline-flex items-center gap-1.5 rounded-full px-2 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 rounded-control px-2 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
         >
           <ExternalLink size={14} />
           Open full account
@@ -330,7 +330,7 @@ const DecisionMakerDrawer: React.FC<Props> = ({ open, customer, approver, onClos
           <button
             type="button"
             onClick={() => navigate(`/msp/accounts/${encodeURIComponent(approver.user)}`)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             <SquarePen size={14} />
             Edit access
@@ -338,7 +338,7 @@ const DecisionMakerDrawer: React.FC<Props> = ({ open, customer, approver, onClos
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+            className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
           >
             Close
           </button>

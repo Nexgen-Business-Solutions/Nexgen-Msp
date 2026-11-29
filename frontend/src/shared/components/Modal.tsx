@@ -81,7 +81,7 @@ const Modal: React.FC<ModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="shrink-0 rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-ink"
+            className="shrink-0 rounded-control p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-ink"
           >
             <X size={18} />
           </button>

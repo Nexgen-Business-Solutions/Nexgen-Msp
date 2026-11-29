@@ -109,7 +109,7 @@ const BillingExceptionGroup: React.FC<Props> = ({ run, lines, canEdit }) => {
                       onClick={() =>
                         drop.mutate({ name: run, service_assignment: line.service_assignment })
                       }
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-red-600 ring-1 ring-red-200 transition-colors hover:bg-red-50 disabled:opacity-60"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-white px-3 py-1.5 text-xs font-medium text-red-600 ring-1 ring-red-200 transition-colors hover:bg-red-50 disabled:opacity-60"
                     >
                       <X size={12} />
                       Remove from this run

@@ -73,7 +73,7 @@ const AssetImportPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => picker.current?.click()}
-            className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             <FileUp size={15} className="shrink-0" />
             <span className="truncate">{file ? file.name : 'Choose the file'}</span>
@@ -82,7 +82,7 @@ const AssetImportPanel: React.FC = () => {
             type="button"
             disabled={!file || run.isLoading}
             onClick={() => start(true)}
-            className="rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Rehearse
           </button>
@@ -90,7 +90,7 @@ const AssetImportPanel: React.FC = () => {
             type="button"
             disabled={!file || run.isLoading || !report?.dry_run}
             onClick={() => start(false)}
-            className="rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Import for real
           </button>

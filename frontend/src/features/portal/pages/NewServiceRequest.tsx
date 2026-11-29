@@ -145,7 +145,7 @@ export default function NewServiceRequest() {
         <button
           type="button"
           onClick={() => navigate(`/msp/requests/${encodeURIComponent(opened)}`)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-control bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
         >
           <ArrowLeft size={15} />
           Back to the request

@@ -102,7 +102,7 @@ const RecipientPolicies: React.FC<{
                 type="button"
                 aria-label={`Remove copy ${index + 1}`}
                 onClick={() => onChange(rows.filter((_, at) => at !== index))}
-                className="justify-self-end rounded-full p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                className="justify-self-end rounded-control p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
                 <Trash2 size={15} aria-hidden />
               </button>

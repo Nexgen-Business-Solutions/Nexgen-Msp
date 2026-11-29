@@ -111,7 +111,7 @@ const UserMenu: React.FC = () => {
           onClick={() => setOpen((prev) => !prev)}
           aria-haspopup="menu"
           aria-expanded={open}
-          className={`flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2.5 transition-colors ${
+          className={`flex items-center gap-2.5 rounded-control py-1 pl-1 pr-2.5 transition-colors ${
             open ? 'bg-slate-100' : 'hover:bg-slate-100'
           }`}
         >

@@ -22,7 +22,7 @@ type Props = {
 const INTERFACE_TYPES = ['Wi-Fi', 'LAN', 'Extra', 'Other'];
 
 const inputClass =
-  'h-10 w-full rounded-md border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500 placeholder:text-slate-400';
+  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500 placeholder:text-slate-400';
 
 const EditDeviceModal: React.FC<Props> = ({ device, onClose }) => {
   const navigate = useNavigate();
@@ -94,7 +94,7 @@ const EditDeviceModal: React.FC<Props> = ({ device, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="rounded-control px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             Cancel
           </button>
@@ -102,7 +102,7 @@ const EditDeviceModal: React.FC<Props> = ({ device, onClose }) => {
             type="button"
             onClick={submit}
             disabled={!hostname.trim() || Boolean(serialTaken) || update.isLoading}
-            className="flex min-w-[7rem] items-center justify-center rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex min-w-[7rem] items-center justify-center rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {update.isLoading ? (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -136,7 +136,7 @@ const EditDeviceModal: React.FC<Props> = ({ device, onClose }) => {
                     onClose();
                     navigate(`/msp/devices/${taken.name}`);
                   }}
-                  className="mt-2 inline-flex items-center gap-1 rounded-full bg-white px-3 py-2 text-xs font-semibold text-amber-800 ring-1 ring-amber-300 transition-colors hover:bg-amber-100"
+                  className="mt-2 inline-flex items-center gap-1 rounded-control bg-white px-3 py-2 text-xs font-semibold text-amber-800 ring-1 ring-amber-300 transition-colors hover:bg-amber-100"
                 >
                   Open it
                   <ArrowUpRight size={13} />

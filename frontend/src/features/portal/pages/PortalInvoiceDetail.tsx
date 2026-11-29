@@ -177,7 +177,7 @@ export default function PortalInvoiceDetail() {
           <button
             type="button"
             onClick={() => downloadInvoice(run.name)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             <Printer size={15} />
             Invoice PDF
@@ -185,7 +185,7 @@ export default function PortalInvoiceDetail() {
           <button
             type="button"
             onClick={() => downloadBreakdown(run.name)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             <FileSpreadsheet size={15} />
             Breakdown file
@@ -194,7 +194,7 @@ export default function PortalInvoiceDetail() {
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-amber-700 ring-1 ring-amber-200 transition-colors hover:bg-amber-50"
+              className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-amber-700 ring-1 ring-amber-200 transition-colors hover:bg-amber-50"
             >
               <ShieldAlert size={15} />
               Dispute this invoice
@@ -298,7 +298,7 @@ export default function PortalInvoiceDetail() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+              className="rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -314,7 +314,7 @@ export default function PortalInvoiceDetail() {
                   // surfaced below
                 }
               }}
-              className="flex min-w-[8rem] items-center justify-center rounded-full bg-amber-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-w-[8rem] items-center justify-center rounded-control bg-amber-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {dispute.isLoading ? (
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />

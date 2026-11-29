@@ -252,7 +252,7 @@ export const Stepper: React.FC<{ steps: string[]; current: number }> = ({ steps,
 );
 
 const btnBase =
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-3.5 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 
 export const btn = `${btnBase} bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900`;
 

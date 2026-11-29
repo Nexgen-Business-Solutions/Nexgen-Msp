@@ -46,7 +46,7 @@ const SCOPES = [
 ];
 
 const inputClass =
-  'h-10 w-full rounded-md border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
+  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 const Badge: React.FC<{ tone?: 'slate' | 'amber' | 'emerald'; children: React.ReactNode }> = ({
   tone = 'slate',
@@ -192,7 +192,7 @@ const ServiceModal: React.FC<Props> = ({ open, onClose, onSaved, item }) => {
             <button
               type="button"
               onClick={() => setStep(step === 'prepare' ? 'search' : 'choice')}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="inline-flex items-center gap-1.5 rounded-control px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
             >
               <ArrowLeft size={15} />
               Back
@@ -205,7 +205,7 @@ const ServiceModal: React.FC<Props> = ({ open, onClose, onSaved, item }) => {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+              className="rounded-control bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -220,7 +220,7 @@ const ServiceModal: React.FC<Props> = ({ open, onClose, onSaved, item }) => {
                   setCode('');
                   setStep('create');
                 }}
-                className="rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+                className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
               >
                 Create a service Item from this
               </button>
@@ -233,7 +233,7 @@ const ServiceModal: React.FC<Props> = ({ open, onClose, onSaved, item }) => {
                   submitExisting().catch(() => undefined);
                 }}
                 disabled={!scope || missing.length > 0 || adopt.isLoading}
-                className="rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Apply changes &amp; add to MSP
               </button>
@@ -246,7 +246,7 @@ const ServiceModal: React.FC<Props> = ({ open, onClose, onSaved, item }) => {
                   submitNew().catch(() => undefined);
                 }}
                 disabled={!code.trim() || !itemName.trim() || !scope || create.isLoading}
-                className="rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Create service
               </button>

@@ -308,7 +308,7 @@ export default function ItemIntegrityReview() {
                   type="button"
                   disabled={chosen.length === 0 || restore.isLoading}
                   onClick={() => setConfirming(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <RotateCcw size={14} />
                   Restore proven state

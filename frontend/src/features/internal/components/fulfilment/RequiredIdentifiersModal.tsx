@@ -182,7 +182,7 @@ const RequiredIdentifiersModal: React.FC<{
                             setValues((current) => ({ ...current, [owner]: event.target.value }))
                           }
                           placeholder={copy.field}
-                          className={`w-full rounded-md border bg-white px-3 py-2 text-sm outline-none focus:ring-2 ${
+                          className={`w-full rounded-control border bg-white px-3 py-2 text-sm outline-none focus:ring-2 ${
                             failed
                               ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
                               : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'

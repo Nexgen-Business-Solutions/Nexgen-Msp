@@ -57,13 +57,18 @@ type Props = {
   onExport?: () => void;
   /** Opens the choice of which columns the list shows. */
   onColumns?: () => void;
+  /**
+   * Select fields shown as dropdowns in the bar itself, applied the moment they change.
+   * The rest stay behind a "More filters" button.
+   */
+  inline?: string[];
 };
 
 const inputClass =
-  'h-10 w-full rounded-md border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500';
+  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 const ghost =
-  'flex h-10 items-center gap-2 rounded-full bg-white px-3.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
+  'flex h-10 items-center gap-2 rounded-control bg-white px-3.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
 
 const clearValueOf = (field?: FilterField) =>
   field && field.kind === 'select' ? (field.clearValue ?? '') : '';
@@ -92,6 +97,7 @@ const FilterBar: React.FC<Props> = ({
   toggle,
   onExport,
   onColumns,
+  inline = [],
 }) => {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FilterState>(values);
@@ -108,12 +114,19 @@ const FilterBar: React.FC<Props> = ({
 
   const fieldOf = (key: string) => fields.find((entry) => keysOf(entry).includes(key));
 
-  const allKeys = fields.flatMap(keysOf);
+  const inlineFields = fields.filter(
+    (field): field is Extract<FilterField, { kind: 'select' }> =>
+      field.kind === 'select' && inline.includes(field.key)
+  );
+  // what the dialog holds: everything not already in the bar
+  const sheetFields = fields.filter((field) => !inlineFields.includes(field as never));
+
+  const allKeys = sheetFields.flatMap(keysOf);
   const activeCount = allKeys.filter((key) => isSet(values[key], fieldOf(key))).length;
 
   const chips: { key: string; label: string; onRemove: () => void }[] = [];
 
-  for (const field of fields) {
+  for (const field of sheetFields) {
     if (field.kind === 'daterange') {
       const from = values[field.fromKey] as string | undefined;
       const to = values[field.toKey] as string | undefined;
@@ -170,14 +183,14 @@ const FilterBar: React.FC<Props> = ({
             value={search}
             onChange={(event) => onSearch(event.target.value)}
             placeholder={searchPlaceholder}
-            className="h-10 w-full rounded-full border-0 bg-slate-100/80 pl-10 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500"
+            className="h-10 w-full rounded-control border-0 bg-slate-100/80 pl-10 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500"
           />
         </div>
 
         {toggle && (
           <label
             title={toggle.title}
-            className="flex h-10 cursor-pointer select-none items-center gap-2 rounded-full bg-white px-3.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="flex h-10 cursor-pointer select-none items-center gap-2 rounded-control bg-white px-3.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             <input
               type="checkbox"
@@ -189,10 +202,27 @@ const FilterBar: React.FC<Props> = ({
           </label>
         )}
 
-        {fields.length > 0 && (
+        {inlineFields.map((field) => (
+          <Select
+            key={field.key}
+            searchable
+            ariaLabel={field.label}
+            protect={field.protect}
+            value={(values[field.key] as string) ?? ''}
+            onChange={(next) => onApply({ ...values, [field.key]: next })}
+            options={
+              field.clearValue
+                ? field.options
+                : [{ value: '', label: field.allLabel ?? `All ${field.label.toLowerCase()}` }, ...field.options]
+            }
+            className="w-full sm:w-48"
+          />
+        ))}
+
+        {sheetFields.length > 0 && (
           <button type="button" onClick={openModal} className={ghost}>
             <SlidersHorizontal size={16} />
-            <span className="hidden sm:inline">Filters</span>
+            <span className="hidden sm:inline">{inlineFields.length ? 'More filters' : 'Filters'}</span>
             {activeCount > 0 && (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1.5 text-xs font-semibold text-blue-700">
                 {activeCount}
@@ -284,7 +314,7 @@ const FilterBar: React.FC<Props> = ({
                 onApply(draft);
                 setOpen(false);
               }}
-              className="inline-flex h-9 items-center rounded-full bg-blue-500 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+              className="inline-flex h-9 items-center rounded-control bg-blue-500 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-600"
             >
               Apply
             </button>
@@ -292,7 +322,7 @@ const FilterBar: React.FC<Props> = ({
         }
       >
         <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-          {fields.map((field) => {
+          {sheetFields.map((field) => {
             if (field.kind === 'daterange') {
               return (
                 <div key={field.key} className="sm:col-span-2">

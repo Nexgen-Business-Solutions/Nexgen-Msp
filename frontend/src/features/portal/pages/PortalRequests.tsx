@@ -68,7 +68,7 @@ export default function PortalRequests() {
               </span>
             </span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-white px-3.5 py-2 text-sm font-medium text-amber-800 ring-1 ring-amber-200 transition-colors group-hover:bg-amber-50 sm:self-auto">
+          <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-control bg-white px-3.5 py-2 text-sm font-medium text-amber-800 ring-1 ring-amber-200 transition-colors group-hover:bg-amber-50 sm:self-auto">
             Review them
             <ArrowRight size={14} />
           </span>

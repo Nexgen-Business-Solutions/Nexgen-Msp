@@ -2,13 +2,13 @@ import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 
 export const primaryBtn =
-  'inline-flex h-10 items-center justify-center gap-1.5 text-nowrap rounded-full bg-blue-500 px-5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-blue-300';
+  'inline-flex h-10 items-center justify-center gap-1.5 text-nowrap rounded-control bg-blue-500 px-5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-blue-300';
 
 export const secondaryBtn =
-  'inline-flex h-10 items-center justify-center gap-1.5 text-nowrap rounded-full bg-white px-4 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex h-10 items-center justify-center gap-1.5 text-nowrap rounded-control bg-white px-4 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const quietBtn =
-  'inline-flex h-10 items-center justify-center gap-1.5 text-nowrap rounded-full bg-white px-4 text-sm font-medium text-blue-600 ring-1 ring-slate-200 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex h-10 items-center justify-center gap-1.5 text-nowrap rounded-control bg-white px-4 text-sm font-medium text-blue-600 ring-1 ring-slate-200 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50';
 
 type Props = {
   title: React.ReactNode;
@@ -42,7 +42,7 @@ const WorkflowHeader: React.FC<Props> = ({
               type="button"
               onClick={onBack}
               aria-label={backLabel}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-700"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-white text-slate-500 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-700"
             >
               <ArrowLeft size={16} />
             </button>

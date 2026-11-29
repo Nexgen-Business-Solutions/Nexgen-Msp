@@ -80,7 +80,7 @@ const InvoiceAccountingModal: React.FC<Props> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="rounded-control bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             Cancel
           </button>
@@ -88,7 +88,7 @@ const InvoiceAccountingModal: React.FC<Props> = ({
             type="button"
             onClick={() => onConfirm(values, needsRate ? rate : undefined)}
             disabled={missing.length > 0 || rateMissing || loading || dimensions.isLoading}
-            className="flex min-w-[9rem] items-center justify-center rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex min-w-[9rem] items-center justify-center rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -126,7 +126,7 @@ const InvoiceAccountingModal: React.FC<Props> = ({
                   min="0"
                   value={rate}
                   onChange={(event) => setRate(event.target.value)}
-                  className="h-10 w-44 rounded-md border-0 bg-white px-3 text-sm tabular-nums text-slate-900 outline-none ring-1 ring-slate-200 transition-colors focus:ring-1 focus:ring-blue-500"
+                  className="h-10 w-44 rounded-control border-0 bg-white px-3 text-sm tabular-nums text-slate-900 outline-none ring-1 ring-slate-200 transition-colors focus:ring-1 focus:ring-blue-500"
                 />
               </div>
               <p className="pb-2 text-xs text-slate-400">

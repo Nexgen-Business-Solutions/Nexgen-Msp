@@ -62,7 +62,7 @@ const HistoryTab: React.FC<Props> = ({ active, filters, onFilters, page, onPage 
           <button
             type="button"
             onClick={() => onFilters(EMPTY_HISTORY_FILTERS)}
-            className="inline-flex items-center rounded-full px-3.5 py-2.5 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 hover:text-blue-700"
+            className="inline-flex items-center rounded-control px-3.5 py-2.5 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 hover:text-blue-700"
           >
             Clear filters
           </button>

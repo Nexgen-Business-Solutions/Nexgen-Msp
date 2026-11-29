@@ -41,7 +41,7 @@ type Props = {
 
 // DeployOps secondary button: white, hairline ring, fully rounded
 const secondary =
-  'inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
+  'inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
 
 /** One fact about the person, with the icon that says what kind of fact it is. */
 const Fact = ({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) => (
@@ -149,7 +149,7 @@ const UserIdentityCard: React.FC<Props> = ({
                   ? 'Erase this person'
                   : `Cannot be deleted: ${(detail.delete_blockers ?? []).join(', ')}`
               }
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-red-600 ring-1 ring-red-200 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-white"
+              className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-red-600 ring-1 ring-red-200 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-white"
             >
               <Trash2 size={14} />
               Delete

@@ -404,7 +404,7 @@ export default function Billing() {
                   ? 'Search a customer, a run or an invoice…'
                   : 'Search an invoice or a customer…'
               }
-              className="h-10 w-full rounded-md border-0 bg-slate-100/80 pl-9 pr-3 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500"
+              className="h-10 w-full rounded-control border-0 bg-slate-100/80 pl-9 pr-3 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500"
             />
           </div>
           <Select

@@ -56,7 +56,7 @@ const failure = (error: unknown, item: string) => {
 };
 
 const inputClass =
-  'h-10 w-full rounded-md border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
+  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 // DeployOps panel, as on the dashboard: title, optional count chip and one muted line; a
 // table runs to the card's edges, a form keeps the card's padding
@@ -181,7 +181,7 @@ export default function ServiceDetail() {
           <button
             type="button"
             onClick={() => navigate('/msp/services')}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             Back to services
           </button>
@@ -228,7 +228,7 @@ export default function ServiceDetail() {
               <button
                 type="button"
                 onClick={() => detail.refetch()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-700"
+                className="inline-flex items-center gap-1.5 rounded-control bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-700"
               >
                 Try again
               </button>
@@ -236,7 +236,7 @@ export default function ServiceDetail() {
             <button
               type="button"
               onClick={() => navigate('/msp/services')}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-red-700 ring-1 ring-red-200 transition-colors hover:bg-red-50"
+              className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-red-700 ring-1 ring-red-200 transition-colors hover:bg-red-50"
             >
               Back to services
             </button>
@@ -423,7 +423,7 @@ export default function ServiceDetail() {
                 description: description.trim(),
               })
             }
-            className="flex min-w-[7rem] items-center justify-center rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex min-w-[7rem] items-center justify-center rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {save.isLoading ? (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />

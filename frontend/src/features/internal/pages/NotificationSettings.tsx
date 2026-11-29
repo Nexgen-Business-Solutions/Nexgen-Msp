@@ -141,7 +141,7 @@ export default function NotificationSettings() {
                 onClick={() => setExplainingNewRule(true)}
                 aria-label="Why New rule is unavailable"
                 title={NEW_RULE_REASON}
-                className="grid size-10 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                className="grid size-10 place-items-center rounded-control bg-white text-slate-500 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
                 <Info size={15} aria-hidden />
               </button>

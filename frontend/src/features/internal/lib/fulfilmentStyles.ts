@@ -1,16 +1,16 @@
 /** The few looks the fulfilment screens repeat, named once so every step reads the same. */
 
 export const btnPrimary =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-blue-500 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-blue-300';
+  'inline-flex h-9 items-center justify-center gap-1.5 rounded-control bg-blue-500 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-blue-300';
 
 export const btnAccept =
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200 transition-colors hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-control bg-blue-50 px-3.5 py-2.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200 transition-colors hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const btnReject =
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-control bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const inputClass =
-  'h-10 w-full rounded-md border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
+  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 export const banner = 'rounded-xl bg-blue-50/60 px-4 py-3 text-sm text-blue-900 ring-1 ring-blue-100';
 

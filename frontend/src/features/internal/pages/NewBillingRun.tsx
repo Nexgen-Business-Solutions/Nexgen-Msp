@@ -46,7 +46,7 @@ const KINDS = [
 ] as const;
 
 const field =
-  'h-10 w-full rounded-md border-0 bg-slate-100/80 px-3 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500 read-only:text-slate-600 read-only:focus:bg-slate-100/80 read-only:focus:ring-0 disabled:cursor-not-allowed disabled:text-slate-500';
+  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500 read-only:text-slate-600 read-only:focus:bg-slate-100/80 read-only:focus:ring-0 disabled:cursor-not-allowed disabled:text-slate-500';
 
 const Label: React.FC<{ htmlFor: string; children: React.ReactNode; required?: boolean }> = ({
   htmlFor,
@@ -501,7 +501,7 @@ export default function NewBillingRun() {
                       value={hunt}
                       onChange={(event) => setHunt(event.target.value)}
                       placeholder="Search a service, a person or a machine…"
-                      className="h-10 w-full rounded-md border-0 bg-slate-100/80 pl-9 pr-3 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500"
+                      className="h-10 w-full rounded-control border-0 bg-slate-100/80 pl-9 pr-3 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500"
                     />
                   </div>
                   <button
@@ -577,7 +577,7 @@ export default function NewBillingRun() {
                                   },
                                 }))
                               }
-                              className="h-8 rounded-md border-0 bg-slate-100/80 px-2 text-xs tabular-nums outline-none transition-colors focus:bg-white focus:ring-1 focus:ring-blue-500"
+                              className="h-8 rounded-control border-0 bg-slate-100/80 px-2 text-xs tabular-nums outline-none transition-colors focus:bg-white focus:ring-1 focus:ring-blue-500"
                             />
                             <span className="text-slate-300">–</span>
                             <input
@@ -593,7 +593,7 @@ export default function NewBillingRun() {
                                   },
                                 }))
                               }
-                              className="h-8 rounded-md border-0 bg-slate-100/80 px-2 text-xs tabular-nums outline-none transition-colors focus:bg-white focus:ring-1 focus:ring-blue-500"
+                              className="h-8 rounded-control border-0 bg-slate-100/80 px-2 text-xs tabular-nums outline-none transition-colors focus:bg-white focus:ring-1 focus:ring-blue-500"
                             />
                           </span>
                         ) : (

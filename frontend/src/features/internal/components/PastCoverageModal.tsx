@@ -20,9 +20,9 @@ type Props = {
 };
 
 const INPUT =
-  'w-full rounded-md border-0 bg-slate-100/80 px-3 py-2.5 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-control border-0 bg-slate-100/80 px-3 py-2.5 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
-const AREA = INPUT.replace('rounded-md', 'rounded-xl');
+const AREA = INPUT.replace('rounded-control', 'rounded-xl');
 
 const money = (amount: number, currency: string) =>
   `${Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })} ${currency}`.replace(
@@ -116,7 +116,7 @@ const PastCoverageModal: React.FC<Props> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="rounded-control bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             Cancel
           </button>
@@ -130,7 +130,7 @@ const PastCoverageModal: React.FC<Props> = ({
               attested.length === 0 ||
               record.isLoading
             }
-            className="rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             Record as charged
           </button>
@@ -175,7 +175,7 @@ const PastCoverageModal: React.FC<Props> = ({
             type="button"
             onClick={look}
             disabled={!customer || !from || !until}
-            className="rounded-full bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:opacity-50"
+            className="rounded-control bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:opacity-50"
           >
             Find the evidence
           </button>

@@ -144,7 +144,7 @@ export default function ResetPassword() {
               type="button"
               onClick={() => setShow(!show)}
               aria-label={show ? 'Hide password' : 'Show password'}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-zinc-400 transition-colors hover:text-ink"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-control p-2 text-zinc-400 transition-colors hover:text-ink"
             >
               {show ? <EyeClosed className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
             </button>

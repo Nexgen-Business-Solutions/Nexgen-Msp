@@ -66,7 +66,7 @@ const InvoicePanel: React.FC<{ run: string; isAdmin?: boolean }> = ({ run, isAdm
             href={salesInvoiceDeskUrl(invoice.name)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             <ExternalLink size={14} />
             Open in the accounting desk

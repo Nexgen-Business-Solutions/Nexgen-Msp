@@ -133,7 +133,7 @@ const td = 'px-4 py-3 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
 
 // DeployOps secondary button, for the actions in a panel header
 const secondary =
-  'inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
+  'inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
 
 /**
  * One person's situation, and what Nexgen can do about it straight away: their services and
@@ -269,7 +269,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
             <button
               type="button"
               onClick={() => navigate(`/msp/requests/new?client_user=${encodeURIComponent(user.name)}`)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+              className="inline-flex items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
             >
               <Plus size={14} />
               Raise a request

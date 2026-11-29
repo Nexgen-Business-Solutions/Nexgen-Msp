@@ -18,7 +18,7 @@ import {
 } from '../hooks/useSettings';
 
 const inputClass =
-  'h-9 w-full rounded-md border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
+  'h-9 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 const Th = ({ children }: { children?: React.ReactNode }) => (
   <th className="whitespace-nowrap border-b border-slate-200 bg-white px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
@@ -180,7 +180,7 @@ const UserImportPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => picker.current?.click()}
-            className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             <FileUp size={15} className="shrink-0" />
             <span className="truncate">{file ? file.name : 'Choose the file'}</span>
@@ -189,7 +189,7 @@ const UserImportPanel: React.FC = () => {
             type="button"
             disabled={!file || run.isLoading}
             onClick={() => start(true)}
-            className="rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Rehearse
           </button>
@@ -197,7 +197,7 @@ const UserImportPanel: React.FC = () => {
             type="button"
             disabled={!file || run.isLoading || !report?.dry_run}
             onClick={() => start(false)}
-            className="rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Import for real
           </button>
@@ -330,7 +330,7 @@ const UserImportPanel: React.FC = () => {
                           setDirty(true);
                         }}
                         aria-label="Remove this company"
-                        className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                        className="rounded-control p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -429,7 +429,7 @@ const UserImportPanel: React.FC = () => {
                 type="button"
                 disabled={save.isLoading}
                 onClick={() => save.mutate({ customers, services })}
-                className="rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Save the mapping
               </button>

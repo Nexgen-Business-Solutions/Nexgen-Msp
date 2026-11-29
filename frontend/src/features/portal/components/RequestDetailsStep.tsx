@@ -7,7 +7,7 @@ import type { useRequestBuilder } from '../hooks/useRequestBuilder';
 type Builder = ReturnType<typeof useRequestBuilder>;
 
 const inputClass =
-  'h-10 w-full rounded-md border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
+  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 const PRIORITIES = ['Low', 'Medium', 'High'];
 

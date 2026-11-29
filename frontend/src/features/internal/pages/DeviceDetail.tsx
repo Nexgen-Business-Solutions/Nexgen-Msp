@@ -185,7 +185,7 @@ const td = 'px-4 py-3 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
 
 // DeployOps secondary button: white, hairline ring, fully rounded
 const secondary =
-  'inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
+  'inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
 
 /** The row shape the edit modal expects, rebuilt from what the detail already holds. */
 const asDeviceRow = (data: DeviceDetailData): DeviceRow => ({
@@ -433,7 +433,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
                     ? 'Erase this device'
                     : `Cannot be deleted: ${(device.delete_blockers ?? []).join(', ')}`
                 }
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-red-600 ring-1 ring-red-200 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-white"
+                className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-red-600 ring-1 ring-red-200 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:ring-slate-200 disabled:hover:bg-white"
               >
                 <Trash2 size={14} />
                 Delete
@@ -528,7 +528,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
                 type="button"
                 onClick={() => setAddingService(true)}
                 disabled={!isDeployed(device.status)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Plus size={15} />
                 Add service

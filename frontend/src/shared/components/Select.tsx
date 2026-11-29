@@ -27,6 +27,8 @@ interface Props {
   describedBy?: string;
   /** the options are names the business owns, which a page translator must leave alone */
   protect?: boolean;
+  /** names the control when no visible label does; the chosen option is read after it */
+  ariaLabel?: string;
 }
 
 // past a handful of entries, scrolling to find one stops being reasonable
@@ -46,6 +48,7 @@ const Select: React.FC<Props> = ({
   invalid,
   describedBy,
   protect,
+  ariaLabel,
 }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -78,10 +81,11 @@ const Select: React.FC<Props> = ({
       <button
         type="button"
         title={selected?.label ?? undefined}
+        aria-label={ariaLabel ? `${ariaLabel}: ${selected?.label ?? placeholder ?? ''}` : undefined}
         onClick={() => setOpen((prev) => !prev)}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className={`flex h-10 w-full items-center justify-between gap-2 rounded-md px-3.5 text-left transition focus:outline-none focus:ring-1 ${
+        className={`flex h-10 w-full items-center justify-between gap-2 rounded-control px-3.5 text-left transition focus:outline-none focus:ring-1 ${
           invalid
             ? 'bg-amber-50/70 ring-1 ring-amber-400 hover:bg-amber-50 focus:ring-amber-500'
             : 'bg-slate-100/80 hover:bg-slate-100 focus:bg-white focus:ring-blue-500'

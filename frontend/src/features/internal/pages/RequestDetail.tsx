@@ -192,7 +192,7 @@ export default function RequestDetail() {
         setReason('');
         setPrompt({ action: action.action, label: action.label });
       }}
-      className="inline-flex items-center rounded-full bg-white px-4 py-2.5 text-sm font-medium text-red-600 ring-1 ring-red-200 transition-colors hover:bg-red-50"
+      className="inline-flex items-center rounded-control bg-white px-4 py-2.5 text-sm font-medium text-red-600 ring-1 ring-red-200 transition-colors hover:bg-red-50"
     >
       {action.label}
     </button>
@@ -211,7 +211,7 @@ export default function RequestDetail() {
           return;
         }
       }}
-      className="inline-flex items-center rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:opacity-60"
+      className="inline-flex items-center rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:opacity-60"
     >
       Start work
     </button>
@@ -250,7 +250,7 @@ export default function RequestDetail() {
                       <button
                         type="button"
                         onClick={() => setRecapOpen(true)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+                        className="inline-flex items-center gap-1.5 rounded-control bg-white px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
                       >
                         <ClipboardList size={15} />
                         View execution recap
@@ -384,7 +384,7 @@ export default function RequestDetail() {
             <button
               type="button"
               onClick={() => setPrompt(null)}
-              className="rounded-full px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+              className="rounded-control px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -392,7 +392,7 @@ export default function RequestDetail() {
               type="button"
               onClick={confirmPrompt}
               disabled={!reason.trim() || runAction.isLoading}
-              className="rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
+              className="rounded-control bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
             >
               Confirm
             </button>

@@ -75,7 +75,7 @@ const DataTable: React.FC<DataTableProps> = ({
         <button
           type="button"
           onClick={action.onClick}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-blue-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-blue-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
         >
           {action.icon && <action.icon size={14} />}
           {action.label}
@@ -90,7 +90,7 @@ const DataTable: React.FC<DataTableProps> = ({
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder={searchPlaceholder}
-              className="h-10 w-64 rounded-full border-0 bg-zinc-100/80 pl-10 pr-4 text-sm outline-none transition placeholder:text-zinc-400 focus:bg-white focus:ring-1 focus:ring-blue-500"
+              className="h-10 w-64 rounded-control border-0 bg-zinc-100/80 pl-10 pr-4 text-sm outline-none transition placeholder:text-zinc-400 focus:bg-white focus:ring-1 focus:ring-blue-500"
             />
           </div>
           <Select
@@ -106,7 +106,7 @@ const DataTable: React.FC<DataTableProps> = ({
             <button
               type="button"
               onClick={action.onClick}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-600"
             >
               {action.icon && <action.icon size={15} />}
               {action.label}

@@ -55,7 +55,7 @@ export default function PortalRequestDetail() {
             <button
               type="button"
               onClick={() => navigate(`/msp/requests/new?from=${encodeURIComponent(data.name)}`)}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 sm:self-auto"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 sm:self-auto"
             >
               <PencilLine size={15} />
               Edit and resend
@@ -97,7 +97,7 @@ export default function PortalRequestDetail() {
             <button
               type="button"
               onClick={() => navigate(`/msp/requests/new?edit=${encodeURIComponent(data.name)}`)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
             >
               <PencilLine size={15} />
               Edit request

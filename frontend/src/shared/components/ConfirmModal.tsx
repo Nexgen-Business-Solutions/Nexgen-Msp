@@ -87,7 +87,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
           type="button"
           onClick={() => !loading && onCancel()}
           aria-label={cancelLabel}
-          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-ink"
+          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-control text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-ink"
         >
           <X size={16} />
         </button>
@@ -129,7 +129,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className={`flex min-w-[6rem] items-center justify-center rounded-full px-5 py-2.5 text-sm font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${button}`}
+            className={`flex min-w-[6rem] items-center justify-center rounded-control px-5 py-2.5 text-sm font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${button}`}
           >
             {loading ? (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />

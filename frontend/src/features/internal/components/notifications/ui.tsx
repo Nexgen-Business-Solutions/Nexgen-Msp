@@ -26,14 +26,14 @@ export const Pill: React.FC<{ tone?: Tone; children: React.ReactNode; title?: st
 
 /** Buttons shared by the notification screens, so every action reads the same. */
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-2 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const btnSecondary =
-  'inline-flex items-center justify-center gap-2 rounded-full bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-2 rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50';
 
 /** The same secondary button, a size down, for inside table rows and toolbars. */
 export const btnSmall =
-  'inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 rounded-control bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Hairline table header cell, as on the dashboard. Horizontal padding is the caller's, to line up with its cells. */
 export const thClass =
@@ -81,7 +81,7 @@ export const Switch: React.FC<{
 );
 
 export const inputClass =
-  'h-10 w-full rounded-md border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500';
+  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500';
 
 export const textareaClass =
   'w-full rounded-xl border-0 bg-slate-100/80 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
@@ -111,7 +111,7 @@ export const Segmented: React.FC<{
   <div
     role="group"
     aria-label={label}
-    className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-slate-100/80 p-1"
+    className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-slate-100/80 p-1"
   >
     {options.map((option) => (
       <button
@@ -119,7 +119,7 @@ export const Segmented: React.FC<{
         type="button"
         aria-pressed={value === option.value}
         onClick={() => onChange(option.value)}
-        className={`h-8 shrink-0 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+        className={`h-8 shrink-0 whitespace-nowrap rounded-control px-3.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
           value === option.value
             ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/70'
             : 'text-slate-500 hover:text-slate-800'

@@ -19,7 +19,7 @@ type Props = {
 
 const labelClass = 'mb-1.5 block text-xs font-semibold text-slate-700';
 const inputClass =
-  'h-10 w-full rounded-md border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition ring-1 ring-red-300 focus:bg-white focus:ring-1 focus:ring-red-500';
+  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition ring-1 ring-red-300 focus:bg-white focus:ring-1 focus:ring-red-500';
 
 const RetireDeviceModal: React.FC<Props> = ({
   open,
@@ -78,7 +78,7 @@ const RetireDeviceModal: React.FC<Props> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
+            className="rounded-control px-4 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50"
           >
             Cancel
           </button>
@@ -86,7 +86,7 @@ const RetireDeviceModal: React.FC<Props> = ({
             type="button"
             onClick={submit}
             disabled={!effectiveDate || retire.isLoading}
-            className="flex min-w-[9rem] items-center justify-center rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex min-w-[9rem] items-center justify-center rounded-control bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {retire.isLoading ? (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
