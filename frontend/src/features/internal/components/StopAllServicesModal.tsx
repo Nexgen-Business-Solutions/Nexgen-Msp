@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, CircleX } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import DatePicker from '@/shared/components/DatePicker';
 import FieldLabel from '@/shared/components/FieldLabel';
 import { today } from '@/shared/lib/today';
 import { useStopAllServices } from '../hooks/useUsers';
@@ -12,8 +13,6 @@ type Props = {
   onDone?: () => void;
 };
 
-const inputClass =
-  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 /** Every personal service of one person, closed from one day. Their machines keep their own. */
 const StopAllServicesModal: React.FC<Props> = ({ person, sourceRequest, onClose, onDone }) => {
@@ -77,7 +76,7 @@ const StopAllServicesModal: React.FC<Props> = ({ person, sourceRequest, onClose,
       <div className="space-y-4">
         <div>
           <FieldLabel required>Close on</FieldLabel>
-          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} aria-label="Close on" className={inputClass} />
+          <DatePicker ariaLabel="Close on" value={date} onChange={setDate} clearable={false} />
         </div>
         <div>
           <FieldLabel>Note</FieldLabel>

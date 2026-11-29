@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { AlertCircle, FileSearch, TriangleAlert } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
 import Select from '@/shared/components/Select';
+import DatePicker from '@/shared/components/DatePicker';
+import { formatDate } from '@/shared/lib/formatDate';
 import {
   useCoverageEvidence,
   useCoveragePreview,
@@ -151,26 +153,16 @@ const PastCoverageModal: React.FC<Props> = ({
         </label>
 
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <label className="block">
+          <div>
             <span className="mb-1.5 block text-sm font-medium text-slate-700">
               Period charged, from
             </span>
-            <input
-              type="date"
-              className={INPUT}
-              value={from}
-              onChange={(event) => setFrom(event.target.value)}
-            />
-          </label>
-          <label className="block">
+            <DatePicker ariaLabel="Period charged, from" value={from} onChange={setFrom} />
+          </div>
+          <div>
             <span className="mb-1.5 block text-sm font-medium text-slate-700">To</span>
-            <input
-              type="date"
-              className={INPUT}
-              value={until}
-              onChange={(event) => setUntil(event.target.value)}
-            />
-          </label>
+            <DatePicker ariaLabel="To" value={until} onChange={setUntil} />
+          </div>
           <button
             type="button"
             onClick={look}
@@ -204,17 +196,14 @@ const PastCoverageModal: React.FC<Props> = ({
             </div>
 
             <div>
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-slate-700">
-                  The day the original charge went out
-                </span>
-                <input
-                  type="date"
-                  className={INPUT}
-                  value={issued}
-                  onChange={(event) => setIssued(event.target.value)}
-                />
-              </label>
+              <span className="mb-1.5 block text-sm font-medium text-slate-700">
+                The day the original charge went out
+              </span>
+              <DatePicker
+                ariaLabel="The day the original charge went out"
+                value={issued}
+                onChange={setIssued}
+              />
               <p className="mt-1 text-xs text-slate-500">
                 Everything below is read as it stood on that day, so it is the date on the
                 document itself, not the start of the period.
@@ -253,7 +242,7 @@ const PastCoverageModal: React.FC<Props> = ({
                   options={found.invoices.map((row) => ({
                     value: row.name,
                     label: row.name,
-                    description: `${row.posting_date} · ${money(row.grand_total, row.currency)}`,
+                    description: `${formatDate(row.posting_date)} · ${money(row.grand_total, row.currency)}`,
                   }))}
                 />
               </label>
@@ -290,7 +279,7 @@ const PastCoverageModal: React.FC<Props> = ({
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
                       This is what this application believes was running on{' '}
-                      {preview.data?.as_known_on}. Untick anything the original document
+                      {formatDate(preview.data?.as_known_on)}. Untick anything the original document
                       does not carry — what stays is what the record will say was charged.
                     </p>
                     <ul className="mt-2 max-h-56 space-y-1 overflow-auto">

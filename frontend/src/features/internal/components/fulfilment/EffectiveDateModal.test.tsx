@@ -42,6 +42,17 @@ const show = ({
   };
 };
 
+/** the earliest day the field takes: a day before it is refused with the floor named */
+const refuses = (input: HTMLInputElement, day: string) => {
+  const before = input.value;
+  fireEvent.change(input, { target: { value: day } });
+  fireEvent.blur(input);
+  const refused = screen.queryByText(/or later\.$/)?.textContent ?? null;
+  fireEvent.change(input, { target: { value: before } });
+  fireEvent.blur(input);
+  return refused;
+};
+
 describe('EffectiveDateModal', () => {
   afterEach(cleanup);
 
@@ -49,14 +60,14 @@ describe('EffectiveDateModal', () => {
     const { input } = show({ requestedDate: '2026-11-15', createdOn: '2026-09-29 10:12:00.000000' });
 
     expect(input.value).toBe('2026-11-15');
-    expect(input.min).toBe('2026-09-29');
+    expect(refuses(input, '2026-09-28')).toBe('Choose 2026-09-29 or later.');
   });
 
   it('opens on the creation day when an older request asked for a day before it', () => {
     const { input } = show({ requestedDate: '2026-09-01', createdOn: '2026-09-10 08:00:00' });
 
     expect(input.value).toBe('2026-09-10');
-    expect(input.min).toBe('2026-09-10');
+    expect(refuses(input, '2026-09-09')).toBe('Choose 2026-09-10 or later.');
   });
 
   it('opens on the creation day when the work itself was dated before it', () => {
@@ -75,12 +86,15 @@ describe('EffectiveDateModal', () => {
       createdOn: '2026-09-20 09:00:00',
     });
 
-    fireEvent.change(input, { target: { value: '2026-09-19' } });
-
-    expect(confirm).toBeDisabled();
+    // the field refuses the day itself, so it is never what is carried out
+    expect(refuses(input, '2026-09-19')).toBe('Choose 2026-09-20 or later.');
+    expect(input.value).toBe('2026-10-01');
     expect(screen.queryByText(/before the request was created/i)).toBeNull();
-    fireEvent.click(confirm);
-    expect(onConfirm).not.toHaveBeenCalled();
+
+    // while the refused day is in the field, nothing can be carried out with an older one
+    fireEvent.change(input, { target: { value: '2026-09-19' } });
+    expect(screen.getByText('Choose 2026-09-20 or later.')).toBeInTheDocument();
+    expect(confirm).toBeDisabled();
 
     fireEvent.change(input, { target: { value: '2026-09-20' } });
     fireEvent.change(screen.getByLabelText('Why this date'), {
@@ -123,6 +137,6 @@ describe('EffectiveDateModal', () => {
     const { input } = show({ requestedDate: '2026-08-01' });
 
     expect(input.value).toBe('2026-08-01');
-    expect(input.min).toBe('');
+    expect(refuses(input, '2020-01-01')).toBeNull();
   });
 });

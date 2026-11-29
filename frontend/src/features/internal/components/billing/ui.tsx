@@ -1,5 +1,5 @@
 import React from 'react';
-import { CircleCheck, Inbox, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { ChevronRight, CircleCheck, Inbox, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 
 /**
  * The Billing module's own vocabulary, drawn in the internal dashboard's design.
@@ -49,12 +49,16 @@ export const CountChip: React.FC<{ children: React.ReactNode }> = ({ children })
   </span>
 );
 
-export const Card: React.FC<{ className?: string; children: React.ReactNode }> = ({
-  className = '',
-  children,
-}) => (
+export const Card: React.FC<{
+  /** where a link elsewhere on the page lands */
+  id?: string;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ id, className = '', children }) => (
   <section
-    className={`overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 ${className}`}
+    id={id}
+    tabIndex={id ? -1 : undefined}
+    className={`scroll-mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 outline-none ${className}`}
   >
     {children}
   </section>
@@ -139,7 +143,10 @@ export const Banner: React.FC<{
   );
 };
 
-/** A stat tile in the dashboard's shape: icon tile, label, the figure, a quiet note. */
+/**
+ * A stat tile in the dashboard's shape: icon tile, label, the figure, a quiet note. When the
+ * page has a section the figure describes, the tile is a link to it.
+ */
 export const Metric: React.FC<{
   label: string;
   value: React.ReactNode;
@@ -148,42 +155,65 @@ export const Metric: React.FC<{
   tone?: Tone;
   /** raised: the figure is something to act on, and is drawn in amber */
   raised?: boolean;
-}> = ({ label, value, hint, icon: Icon, tone = 'blue', raised = false }) => (
-  <div
-    className={`flex h-full min-w-0 flex-col rounded-2xl bg-white p-4 shadow-sm ring-1 ${
-      raised ? 'ring-amber-200' : 'ring-slate-200/70'
-    }`}
-  >
-    <div className="flex items-start gap-3">
-      {Icon && (
-        <span
-          aria-hidden
-          className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${
-            raised ? TILES.amber : TILES[tone]
-          }`}
-        >
-          <Icon className="size-5" strokeWidth={1.75} />
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] text-slate-600">{label}</p>
-        <p
-          className={`truncate text-xl font-bold leading-tight tabular-nums sm:text-2xl ${
-            raised ? 'text-amber-700' : 'text-slate-900'
-          }`}
-          title={String(value)}
-        >
-          {value}
-        </p>
+  /** takes the reader to the section this figure counts */
+  onClick?: () => void;
+}> = ({ label, value, hint, icon: Icon, tone = 'blue', raised = false, onClick }) => {
+  const body = (
+    <>
+      <div className="flex items-start gap-3">
+        {Icon && (
+          <span
+            aria-hidden
+            className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${
+              raised ? TILES.amber : TILES[tone]
+            }`}
+          >
+            <Icon className="size-5" strokeWidth={1.75} />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] text-slate-600">{label}</p>
+          <p
+            className={`truncate text-xl font-bold leading-tight tabular-nums sm:text-2xl ${
+              raised ? 'text-amber-700' : 'text-slate-900'
+            }`}
+            title={String(value)}
+          >
+            {value}
+          </p>
+        </div>
+        {onClick && (
+          <ChevronRight
+            size={16}
+            aria-hidden
+            className="mt-0.5 shrink-0 text-slate-300 transition-colors group-hover:text-blue-500"
+          />
+        )}
       </div>
-    </div>
-    {hint && (
-      <p className={`mt-3 truncate text-[13px] ${raised ? 'text-amber-700' : 'text-slate-400'}`}>
-        {hint}
-      </p>
-    )}
-  </div>
-);
+      {hint && (
+        <p className={`mt-3 truncate text-[13px] ${raised ? 'text-amber-700' : 'text-slate-400'}`}>
+          {hint}
+        </p>
+      )}
+    </>
+  );
+  const frame = `flex h-full min-w-0 flex-col rounded-2xl bg-white p-4 shadow-sm ring-1 ${
+    raised ? 'ring-amber-200' : 'ring-slate-200/70'
+  }`;
+
+  if (!onClick) return <div className={frame}>{body}</div>;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={`Go to ${label.toLowerCase()}`}
+      className={`group w-full text-left transition hover:ring-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${frame}`}
+    >
+      {body}
+    </button>
+  );
+};
 
 export const InfoPanel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <aside className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">{children}</aside>
@@ -292,6 +322,21 @@ export const Td: React.FC<{
 
 /** Classes for a body row, so every billing table hovers the same way. */
 export const rowClass = 'transition-colors hover:bg-slate-50/80';
+
+/** A body row that opens its record: clicked, or Enter on the focused row. */
+export const openRowClass =
+  'group cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none';
+
+/** The quiet arrow at the end of a row that opens. */
+export const RowChevron: React.FC = () => (
+  <td className="w-8 px-2 py-3 text-right">
+    <ChevronRight
+      size={16}
+      aria-hidden
+      className="inline text-slate-300 transition-colors group-hover:text-slate-500"
+    />
+  </td>
+);
 
 /** A table with nothing in it: an icon in a soft circle and one line, or a spinner while reading. */
 export const Empty: React.FC<{

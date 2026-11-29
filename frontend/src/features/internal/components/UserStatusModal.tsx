@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, UserCheck, UserX } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import DatePicker from '@/shared/components/DatePicker';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import type { UserDetail } from '@/lib/api/internal';
@@ -15,9 +16,6 @@ type Props = {
 };
 
 const REASONS = ['Departure', 'Role Change', 'Duplicate', 'Contract Ended', 'Other'];
-
-const inputClass =
-  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 /** Leaving, or coming back. Either way the person's status is the only thing that moves. */
 const UserStatusModal: React.FC<Props> = ({ open, detail, onClose, onDone }) => {
@@ -118,12 +116,12 @@ const UserStatusModal: React.FC<Props> = ({ open, detail, onClose, onDone }) => 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <FieldLabel required>Disabled from</FieldLabel>
-                <input
-                  type="date"
+                <DatePicker
+                  ariaLabel="Disabled from"
                   value={effectiveDate}
                   min={user.start_date ?? undefined}
-                  onChange={(event) => setEffectiveDate(event.target.value)}
-                  className={inputClass}
+                  onChange={setEffectiveDate}
+                  clearable={false}
                 />
               </div>
               <div>

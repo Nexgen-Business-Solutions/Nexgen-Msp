@@ -1,22 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  ExternalLink,
-  Eye,
-  FileSearch,
-  FileText,
-  Plus,
-  Receipt,
-  RefreshCw,
-  Search,
-  TriangleAlert,
-  Wallet,
-} from 'lucide-react';
-import KpiCard from '@/shared/components/KpiCard';
-import RowActionsMenu from '@/shared/components/RowActionsMenu';
-import Select from '@/shared/components/Select';
+import { FileSearch, FileText, Plus, Receipt, SearchX, TriangleAlert } from 'lucide-react';
+import FilterBar, { type FilterState } from '@/shared/components/FilterBar';
 import TablePagination from '@/shared/components/TablePagination';
-import { salesInvoiceDeskUrl } from '@/lib/api/internal';
 import type { BillingAction, BillingWorkspaceRow } from '@/lib/api/internal';
 import { useBillingWorkspace } from '../hooks/useBilling';
 import { useMspContracts } from '../hooks/useMspContracts';
@@ -27,20 +13,40 @@ import {
   Empty,
   Foot,
   Pill,
+  RowChevron,
   Td,
   Th,
   btn,
   btnPrimary,
+  openRowClass,
   rowClass,
 } from '../components/billing/ui';
 import { day, money } from '../components/billing/format';
 
 const STATUS_FILTERS = [
   { value: '', label: 'All statuses', tabs: ['runs', 'invoices'] },
-  { value: 'open', label: 'Open / Draft', tabs: ['runs', 'invoices'] },
+  { value: 'open', label: 'Open or draft', tabs: ['runs', 'invoices'] },
   { value: 'awaiting', label: 'Awaiting approval', tabs: ['runs'] },
-  { value: 'posted', label: 'Posted / Paid', tabs: ['runs', 'invoices'] },
-  { value: 'issue', label: 'Exceptions / Disputed', tabs: ['runs'] },
+  { value: 'posted', label: 'Posted or paid', tabs: ['runs', 'invoices'] },
+  { value: 'issue', label: 'Exceptions or disputed', tabs: ['runs'] },
+];
+
+type Figures = NonNullable<ReturnType<typeof useBillingWorkspace>['data']>['figures'];
+
+/** The cuts of the runs people reach for, one click each, with the count the page already has. */
+const VIEWS: {
+  id: string;
+  label: string;
+  status: string;
+  count?: keyof Figures;
+  /** a count above zero here is something to clear up, not just a number */
+  alert?: boolean;
+}[] = [
+  { id: 'all', label: 'All runs', status: '', count: 'runs' },
+  { id: 'open', label: 'Open or draft', status: 'open' },
+  { id: 'awaiting', label: 'Awaiting approval', status: 'awaiting', count: 'awaiting' },
+  { id: 'issue', label: 'Exceptions or disputed', status: 'issue', count: 'blocked', alert: true },
+  { id: 'posted', label: 'Posted or paid', status: 'posted' },
 ];
 
 const RUN_COLUMNS = [
@@ -58,11 +64,11 @@ const RUN_COLUMNS = [
 const INVOICE_COLUMNS = [
   'Sales invoice',
   'Customer',
-  'Posting / due date',
+  'Issued / due',
   'Total',
   'Outstanding',
   'Source',
-  'MSP run',
+  'Billing run',
   'Status',
   '',
 ];
@@ -175,7 +181,13 @@ export default function Billing() {
     setPage(1);
   };
 
-  /** A figure and the rows behind it: the eye puts the list on exactly what it counted. */
+  const clear = () => {
+    setSearch('');
+    setStatus('');
+    setPage(1);
+  };
+
+  /** A quick view and the rows behind it: the list on exactly what it counted. */
   const narrow = (to: string) => {
     setTab('runs');
     setStatus(to);
@@ -184,9 +196,44 @@ export default function Billing() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-sm text-slate-500">Review upcoming billing and track invoices.</p>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1" aria-label="Quick views">
+          {VIEWS.map((view) => {
+            const selected = tab === 'runs' && status === view.status;
+            const value = view.count ? figures?.[view.count] : undefined;
+
+            return (
+              <button
+                key={view.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => narrow(view.status)}
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-3.5 py-2 text-sm font-medium transition-colors ${
+                  selected
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {view.label}
+                {typeof value === 'number' && (
+                  <span
+                    className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                      selected
+                        ? 'bg-white/20 text-white'
+                        : view.alert && value > 0
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {value}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {/* a charge raised before this application leaves nothing to credit against, so
               it is written down here first */}
           <button type="button" onClick={() => setRecording(true)} className={btn}>
@@ -204,68 +251,33 @@ export default function Billing() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          icon={FileText}
-          accent="blue"
-          label="Billing runs"
-          value={figures?.runs ?? 0}
-          caption={`${figures?.settled ?? 0} invoiced or drafted`}
-          loading={workspace.isLoading}
-          onView={() => narrow('')}
-          viewLabel="Show every run"
-        />
-        <KpiCard
-          icon={Receipt}
-          accent="emerald"
-          label="Awaiting approval"
-          value={figures?.awaiting ?? 0}
-          caption="Validated and ready to freeze"
-          loading={workspace.isLoading}
-          onView={() => narrow('awaiting')}
-          viewLabel="Show the runs awaiting approval"
-        />
-        <KpiCard
-          icon={TriangleAlert}
-          tone="alert"
-          accent="slate"
-          label="Runs with exceptions"
-          value={figures?.blocked ?? 0}
-          caption={`${figures?.blocked_lines ?? 0} lines to resolve`}
-          loading={workspace.isLoading}
-          onView={() => narrow('issue')}
-          viewLabel="Show the runs to resolve"
-        />
-        <KpiCard
-          icon={Wallet}
-          accent="indigo"
-          label="Invoiced total"
-          value={totals[0] ?? '0'}
-          caption={totals.length > 1 ? `+ ${totals.slice(1).join(' · ')}` : 'Across every run'}
-          loading={workspace.isLoading}
-          onView={() => narrow('posted')}
-          viewLabel="Show the invoiced runs"
-        />
-      </div>
+      {/* the figures that are not a cut of the list, said in one line rather than in cards */}
+      <p className="-mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm text-slate-500">
+        {workspace.isLoading ? (
+          <span>Reading the figures…</span>
+        ) : (
+          <>
+            <span>Invoiced across every run:</span>
+            <strong className="font-semibold tabular-nums text-slate-900">{totals[0] ?? '0'}</strong>
+            {totals.length > 1 && (
+              <span className="font-medium tabular-nums text-slate-700">{`+ ${totals.slice(1).join(' · ')}`}</span>
+            )}
+            <span aria-hidden className="text-slate-300">·</span>
+            <span>{`${figures?.settled ?? 0} invoiced or drafted`}</span>
+            <span aria-hidden className="text-slate-300">·</span>
+            <span className={figures?.blocked_lines ? 'font-medium text-amber-700' : undefined}>
+              {`${figures?.blocked_lines ?? 0} lines to resolve`}
+            </span>
+          </>
+        )}
+      </p>
 
       {(workspace.isLoading || actions.length > 0) && (
         <Card>
           <CardHead
             title="Ready to bill"
-            hint="Actions calculated from each contract's billing schedule and service history."
-            right={
-              <>
-                <Pill tone="blue">
-                  {workspace.isLoading
-                    ? '…'
-                    : `${actions.length} action${actions.length > 1 ? 's' : ''}`}
-                </Pill>
-                <button type="button" onClick={() => void workspace.refetch()} className={btn}>
-                  <RefreshCw size={13} className={workspace.isFetching ? 'animate-spin' : ''} />
-                  Refresh
-                </button>
-              </>
-            }
+            hint="Worked out from each contract's billing schedule and service history."
+            count={workspace.isLoading ? '…' : actions.length}
           />
           <div className="max-h-[52vh] overflow-auto">
             <table className="w-full">
@@ -355,6 +367,38 @@ export default function Billing() {
         </Card>
       )}
 
+      <FilterBar
+        values={{ status } as FilterState}
+        search={search}
+        searchPlaceholder={
+          tab === 'runs'
+            ? 'Search by customer, run or invoice'
+            : 'Search by invoice or customer'
+        }
+        subtitle="Narrow the list further."
+        inline={['status']}
+        onSearch={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
+        onApply={(values) => {
+          setStatus((values.status as string) ?? '');
+          setPage(1);
+        }}
+        onClear={clear}
+        fields={[
+          {
+            key: 'status',
+            label: 'Status',
+            kind: 'select',
+            allLabel: 'All statuses',
+            options: STATUS_FILTERS.filter((entry) => entry.value && entry.tabs.includes(tab)).map(
+              (entry) => ({ value: entry.value, label: entry.label })
+            ),
+          },
+        ]}
+      />
+
       <Card>
         <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 px-5">
           {(
@@ -385,44 +429,6 @@ export default function Billing() {
               )}
             </button>
           ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
-          <div className="relative min-w-[14rem] flex-1">
-            <Search
-              size={14}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-              placeholder={
-                tab === 'runs'
-                  ? 'Search a customer, a run or an invoice…'
-                  : 'Search an invoice or a customer…'
-              }
-              className="h-10 w-full rounded-control border-0 bg-slate-100/80 pl-9 pr-3 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500"
-            />
-          </div>
-          <Select
-            className="w-48"
-            value={status}
-            onChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }}
-            options={STATUS_FILTERS.filter((entry) => entry.tabs.includes(tab)).map((entry) => ({
-              value: entry.value,
-              label: entry.label,
-            }))}
-          />
-          <button type="button" onClick={() => void workspace.refetch()} className={btn}>
-            <RefreshCw size={13} className={workspace.isFetching ? 'animate-spin' : ''} />
-            Refresh
-          </button>
         </div>
 
         <div className="max-h-[62vh] overflow-auto">
@@ -463,8 +469,17 @@ export default function Billing() {
                 </tr>
               )}
               {!workspace.isLoading && !workspace.error && rows.length === 0 && (
-                <Empty span={columns.length} icon={tab === 'runs' ? FileText : Receipt}>
-                  {tab === 'runs' ? 'No run matches these filters.' : 'No invoice matches these filters.'}
+                <Empty span={columns.length} icon={search || status ? SearchX : tab === 'runs' ? FileText : Receipt}>
+                  {tab === 'runs' ? 'No run matches.' : 'No invoice matches.'}
+                  {(search || status) && (
+                    <button
+                      type="button"
+                      onClick={clear}
+                      className="ml-3 font-medium text-blue-600 transition-colors hover:text-blue-700"
+                    >
+                      Clear search and filters
+                    </button>
+                  )}
                 </Empty>
               )}
               {!workspace.isLoading &&
@@ -483,9 +498,9 @@ export default function Billing() {
           left={
             tab === 'runs'
               ? `${data?.total ?? 0} billing run${(data?.total ?? 0) === 1 ? '' : 's'}`
-              : `${data?.total ?? 0} sales invoice${(data?.total ?? 0) === 1 ? '' : 's'} · including those without an MSP run`
+              : `${data?.total ?? 0} sales invoice${(data?.total ?? 0) === 1 ? '' : 's'} · including those not drawn from a billing run`
           }
-          right={tab === 'runs' ? 'Runs prepared by MSP' : 'ERPNext Sales Invoice records'}
+          right={tab === 'runs' ? 'Runs prepared here' : 'Every sales invoice in ERPNext'}
         />
 
         {(data?.total ?? 0) > (data?.page_length ?? 20) && (
@@ -525,8 +540,12 @@ const RunRow = ({
   navigate: (to: string) => void;
 }) => (
   <tr
+    tabIndex={0}
     onClick={() => navigate(`/msp/billing/${row.name}`)}
-    className={`cursor-pointer ${rowClass}`}
+    onKeyDown={(event) => {
+      if (event.key === 'Enter') navigate(`/msp/billing/${row.name}`);
+    }}
+    className={openRowClass}
   >
     <Td>
       <p className="text-sm font-semibold text-slate-900">{row.name}</p>
@@ -561,31 +580,7 @@ const RunRow = ({
         )}
       </div>
     </Td>
-    <Td align="right">
-      <div className="flex justify-end" onClick={(event) => event.stopPropagation()}>
-        <RowActionsMenu
-          actions={[
-            {
-              label: 'View run',
-              icon: Eye,
-              onClick: () => navigate(`/msp/billing/${row.name}`),
-            },
-            {
-              label: 'View sales invoice',
-              icon: Receipt,
-              disabled: !row.sales_invoice,
-              onClick: () =>
-                navigate(`/msp/billing/invoices/${encodeURIComponent(row.sales_invoice as string)}`),
-            },
-            {
-              label: 'Customer and contract',
-              icon: ExternalLink,
-              onClick: () => navigate(`/msp/customers/${encodeURIComponent(row.customer)}`),
-            },
-          ]}
-        />
-      </div>
-    </Td>
+    <RowChevron />
   </tr>
 );
 
@@ -597,8 +592,12 @@ const InvoiceRow = ({
   navigate: (to: string) => void;
 }) => (
   <tr
+    tabIndex={0}
     onClick={() => navigate(`/msp/billing/invoices/${encodeURIComponent(row.name)}`)}
-    className={`cursor-pointer ${rowClass}`}
+    onKeyDown={(event) => {
+      if (event.key === 'Enter') navigate(`/msp/billing/invoices/${encodeURIComponent(row.name)}`);
+    }}
+    className={openRowClass}
   >
     <Td>
       <p className="text-sm font-semibold text-slate-900">{row.name}</p>
@@ -624,29 +623,6 @@ const InvoiceRow = ({
     <Td>
       <Pill tone={statusTone(row.status)}>{row.status}</Pill>
     </Td>
-    <Td align="right">
-      <div className="flex justify-end" onClick={(event) => event.stopPropagation()}>
-        <RowActionsMenu
-          actions={[
-            {
-              label: 'View invoice',
-              icon: Eye,
-              onClick: () => navigate(`/msp/billing/invoices/${encodeURIComponent(row.name)}`),
-            },
-            {
-              label: 'View billing run',
-              icon: Receipt,
-              disabled: !row.billing_run,
-              onClick: () => navigate(`/msp/billing/${row.billing_run}`),
-            },
-            {
-              label: 'Open in the accounting desk',
-              icon: ExternalLink,
-              onClick: () => window.open(salesInvoiceDeskUrl(row.name), '_blank'),
-            },
-          ]}
-        />
-      </div>
-    </Td>
+    <RowChevron />
   </tr>
 );

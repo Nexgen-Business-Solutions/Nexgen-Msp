@@ -1,16 +1,15 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as internal from '@/lib/api/internal';
-import { AlertTriangle, Clock, Eye, FileText, Inbox, Plus, SearchX, Wrench } from 'lucide-react';
-import KpiCard from '@/shared/components/KpiCard';
-import RowActionsMenu from '@/shared/components/RowActionsMenu';
+import { ChevronRight, FileText, Plus, SearchX } from 'lucide-react';
 import StatusBadge from '@/shared/components/StatusBadge';
 import TablePagination from '@/shared/components/TablePagination';
 import FilterBar, { type FilterState } from '@/shared/components/FilterBar';
 import ColumnsModal from '@/shared/components/ColumnsModal';
 import { INTERNAL_REQUESTS, loadChoice } from '@/shared/exportColumns';
 import { INTERNAL_REQUEST_LIST } from '@/shared/listColumns';
-import type { RequestRow } from '@/lib/api/internal';
+import type { RequestRow, RequestStats } from '@/lib/api/internal';
+import { formatDate } from '@/shared/lib/formatDate';
 import {
   useRequestFilterOptions,
   useRequestFilters,
@@ -18,7 +17,34 @@ import {
   useRequestStats,
 } from '../hooks/useRequests';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'N/A');
+type View = {
+  id: string;
+  label: string;
+  scope: string;
+  status: string;
+  count?: (stats: RequestStats) => number;
+  /** a count above zero here is something to deal with first, not just a number */
+  alert?: boolean;
+};
+
+// the cuts of the queue people reach for, one click each, instead of cards and a filter sheet
+const VIEWS: View[] = [
+  {
+    id: 'all',
+    label: 'All requests',
+    scope: 'all',
+    status: '',
+    count: (stats) => Object.values(stats.by_status ?? {}).reduce((sum, value) => sum + value, 0),
+  },
+  { id: 'open', label: 'Open', scope: 'open', status: '', count: (stats) => stats.open },
+  { id: 'new', label: 'Not picked up yet', scope: 'all', status: 'Submitted', count: (stats) => stats.awaiting_review },
+  { id: 'review', label: 'Under review', scope: 'all', status: 'Under Review', count: (stats) => stats.under_review },
+  { id: 'progress', label: 'In progress', scope: 'all', status: 'In Progress', count: (stats) => stats.in_progress },
+  { id: 'urgent', label: 'Urgent or high', scope: 'attention', status: '', count: (stats) => stats.urgent_open, alert: true },
+  { id: 'ageing', label: 'Open over 2 days', scope: 'ageing', status: '', count: (stats) => stats.ageing_open, alert: true },
+];
+
+const fmtDate = (value?: string | null) => formatDate(value);
 
 /**
  * A moment, on the clock of whoever is reading it.
@@ -35,7 +61,8 @@ const fmtMoment = (value?: string | null) => {
   return Number.isNaN(when.getTime())
     ? String(value).slice(0, 16)
     : new Intl.DateTimeFormat(undefined, {
-        day: '2-digit',
+        weekday: 'short',
+        day: 'numeric',
         month: 'short',
         year: 'numeric',
         hour: '2-digit',
@@ -65,7 +92,7 @@ export default function RequestsList() {
   const navigate = useNavigate();
   const { filters, patch, clear } = useRequestFilters();
   const options = useRequestFilterOptions();
-  // the cards describe the whole population; a filter narrows the list below, never them
+  // the quick-view counts describe the whole queue; a filter narrows the list below, never them
   const stats = useRequestStats();
   // what the list (and its export) is narrowed to
   const listParams = {
@@ -81,6 +108,7 @@ export default function RequestsList() {
   const rows = list.data?.rows ?? [];
   const labels = Object.fromEntries(INTERNAL_REQUEST_LIST.columns.map((column) => [column.key, column.label]));
   const span = shown.length + 1;
+  const open = (row: RequestRow) => navigate(openPath(row));
 
   const cell = (key: string, row: RequestRow) => {
     switch (key) {
@@ -166,56 +194,47 @@ export default function RequestsList() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          icon={Inbox}
-          accent="blue"
-          label="Open requests"
-          value={stats.data?.open ?? 0}
-          caption={`${stats.data?.awaiting_review ?? 0} not picked up yet`}
-          loading={stats.isLoading}
-          onView={() => patch({ scope: 'open', status: '', priority: '' })}
-          viewLabel="Show open requests"
-        />
-        <KpiCard
-          icon={Wrench}
-          accent="indigo"
-          label="Under review"
-          value={stats.data?.under_review ?? 0}
-          caption={`${stats.data?.in_progress ?? 0} in progress`}
-          loading={stats.isLoading}
-          onView={() => patch({ scope: 'all', status: 'Under Review', priority: '' })}
-          viewLabel="Show requests under review"
-        />
-        <KpiCard
-          icon={AlertTriangle}
-          tone="alert"
-          accent="slate"
-          label="Urgent or high"
-          value={stats.data?.urgent_open ?? 0}
-          caption="Open requests needing attention first"
-          loading={stats.isLoading}
-          onView={() => patch({ scope: 'attention', status: '', priority: '' })}
-          viewLabel="Show urgent requests"
-        />
-        <KpiCard
-          icon={Clock}
-          tone="alert"
-          accent="slate"
-          label="Ageing over 48h"
-          value={stats.data?.ageing_open ?? 0}
-          caption="Open requests older than two days"
-          loading={stats.isLoading}
-          onView={() => patch({ scope: 'ageing', status: '', priority: '' })}
-          viewLabel="Show open requests"
-        />
-      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1" aria-label="Quick views">
+          {VIEWS.map((view) => {
+            const selected = filters.scope === view.scope && filters.status === view.status;
+            const value = stats.data && view.count ? view.count(stats.data) : undefined;
 
-      <div className="flex justify-end">
+            return (
+              <button
+                key={view.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => patch({ scope: view.scope, status: view.status, priority: '' })}
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-3.5 py-2 text-sm font-medium transition-colors ${
+                  selected
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {view.label}
+                {value !== undefined && (
+                  <span
+                    className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                      selected
+                        ? 'bg-white/20 text-white'
+                        : view.alert && value > 0
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {value}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <button
           type="button"
           onClick={() => navigate('/msp/requests/new')}
-          className="inline-flex items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
         >
           <Plus size={15} />
           New request
@@ -225,8 +244,9 @@ export default function RequestsList() {
       <FilterBar
         values={filters as unknown as FilterState}
         search={filters.search}
-        searchPlaceholder="Search a request, a customer or a requester…"
-        subtitle="Narrow the request queue."
+        searchPlaceholder="Search a request number, customer or the person who raised it"
+        subtitle="Narrow the list further."
+        inline={['customer', 'status']}
         onSearch={(value) => patch({ search: value })}
         onApply={(values) =>
           patch({
@@ -238,7 +258,6 @@ export default function RequestsList() {
           })
         }
         onClear={clear}
-        onRefresh={() => list.refetch()}
         onExport={() => setPicking(true)}
         onColumns={() => setChoosingColumns(true)}
         fields={[
@@ -285,9 +304,9 @@ export default function RequestsList() {
               { value: 'all', label: 'Everything' },
               { value: 'open', label: 'Open only', description: 'Still awaiting a decision' },
               { value: 'closed', label: 'Closed only', description: 'Already decided' },
-              { value: 'attention', label: 'Urgent or high', description: 'Open, needing attention first' },
-              { value: 'ageing', label: 'Ageing over 48h', description: 'Open for more than two days' },
-              { value: 'to_execute', label: 'To execute', description: 'Approved work still to complete' },
+              { value: 'attention', label: 'Urgent or high', description: 'Open, to deal with first' },
+              { value: 'ageing', label: 'Open over 2 days', description: 'Open for more than 48 hours' },
+              { value: 'to_execute', label: 'Approved, work to do', description: 'Approved, with work still to complete' },
             ],
           },
         ]}
@@ -335,7 +354,14 @@ export default function RequestsList() {
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-50 text-slate-400 ring-1 ring-slate-200">
                         <SearchX className="size-[18px]" strokeWidth={1.75} />
                       </span>
-                      No request matches these filters.
+                      No request matches.
+                      <button
+                        type="button"
+                        onClick={clear}
+                        className="font-medium text-blue-600 transition-colors hover:text-blue-700"
+                      >
+                        Clear search and filters
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -346,22 +372,20 @@ export default function RequestsList() {
                 rows.map((row) => (
                   <tr
                     key={row.name}
-                    onClick={() => navigate(openPath(row))}
-                    className="cursor-pointer transition-colors hover:bg-slate-50/80"
+                    tabIndex={0}
+                    onClick={() => open(row)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') open(row);
+                    }}
+                    className="group cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none"
                   >
                     {shown.map((key) => cell(key, row))}
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex justify-end">
-                        <RowActionsMenu
-                          actions={[
-                            {
-                              label: 'View request',
-                              icon: Eye,
-                              onClick: () => navigate(openPath(row)),
-                            },
-                          ]}
-                        />
-                      </div>
+                    <td className="w-8 px-2 py-3 text-right">
+                      <ChevronRight
+                        size={16}
+                        aria-hidden
+                        className="text-slate-300 transition-colors group-hover:text-slate-500"
+                      />
                     </td>
                   </tr>
                 ))}

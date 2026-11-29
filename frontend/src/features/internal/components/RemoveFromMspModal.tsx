@@ -5,11 +5,9 @@ import FieldLabel from '@/shared/components/FieldLabel';
 import type { CatalogueRow } from '@/lib/api/internal';
 import { today } from '@/shared/lib/today';
 import { useRemoveServiceFromMsp } from '../hooks/useCatalogue';
+import DatePicker from '@/shared/components/DatePicker';
 
 type Props = { service: CatalogueRow | null; contracts?: number; onClose: () => void };
-
-const inputClass =
-  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 /** Stop offering a service. What is already running is the customer's, not the catalogue's. */
 const RemoveFromMspModal: React.FC<Props> = ({ service, contracts = 0, onClose }) => {
@@ -133,12 +131,11 @@ const RemoveFromMspModal: React.FC<Props> = ({ service, contracts = 0, onClose }
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <FieldLabel required>Effective date</FieldLabel>
-                  <input
-                    type="date"
-                    className={inputClass}
+                  <DatePicker
+                    clearable={false}
                     value={date}
-                    aria-label="Effective date"
-                    onChange={(event) => setDate(event.target.value)}
+                    ariaLabel="Effective date"
+                    onChange={setDate}
                   />
                 </div>
                 <div className="sm:col-span-2">

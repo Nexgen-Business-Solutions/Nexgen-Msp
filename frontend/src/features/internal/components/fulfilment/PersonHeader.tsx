@@ -1,6 +1,9 @@
 import React from 'react';
 import type { PersonFacts } from '@/lib/api/internal';
-import { fmtDate, pill } from '../../lib/fulfilmentStyles';
+import { pill } from '../../lib/fulfilmentStyles';
+import { formatDate } from '@/shared/lib/formatDate';
+
+const fmtDate = (value?: string | null) => formatDate(value, '—');
 
 type Props = {
   fullName: string;

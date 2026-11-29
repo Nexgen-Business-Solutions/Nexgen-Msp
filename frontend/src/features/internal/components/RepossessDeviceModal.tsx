@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Undo2 } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import DatePicker from '@/shared/components/DatePicker';
 import FieldLabel from '@/shared/components/FieldLabel';
 import { today } from '@/shared/lib/today';
 import { useRepossessDevice } from '../hooks/useDevices';
@@ -17,9 +18,6 @@ type Props = {
 };
 
 const labelClass = 'mb-1.5 block text-xs font-semibold text-slate-700';
-const inputClass =
-  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500';
-
 const RepossessDeviceModal: React.FC<Props> = ({
   open,
   device,
@@ -113,12 +111,12 @@ const RepossessDeviceModal: React.FC<Props> = ({
 
         <div>
           <FieldLabel required>Effective date</FieldLabel>
-          <input
-            type="date"
+          <DatePicker
+            ariaLabel="Effective date"
             value={effectiveDate}
             max={today()}
-            onChange={(event) => setEffectiveDate(event.target.value)}
-            className={inputClass}
+            onChange={setEffectiveDate}
+            clearable={false}
           />
         </div>
 

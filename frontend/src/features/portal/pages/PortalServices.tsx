@@ -2,9 +2,8 @@ import { useScopedWorkspace } from '@/shared/layout/useScopedWorkspace';
 import BusinessText from '@/shared/components/BusinessText';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, FilePlus2, History, Layers, Package, Search, Users } from 'lucide-react';
+import { Eye, FilePlus2, Layers, Search, Users } from 'lucide-react';
 import DataTable from '@/shared/components/DataTable';
-import KpiCard from '@/shared/components/KpiCard';
 import RowActionsMenu from '@/shared/components/RowActionsMenu';
 import Select from '@/shared/components/Select';
 import type { ServicePortfolioRow } from '@/lib/api/portal';
@@ -85,43 +84,66 @@ export default function PortalServices() {
   const available = all.filter((row) => row.availability === 'Available to request').length;
   const ended = all.filter((row) => row.ended > 0 && !inUse(row)).length;
 
+  // one click each, with the numbers the old cards carried
+  const quick: { id: (typeof VIEWS)[number][0]; label: string; value?: number; hint?: string }[] = [
+    // not "All services": that is the name of the view picker beside the search
+    { id: 'all', label: 'Everything', value: portfolio.data ? all.length : undefined },
+    {
+      id: 'available',
+      label: 'Available to request',
+      value: portfolio.data ? available : undefined,
+      hint: 'Covered by a live contract and ready',
+    },
+    {
+      id: 'in_use',
+      label: 'Active assignments',
+      value: portfolio.data ? running : undefined,
+      hint: 'Currently running service assignments',
+    },
+    {
+      id: 'ended',
+      label: 'History only',
+      value: portfolio.data ? ended : undefined,
+      hint: 'Ran in the past, nothing running now',
+    },
+  ];
+
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <div>
-        <h1 className="text-base font-semibold text-slate-900">Services</h1>
-        <p className="mt-0.5 text-sm text-slate-500">
-          Services available to your company, currently assigned services, and service history.
-        </p>
-      </div>
+      <p className="text-sm text-slate-500">
+        What your company can ask for, what runs now, and what ran before.
+      </p>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-        <KpiCard
-          icon={Package}
-          accent="blue"
-          label="Available to request"
-          value={available}
-          caption="Covered by a live contract and ready"
-          loading={portfolio.isLoading}
-          onView={() => setView('available')}
-        />
-        <KpiCard
-          icon={Layers}
-          accent="indigo"
-          label="Active assignments"
-          value={running}
-          caption="Currently running service assignments"
-          loading={portfolio.isLoading}
-          onView={() => setView('in_use')}
-        />
-        <KpiCard
-          icon={History}
-          accent="slate"
-          label="History only"
-          value={ended}
-          caption="Ran in the past, nothing running now"
-          loading={portfolio.isLoading}
-          onView={() => setView('ended')}
-        />
+      <div className="-mx-1 -mt-3 flex gap-2 overflow-x-auto px-1 py-1" aria-label="Quick views">
+        {quick.map((item) => {
+          const selected = view === item.id;
+
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={selected}
+              title={item.hint}
+              onClick={() => setView(item.id)}
+              className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-3.5 py-2 text-sm font-medium transition-colors ${
+                selected
+                  ? 'bg-blue-500 text-white'
+                  : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {item.label}
+              {item.value !== undefined && (
+                <span
+                  className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                    selected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {item.value}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex items-center gap-3">
@@ -142,7 +164,7 @@ export default function PortalServices() {
           options={VIEWS.map(([value, label]) => ({
             value,
             label,
-            description: `${countOf(value)} service(s)`,
+            description: `${countOf(value)} ${countOf(value) === 1 ? 'service' : 'services'}`,
           }))}
         />
       </div>
@@ -154,9 +176,11 @@ export default function PortalServices() {
         isLoading={portfolio.isLoading}
         error={portfolio.error}
         emptyLabel={
-          portfolio.data && !portfolio.data.has_contract
-            ? 'No live contract yet, so there is nothing to order. Ask us to set one up.'
-            : 'No service is recorded for your company yet.'
+          all.length > 0
+            ? 'No service matches. Clear the search or pick All services.'
+            : portfolio.data && !portfolio.data.has_contract
+              ? 'No live contract yet, so there is nothing to order. Ask us to set one up.'
+              : 'No service is recorded for your company yet.'
         }
         showToolbar={false}
         showPagination={false}

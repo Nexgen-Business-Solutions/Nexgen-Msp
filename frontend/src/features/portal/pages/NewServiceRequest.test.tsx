@@ -1111,7 +1111,8 @@ describe('the review and the draft', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'End · 1' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add action' }));
     fireEvent.click(screen.getByRole('button', { name: /Continue/ }));
-    fireEvent.change(screen.getByLabelText('Requested date'), { target: { value: '2026-10-05' } });
+    // a day still ahead: the field refuses one before today
+    fireEvent.change(screen.getByLabelText('Requested date'), { target: { value: '2036-10-05' } });
     fireEvent.change(screen.getByLabelText('Request note'), { target: { value: 'Before Monday.' } });
     fireEvent.click(screen.getByRole('button', { name: /Continue/ }));
 
@@ -1131,12 +1132,12 @@ describe('the review and the draft', () => {
       customer: undefined,
       priority: sent.priority,
       details: 'Before Monday.',
-      requested_date: '2026-10-05',
+      requested_date: '2036-10-05',
       subjects: sent.subjects,
       requested_devices: sent.requested_devices,
       action_groups: sent.action_groups,
     });
-    expect(sent.requested_date).toBe('2026-10-05');
+    expect(sent.requested_date).toBe('2036-10-05');
     expect(sent.action_groups[0]).not.toHaveProperty('requested_effective_date');
   });
 

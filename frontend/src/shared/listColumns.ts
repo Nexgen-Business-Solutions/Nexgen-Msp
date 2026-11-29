@@ -77,16 +77,7 @@ export const INTERNAL_REQUEST_LIST: ExportCatalogue = {
     { key: 'age', label: 'Age', section: 'Dates' },
     { key: 'modified', label: 'Last updated', section: 'Dates' },
   ],
-  defaults: [
-    'request',
-    'users',
-    'customer',
-    'request_type',
-    'status',
-    'priority',
-    'submitted_on',
-    'age',
-  ],
+  defaults: ['request', 'users', 'customer', 'status', 'priority', 'submitted_on'],
 };
 
 export const INTERNAL_SERVICE_LIST: ExportCatalogue = {
@@ -103,13 +94,7 @@ export const INTERNAL_SERVICE_LIST: ExportCatalogue = {
     { key: 'priced_contracts', label: 'Priced contracts', section: 'Billing' },
     { key: 'description', label: 'Description', section: 'Notes' },
   ],
-  defaults: [
-    'service',
-    'scope',
-    'msp_availability',
-    'customers',
-    'open_assignments',
-  ],
+  defaults: ['service', 'scope', 'msp_availability', 'customers', 'open_assignments', 'priced_contracts'],
 };
 
 export const PORTAL_DEVICE_LIST: ExportCatalogue = {

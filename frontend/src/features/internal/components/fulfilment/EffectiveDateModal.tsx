@@ -8,6 +8,7 @@ import TruncatedNote from '@/shared/components/TruncatedNote';
 import type { WorkCard } from '@/lib/api/internal';
 import { useSelectableClientUsers } from '../../hooks/useRequests';
 import { inputClass } from '../../lib/fulfilmentStyles';
+import DatePicker from '@/shared/components/DatePicker';
 import { primaryButton, secondaryButton } from '../../lib/workDisplay';
 
 type Props = {
@@ -178,13 +179,12 @@ const EffectiveDateModal: React.FC<Props> = ({
 
       <div>
         <FieldLabel required>Effective date</FieldLabel>
-        <input
-          type="date"
-          className={inputClass}
+        <DatePicker
           value={date}
           min={floor || undefined}
-          onChange={(event) => setDate(event.target.value)}
-          aria-label="Effective date"
+          onChange={setDate}
+          ariaLabel="Effective date"
+          clearable={false}
         />
         <p className="mt-1 text-[11px] text-slate-500">Billing counts from this date.</p>
       </div>

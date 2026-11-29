@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   Building2,
   CalendarDays,
   CheckCircle2,
@@ -25,6 +24,8 @@ import ConfirmModal from '@/shared/components/ConfirmModal';
 import PersonRightsPanel from '../components/PersonRightsPanel';
 import AccessReferencesPanel from '../components/AccessReferencesPanel';
 import { useSession } from '@/shared/hooks/useSession';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
+import { formatDate, formatDateTime } from '@/shared/lib/formatDate';
 import {
   useResendTeamInvitation,
   useResetTwoFactor,
@@ -34,10 +35,9 @@ import {
   useTeamOptions,
 } from '../hooks/useTeam';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'Never');
+const fmtDate = (value?: string | null) => formatDate(value, 'Never');
 
-const fmtMoment = (value?: string | null) =>
-  value ? String(value).slice(0, 16).replace('T', ' ') : 'Never';
+const fmtMoment = (value?: string | null) => formatDateTime(value, 'Never');
 
 // keyed on what the server calls each role, so a renamed role shows up here rather than
 // falling silently through to the "no role" badge
@@ -142,7 +142,6 @@ const ROLE_CHANGE: Record<string, { title: string; gains: string }> = {
 export default function AccountDetail() {
   const { email = '' } = useParams();
   const address = decodeURIComponent(email);
-  const navigate = useNavigate();
   const session = useSession();
 
   const detail = useTeamMember(address);
@@ -156,6 +155,8 @@ export default function AccountDetail() {
   const [roleMenu, setRoleMenu] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [resettingTotp, setResettingTotp] = useState(false);
+  // the account's name closes the breadcrumb trail, which takes the place of a back button
+  useSetPageHeading(detail.data ? detail.data.full_name || detail.data.name : undefined);
 
   if (detail.isLoading) {
     return (
@@ -186,15 +187,6 @@ export default function AccountDetail() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <button
-        type="button"
-        onClick={() => navigate('/msp/accounts')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
-      >
-        <ArrowLeft size={15} />
-        Back to accounts
-      </button>
-
       <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">

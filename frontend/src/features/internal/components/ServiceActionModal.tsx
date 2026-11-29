@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import BusinessText from '@/shared/components/BusinessText';
+import DatePicker from '@/shared/components/DatePicker';
 import { AlertCircle, CircleX, PauseCircle, PencilLine, PlayCircle } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
 import FieldLabel from '@/shared/components/FieldLabel';
@@ -81,9 +82,6 @@ const COPY: Record<
 };
 
 const labelClass = 'mb-1.5 block text-xs font-semibold text-slate-700';
-const inputClass =
-  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500';
-
 const ServiceActionModal: React.FC<Props> = ({
   clientUser,
   target,
@@ -210,11 +208,11 @@ const ServiceActionModal: React.FC<Props> = ({
 
         <div>
           <FieldLabel required>{copy.dateLabel}</FieldLabel>
-          <input
-            type="date"
+          <DatePicker
+            ariaLabel={copy.dateLabel}
             value={actionDate}
-            onChange={(event) => setActionDate(event.target.value)}
-            className={inputClass}
+            onChange={setActionDate}
+            clearable={false}
           />
           {asked && (
             <p className="mt-1 text-xs text-slate-500">

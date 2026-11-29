@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Check, ClipboardList, TriangleAlert } from 'lucide-react';
+import { AlertCircle, Check, ClipboardList, TriangleAlert } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
 import WorkflowStepper, { type WorkflowStep } from '@/shared/components/WorkflowStepper';
 import FulfilmentHeader from '../components/fulfilment/FulfilmentHeader';
@@ -18,6 +18,7 @@ import {
 } from '../hooks/useRequests';
 import type { ExecutionPlan, RequestDetail as Detail } from '@/lib/api/internal';
 import { pill } from '../lib/fulfilmentStyles';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
 
 const STEPS = [
   { key: 'review', label: 'Review lines' },
@@ -75,6 +76,8 @@ export default function RequestDetail() {
   const [viewing, setViewing] = useState<StepKey | null>(null);
 
   const data = detail.data;
+  // the breadcrumb ends on the request's number and takes the reader back to the list
+  useSetPageHeading(data?.name);
   const planned = Boolean(data && PLANNABLE.includes(data.status));
   const plan = useRequestExecutionPlan(planned ? name : undefined);
   const readOnly = Boolean(
@@ -228,15 +231,6 @@ export default function RequestDetail() {
     <div className="space-y-6 px-6 pb-6 pt-5">
       {readOnly ? (
         <>
-          <button
-            type="button"
-            onClick={() => navigate('/msp/requests')}
-            className="inline-flex items-center gap-1.5 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
-          >
-            <ArrowLeft size={15} />
-            Back to requests
-          </button>
-
           {presentation.data ? (
             <RequestPresentation
               presentation={presentation.data}
@@ -291,7 +285,6 @@ export default function RequestDetail() {
             : null
         }
         actions={actionButtons.length ? actionButtons : undefined}
-        onBack={() => navigate('/msp/requests')}
         stepper={
           closed ? undefined : (
           <WorkflowStepper

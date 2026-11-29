@@ -2,11 +2,11 @@ import { useState } from 'react';
 import ServiceState from '../components/ServiceState';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   ArrowRightLeft,
   ArrowUpRight,
   Building2,
   CalendarCheck,
+  ChevronRight,
   History,
   Inbox,
   Layers,
@@ -24,6 +24,8 @@ import {
 import StatusBadge from '@/shared/components/StatusBadge';
 import Select from '@/shared/components/Select';
 import { useSession } from '@/shared/hooks/useSession';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
+import { formatDate } from '@/shared/lib/formatDate';
 import RemarkLog from '@/shared/components/RemarkLog';
 import RowActionsMenu from '@/shared/components/RowActionsMenu';
 import ConfirmModal from '@/shared/components/ConfirmModal';
@@ -43,7 +45,7 @@ import { isAvailable, isDeployed, isOutOfService, canRetire } from '../utils/dev
 import { buildServiceAssignmentRowActions } from '../actions';
 import { deviceIcon } from '../utils/deviceIcon';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'N/A');
+const fmtDate = (value?: string | null) => formatDate(value);
 
 const INTERFACE_LABEL: Record<string, string> = {
   'Wi-Fi': 'MAC WIFI',
@@ -74,6 +76,7 @@ const CUSTOMER_ICON: Record<CustomerOperation, typeof UserPlus> = {
 // DeployOps panel, as on the dashboard and the user page: a white card, its title with an
 // optional count beside it, one muted line, the actions on the right, the content beneath
 const Panel = ({
+  id,
   title,
   count,
   description,
@@ -81,6 +84,8 @@ const Panel = ({
   flush = false,
   children,
 }: {
+  /** where a link elsewhere on the page lands */
+  id?: string;
   title: string;
   count?: number;
   description?: string;
@@ -89,7 +94,11 @@ const Panel = ({
   flush?: boolean;
   children: React.ReactNode;
 }) => (
-  <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+  <section
+    id={id}
+    tabIndex={id ? -1 : undefined}
+    className="scroll-mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 outline-none"
+  >
     <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
@@ -155,6 +164,37 @@ const DateTile = ({ icon: Icon, label, value }: { icon: LucideIcon; label: strin
       <dd className="text-base font-semibold tabular-nums text-slate-900">{value}</dd>
     </div>
   </div>
+);
+
+/** A count from the machine's file, as on a person's card: a link to the section it counts. */
+const Stat = ({
+  icon: Icon,
+  label,
+  value,
+  tile,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: number;
+  tile: string;
+  onClick: () => void;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={`Go to ${label.toLowerCase()}`}
+    className="group flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 text-left ring-1 ring-slate-200/60 transition hover:bg-white hover:ring-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+  >
+    <span className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ${tile}`}>
+      <Icon className="size-[18px]" strokeWidth={1.75} />
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-xl font-semibold leading-tight tabular-nums text-slate-900">{value}</span>
+      <span className="block truncate text-[13px] text-slate-500">{label}</span>
+    </span>
+    <ChevronRight size={16} aria-hidden className="shrink-0 text-slate-300 transition-colors group-hover:text-blue-500" />
+  </button>
 );
 
 /** A small rounded label beside a name: who holds it now, who left. */
@@ -239,6 +279,8 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
   const [target, setTarget] = useState<{ row: UserServiceRow; action: ServiceAction } | null>(null);
   const [asking, setAsking] = useState<{ code: CustomerOperation; label: string } | null>(null);
   const [serviceView, setServiceView] = useState<(typeof SERVICE_VIEWS)[number][0]>('all');
+  // the machine's name closes the breadcrumb trail, which takes the place of a back button
+  useSetPageHeading(detail.data?.device.hostname);
 
   if (detail.isLoading) {
     return (
@@ -316,17 +358,18 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
   const DeviceIcon = deviceIcon(device.device_type);
   const holders = [...(holder_log ?? [])].reverse();
 
+  // a count in the card takes you to the table it counts, and lands focus there
+  const jump = (target: 'services' | 'holders' | 'network' | 'requests') => {
+    if (target === 'services') setServiceView('current');
+    const section = document.getElementById(`device-${target}`);
+    if (!section) return;
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    section.focus({ preventScroll: true });
+  };
+  const openRequest = (request: string) => navigate(`/msp/requests/${request}`);
+
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <button
-        type="button"
-        onClick={() => navigate('/msp/devices')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
-      >
-        <ArrowLeft size={15} />
-        Back to devices
-      </button>
-
       <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
@@ -504,9 +547,41 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
             )}
           </div>
         </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5 lg:grid-cols-4">
+          <Stat
+            icon={Layers}
+            label="Current services"
+            value={countOf('current')}
+            tile="bg-blue-50 text-blue-600 ring-blue-100"
+            onClick={() => jump('services')}
+          />
+          <Stat
+            icon={History}
+            label="People who held it"
+            value={holders.length}
+            tile="bg-violet-50 text-violet-600 ring-violet-100"
+            onClick={() => jump('holders')}
+          />
+          <Stat
+            icon={Network}
+            label="MAC addresses"
+            value={interfaces.length}
+            tile="bg-teal-50 text-teal-600 ring-teal-100"
+            onClick={() => jump('network')}
+          />
+          <Stat
+            icon={Inbox}
+            label="Requests"
+            value={requests.length}
+            tile="bg-amber-50 text-amber-600 ring-amber-100"
+            onClick={() => jump('requests')}
+          />
+        </div>
       </section>
 
       <Panel
+        id="device-services"
         title="Services"
         count={services.length}
         description="What runs on this machine, in any state."
@@ -520,7 +595,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
               options={SERVICE_VIEWS.map(([value, label]) => ({
                 value,
                 label,
-                description: `${countOf(value)} service assignment(s)`,
+                description: `${countOf(value)} ${countOf(value) === 1 ? 'service' : 'services'}`,
               }))}
             />
             {canAct && (
@@ -553,8 +628,8 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
             {shownServices.length === 0 && (
               <Empty span={seesBilling ? 7 : 5} icon={Layers}>
                 {serviceView === 'current'
-                  ? 'No current service assignment is recorded for this Device.'
-                  : 'No service assignment is recorded for this Device.'}
+                  ? 'No service is running on this machine.'
+                  : 'No service has been recorded on this machine.'}
               </Empty>
             )}
             {shownServices.map((row) => {
@@ -624,7 +699,13 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
       </Panel>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Panel title="Who has held it" count={holders.length} description="The latest holder first." flush>
+        <Panel
+          id="device-holders"
+          title="Who has held it"
+          count={holders.length}
+          description="The latest holder first."
+          flush
+        >
           <table className="w-full">
             <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-white">
               <tr>
@@ -689,7 +770,13 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
           </table>
         </Panel>
 
-        <Panel title="Network" count={interfaces.length} description="Interfaces recorded on the machine." flush>
+        <Panel
+          id="device-network"
+          title="Network"
+          count={interfaces.length}
+          description="MAC addresses recorded on the machine."
+          flush
+        >
           <table className="w-full">
             <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-white">
               <tr>
@@ -740,7 +827,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
             </p>
             <button
               type="button"
-              onClick={() => navigate(`/msp/requests/${pending.request}`)}
+              onClick={() => openRequest(pending.request)}
               className={`mt-4 ${secondary}`}
             >
               View request
@@ -749,7 +836,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
           </section>
         )}
 
-        <Panel title="Requests about this device" count={requests.length} flush>
+        <Panel id="device-requests" title="Requests about this device" count={requests.length} flush>
           <table className="w-full">
             <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-white">
               <tr>
@@ -757,15 +844,20 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
                 <Th>Priority</Th>
                 <Th>Status</Th>
                 <Th>Raised</Th>
+                <Th />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {requests.length === 0 && <Empty span={4} icon={Inbox}>Nothing has been asked for it.</Empty>}
+              {requests.length === 0 && <Empty span={5} icon={Inbox}>Nothing has been asked for it.</Empty>}
               {requests.map((row) => (
                 <tr
                   key={row.name}
-                  onClick={() => navigate(`/msp/requests/${row.name}`)}
-                  className="cursor-pointer transition-colors hover:bg-slate-50/80"
+                  tabIndex={0}
+                  onClick={() => openRequest(row.name)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') openRequest(row.name);
+                  }}
+                  className="group cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none"
                 >
                   <td className={`whitespace-nowrap ${td} text-sm font-semibold text-slate-900`}>
                     {row.request_type}
@@ -778,6 +870,13 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
                   </td>
                   <td className={`whitespace-nowrap ${td} text-sm tabular-nums text-slate-600`}>
                     {fmtDate(row.creation)}
+                  </td>
+                  <td className={`w-8 ${td} text-right`}>
+                    <ChevronRight
+                      size={16}
+                      aria-hidden
+                      className="text-slate-300 transition-colors group-hover:text-slate-500"
+                    />
                   </td>
                 </tr>
               ))}

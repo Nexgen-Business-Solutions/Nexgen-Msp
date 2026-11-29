@@ -1,29 +1,13 @@
-const parse = (value: string) => {
-  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
-  const date = day
-    ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
-    : new Date(String(value).replace(' ', 'T'));
-  return Number.isNaN(date.getTime()) ? null : date;
-};
+import { formatDate as dayOf, formatDateTime as momentOf } from '@/shared/lib/formatDate';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const pad = (value: number) => String(value).padStart(2, '0');
-
-export const formatDate = (value?: string | null) => {
-  if (!value) return null;
-  const date = parse(value);
-  return date
-    ? `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`
-    : String(value).slice(0, 10);
-};
+// the app's own date wording ("Wed 17 Jun 2026"), with null for "nothing to show" so callers
+// can fall back or drop the part from a "by · when" line
+export const formatDate = (value?: string | null) => (value ? dayOf(value) : null);
 
 export const formatStamp = (value?: string | null) => {
   if (!value) return null;
   if (!String(value).includes(':')) return formatDate(value);
-  const date = parse(value);
-  if (!date) return String(value).slice(0, 16);
-  return `${formatDate(value)} · ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return momentOf(value);
 };
 
 export type BadgeTone = 'amber' | 'slate' | 'blue' | 'emerald' | 'red';
@@ -47,7 +31,7 @@ export const toneOfBadge = (label: string): BadgeTone => {
 };
 
 // the dashboard's panel: a white card on a soft ring
-export const sectionClass = 'overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70';
+export const sectionClass = 'scroll-mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 outline-none';
 
 export const sectionHeadClass =
   'flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4';

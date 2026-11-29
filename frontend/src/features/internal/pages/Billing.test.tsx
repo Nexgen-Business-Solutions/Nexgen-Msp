@@ -155,18 +155,21 @@ describe('the billing page reads one workspace', () => {
     );
   });
 
-  it('narrows the list to what a figure counted when its eye is used', async () => {
+  it('narrows the list to what a quick view counts', async () => {
     vi.mocked(internal.getBillingWorkspace).mockResolvedValue(workspace());
     vi.mocked(internal.listMspContracts).mockResolvedValue([]);
     draw();
 
-    fireEvent.click(await screen.findByRole('button', { name: /runs to resolve/i }));
+    const view = await screen.findByRole('button', { name: /^Exceptions or disputed/ });
+
+    fireEvent.click(view);
 
     await waitFor(() =>
       expect(vi.mocked(internal.getBillingWorkspace).mock.calls.at(-1)?.[0]).toMatchObject({
         status: 'issue',
       })
     );
+    expect(view).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('never says a run is posted when the status does not', async () => {

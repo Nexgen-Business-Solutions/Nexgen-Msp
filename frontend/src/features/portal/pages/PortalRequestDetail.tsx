@@ -1,10 +1,12 @@
 import { useScopedWorkspace } from '@/shared/layout/useScopedWorkspace';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Hourglass, PencilLine, RotateCcw } from 'lucide-react';
+import { Hourglass, PencilLine, RotateCcw } from 'lucide-react';
 import { RequestApprovalBar, RequestPresentation } from '@/shared/request';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
+import { formatDate } from '@/shared/lib/formatDate';
 import { useDecideRequest, usePortalRequestPresentation, useServiceRequest } from '../hooks/usePortal';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'N/A');
+const fmtDate = (value?: string | null) => formatDate(value);
 
 export default function PortalRequestDetail() {
   const scoped = useScopedWorkspace();
@@ -13,6 +15,8 @@ export default function PortalRequestDetail() {
   const navigate = useNavigate();
   const { data, isLoading, error } = useServiceRequest(name);
   const presentation = usePortalRequestPresentation(name);
+  // the breadcrumb ends on the request's number and leads back to the list
+  useSetPageHeading(data?.name);
 
   if (isLoading || presentation.isLoading) {
     return (
@@ -79,16 +83,7 @@ export default function PortalRequestDetail() {
     ) : null;
 
   return (
-    <div className="space-y-4 px-6 pb-6 pt-4">
-      <button
-        type="button"
-        onClick={() => navigate('/msp')}
-        className="inline-flex items-center gap-1.5 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
-      >
-        <ArrowLeft size={15} />
-        Back to dashboard
-      </button>
-
+    <div className="px-6 pb-6 pt-5">
       <RequestPresentation
         presentation={presentation.data}
         mode={deciding ? 'customer_approval' : 'portal_detail'}

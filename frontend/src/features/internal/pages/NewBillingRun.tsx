@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Inbox, Receipt, Search, TriangleAlert } from 'lucide-react';
+import { Inbox, Receipt, Search, TriangleAlert } from 'lucide-react';
 import type { BillingCandidate } from '@/lib/api/internal';
 import {
   useCreateOperation,
@@ -11,6 +11,8 @@ import {
 } from '../hooks/useBilling';
 import { useMspContracts } from '../hooks/useMspContracts';
 import Select from '@/shared/components/Select';
+import DatePicker from '@/shared/components/DatePicker';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
 import {
   Banner,
   Card,
@@ -70,6 +72,8 @@ const Label: React.FC<{ htmlFor: string; children: React.ReactNode; required?: b
 export default function NewBillingRun() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  // the breadcrumb says where this is, and takes the place of a back button
+  useSetPageHeading('New billing run');
 
   const [kind, setKind] = useState<'period' | 'additions' | 'credit_note'>(
     (params.get('kind') as 'period' | 'additions' | 'credit_note') || 'period'
@@ -293,15 +297,6 @@ export default function NewBillingRun() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <button
-        type="button"
-        onClick={() => navigate('/msp/billing')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
-      >
-        <ArrowLeft size={14} />
-        Back to billing
-      </button>
-
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
           <div className="flex min-w-0 items-start gap-4">
@@ -397,24 +392,24 @@ export default function NewBillingRun() {
                   </div>
                   <div>
                     <Label htmlFor="period-start" required>Period start</Label>
-                    <input
+                    <DatePicker
                       id="period-start"
-                      type="date"
+                      ariaLabel="Period start"
                       value={start}
                       disabled={Boolean(terms?.period_locked)}
-                      onChange={(event) => setStart(event.target.value)}
-                      className={field}
+                      clearable={false}
+                      onChange={setStart}
                     />
                   </div>
                   <div>
                     <Label htmlFor="period-end" required>Period end</Label>
-                    <input
+                    <DatePicker
                       id="period-end"
-                      type="date"
+                      ariaLabel="Period end"
                       value={end}
                       disabled={Boolean(terms?.period_locked)}
-                      onChange={(event) => setEnd(event.target.value)}
-                      className={field}
+                      clearable={false}
+                      onChange={setEnd}
                     />
                   </div>
                 </div>
@@ -564,36 +559,36 @@ export default function NewBillingRun() {
                             className="flex shrink-0 items-center gap-1"
                             onClick={(event) => event.preventDefault()}
                           >
-                            <input
-                              type="date"
-                              aria-label={`Credit ${line.service} from`}
+                            <DatePicker
+                              ariaLabel={`Credit ${line.service} from`}
+                              className="w-40"
+                              clearable={false}
                               value={windows[line.id]?.from ?? ''}
-                              onChange={(event) =>
+                              onChange={(value) =>
                                 setWindows((current) => ({
                                   ...current,
                                   [line.id]: {
-                                    from: event.target.value,
+                                    from: value,
                                     to: current[line.id]?.to ?? '',
                                   },
                                 }))
                               }
-                              className="h-8 rounded-control border-0 bg-slate-100/80 px-2 text-xs tabular-nums outline-none transition-colors focus:bg-white focus:ring-1 focus:ring-blue-500"
                             />
                             <span className="text-slate-300">–</span>
-                            <input
-                              type="date"
-                              aria-label={`Credit ${line.service} to`}
+                            <DatePicker
+                              ariaLabel={`Credit ${line.service} to`}
+                              className="w-40"
+                              clearable={false}
                               value={windows[line.id]?.to ?? ''}
-                              onChange={(event) =>
+                              onChange={(value) =>
                                 setWindows((current) => ({
                                   ...current,
                                   [line.id]: {
                                     from: current[line.id]?.from ?? '',
-                                    to: event.target.value,
+                                    to: value,
                                   },
                                 }))
                               }
-                              className="h-8 rounded-control border-0 bg-slate-100/80 px-2 text-xs tabular-nums outline-none transition-colors focus:bg-white focus:ring-1 focus:ring-blue-500"
                             />
                           </span>
                         ) : (
@@ -733,7 +728,7 @@ export default function NewBillingRun() {
                   <input
                     id="posting-date"
                     readOnly
-                    value={String(accounting.data?.posting_date ?? '').slice(0, 10)}
+                    value={accounting.data?.posting_date ? day(accounting.data.posting_date) : ''}
                     className={field}
                   />
                 </div>

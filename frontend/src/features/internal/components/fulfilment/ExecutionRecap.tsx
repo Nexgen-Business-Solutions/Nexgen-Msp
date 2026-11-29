@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import type { ExecutionPlan, RecapEntry } from '@/lib/api/internal';
-import { badgeClass, toneOfBadge } from '@/shared/request/format';
-import { fmtStamp } from '../../lib/fulfilmentStyles';
+import { badgeClass, formatStamp, toneOfBadge } from '@/shared/request/format';
 import { compactBadge, primaryButton } from '../../lib/workDisplay';
 
 const TAG: Record<RecapEntry['kind'], { label: string; tone: string }> = {
@@ -37,7 +36,7 @@ const Line: React.FC<{ entry: RecapEntry; label: string }> = ({ entry, label }) 
     <div className="min-w-0">
       <p className="text-xs font-semibold text-slate-900">{label}</p>
       <p className="mt-0.5 text-[11px] text-slate-500">
-        {[entry.detail, fmtStamp(entry.at), entry.by].filter(Boolean).join(' · ')}
+        {[entry.detail, formatStamp(entry.at), entry.by].filter(Boolean).join(' · ')}
       </p>
       {entry.reason && <p className="mt-0.5 text-[11px] text-violet-700">{entry.reason}</p>}
     </div>
@@ -164,7 +163,7 @@ const ExecutionRecap: React.FC<{ plan: ExecutionPlan; onContinue?: () => void }>
                       entity.resolved_to?.label,
                       resolution?.title,
                       resolution?.kind === 'cancelled' ? resolution.detail : null,
-                      fmtStamp(resolution?.at ?? null),
+                      formatStamp(resolution?.at ?? null),
                       resolution?.by,
                     ]
                       .filter(Boolean)

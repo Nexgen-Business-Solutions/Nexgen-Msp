@@ -1,9 +1,10 @@
 import React from 'react';
 import { AlertCircle, Laptop, TriangleAlert, UserRound, X } from 'lucide-react';
 import type { BillingRunLine } from '@/lib/api/internal';
+import { formatDate } from '@/shared/lib/formatDate';
 import { useRemoveFromBillingRun } from '../hooks/useBilling';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'N/A');
+const fmtDate = (value?: string | null) => formatDate(value);
 
 // what can honestly be done about each kind of blocker, in the words of the thing itself
 const WAY_OUT: Record<string, string> = {
@@ -15,6 +16,8 @@ const WAY_OUT: Record<string, string> = {
 };
 
 type Props = {
+  /** where a link elsewhere on the page lands */
+  id?: string;
   run: string;
   lines: BillingRunLine[];
   canEdit: boolean;
@@ -27,7 +30,7 @@ type Props = {
  * will not go through. And nothing here repairs a service's own history to save a click:
  * some things are corrected where they live, and this says which.
  */
-const BillingExceptionGroup: React.FC<Props> = ({ run, lines, canEdit }) => {
+const BillingExceptionGroup: React.FC<Props> = ({ id, run, lines, canEdit }) => {
   const drop = useRemoveFromBillingRun();
   const blocked = lines.filter((line) => line.exception_code);
 
@@ -41,7 +44,11 @@ const BillingExceptionGroup: React.FC<Props> = ({ run, lines, canEdit }) => {
   }
 
   return (
-    <section className="rounded-2xl bg-amber-50 p-5 ring-1 ring-amber-200">
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      className="scroll-mt-4 rounded-2xl bg-amber-50 p-5 ring-1 ring-amber-200 outline-none"
+    >
       <div className="flex items-start gap-3">
         <span
           aria-hidden

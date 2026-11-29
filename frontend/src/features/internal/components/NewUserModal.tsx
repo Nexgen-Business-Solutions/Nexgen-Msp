@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, UserPlus } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import DatePicker from '@/shared/components/DatePicker';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import { today } from '@/shared/lib/today';
@@ -152,12 +153,7 @@ const NewUserModal: React.FC<Props> = ({ open, onClose, onCreated }) => {
           </div>
           <div>
             <FieldLabel>In service since</FieldLabel>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
-              className={inputClass}
-            />
+            <DatePicker ariaLabel="In service since" value={startDate} onChange={setStartDate} />
           </div>
         </div>
 

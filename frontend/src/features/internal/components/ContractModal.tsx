@@ -5,6 +5,7 @@ import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import type { ContractProfile } from '@/lib/api/internal';
 import { useContractOptions, useSaveContract } from '../hooks/useContracts';
+import DatePicker from '@/shared/components/DatePicker';
 
 type Props = {
   open: boolean;
@@ -12,9 +13,6 @@ type Props = {
   profile: ContractProfile | null;
   onClose: () => void;
 };
-
-const inputClass =
-  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 const EMPTY: ContractProfile = {
   contract_status: 'Active',
@@ -110,20 +108,19 @@ const ContractModal: React.FC<Props> = ({ open, customer, profile, onClose }) =>
           </div>
           <div>
             <FieldLabel required>Start date</FieldLabel>
-            <input
-              type="date"
+            <DatePicker
+              ariaLabel="Start date"
+              clearable={false}
               value={(draft.contract_start_date ?? '').slice(0, 10)}
-              onChange={(event) => set({ contract_start_date: event.target.value || null })}
-              className={inputClass}
+              onChange={(value) => set({ contract_start_date: value || null })}
             />
           </div>
           <div>
             <FieldLabel>End date</FieldLabel>
-            <input
-              type="date"
+            <DatePicker
+              ariaLabel="End date"
               value={(draft.contract_end_date ?? '').slice(0, 10)}
-              onChange={(event) => set({ contract_end_date: event.target.value || null })}
-              className={inputClass}
+              onChange={(value) => set({ contract_end_date: value || null })}
             />
           </div>
           <div>

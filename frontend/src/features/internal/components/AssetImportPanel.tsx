@@ -52,8 +52,8 @@ const AssetImportPanel: React.FC = () => {
           <div className="min-w-0">
             <h3 className="text-base font-semibold text-slate-900">Serial numbers and usernames</h3>
             <p className="mt-0.5 text-sm text-slate-500">
-              The hostname says which machine takes the serial, and who takes the username. Column
-              names need not be exact.
+              Each row's hostname picks the device that gets the serial number, and the person who
+              gets the username. Column names do not have to match exactly.
             </p>
           </div>
         </div>
@@ -84,7 +84,7 @@ const AssetImportPanel: React.FC = () => {
             onClick={() => start(true)}
             className="rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Rehearse
+            Preview
           </button>
           <button
             type="button"
@@ -92,7 +92,7 @@ const AssetImportPanel: React.FC = () => {
             onClick={() => start(false)}
             className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Import for real
+            Import
           </button>
           {run.isLoading && (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-500" aria-label="Working" />
@@ -148,7 +148,7 @@ const AssetImportPanel: React.FC = () => {
         {report && (
           <div className="mt-4 rounded-xl bg-white p-4 ring-1 ring-slate-200/70">
             <p className="text-sm font-semibold text-slate-900">
-              {report.dry_run ? 'Rehearsal' : 'Imported'} — {report.rows_read} row(s) read,{' '}
+              {report.dry_run ? 'Preview' : 'Imported'} — {report.rows_read} row(s) read,{' '}
               {written} value(s) {report.dry_run ? 'would be written' : 'written'}
             </p>
             <p className="mt-1 text-sm text-slate-600">

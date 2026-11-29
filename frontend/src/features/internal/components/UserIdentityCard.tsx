@@ -4,6 +4,7 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
+  ChevronRight,
   Inbox,
   Laptop,
   Layers,
@@ -17,8 +18,9 @@ import {
 } from 'lucide-react';
 import StatusBadge from '@/shared/components/StatusBadge';
 import type { UserDetail } from '@/lib/api/internal';
+import { formatDate } from '@/shared/lib/formatDate';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'N/A');
+const fmtDate = (value?: string | null) => formatDate(value);
 
 const initials = (name: string) =>
   name
@@ -37,6 +39,8 @@ type Props = {
   onEdit: () => void;
   onDelete: () => void;
   onStatus: () => void;
+  /** takes the reader to the section a count describes */
+  onJump?: (target: 'services' | 'devices' | 'requests') => void;
 };
 
 // DeployOps secondary button: white, hairline ring, fully rounded
@@ -51,28 +55,59 @@ const Fact = ({ icon: Icon, children }: { icon: LucideIcon; children: React.Reac
   </span>
 );
 
-/** A count from the summary, in the dashboard's stat tile shape but sized for a card. */
+/**
+ * A count from the summary, in the dashboard's stat tile shape but sized for a card. When
+ * there is a section to show, the tile is a link to it.
+ */
 const Stat = ({
   icon: Icon,
   label,
   value,
   tile,
+  onClick,
 }: {
   icon: LucideIcon;
   label: string;
   value: number;
   tile: string;
-}) => (
-  <div className="flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 ring-1 ring-slate-200/60">
-    <span className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ${tile}`}>
-      <Icon className="size-[18px]" strokeWidth={1.75} />
-    </span>
-    <div className="min-w-0">
-      <p className="text-xl font-semibold leading-tight tabular-nums text-slate-900">{value}</p>
-      <p className="truncate text-[13px] text-slate-500">{label}</p>
-    </div>
-  </div>
-);
+  onClick?: () => void;
+}) => {
+  const body = (
+    <>
+      <span className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ${tile}`}>
+        <Icon className="size-[18px]" strokeWidth={1.75} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xl font-semibold leading-tight tabular-nums text-slate-900">{value}</span>
+        <span className="block truncate text-[13px] text-slate-500">{label}</span>
+      </span>
+    </>
+  );
+
+  if (!onClick) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 ring-1 ring-slate-200/60">
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={`Go to ${label.toLowerCase()}`}
+      className="group flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 text-left ring-1 ring-slate-200/60 transition hover:bg-white hover:ring-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+    >
+      {body}
+      <ChevronRight
+        size={16}
+        aria-hidden
+        className="shrink-0 text-slate-300 transition-colors group-hover:text-blue-500"
+      />
+    </button>
+  );
+};
 
 /** Who this is, at a glance, and the one thing anybody normally comes here to start. */
 const UserIdentityCard: React.FC<Props> = ({
@@ -83,6 +118,7 @@ const UserIdentityCard: React.FC<Props> = ({
   onStatus,
   actions,
   readOnly = false,
+  onJump,
 }) => {
   const { user, summary } = detail;
   const archived = user.lifecycle_status === 'Archived';
@@ -159,10 +195,35 @@ const UserIdentityCard: React.FC<Props> = ({
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5 lg:grid-cols-4">
-        <Stat icon={Laptop} label="Devices held" value={summary.current_devices} tile="bg-violet-50 text-violet-600 ring-violet-100" />
-        <Stat icon={Layers} label="Personal services" value={summary.active_personal_services} tile="bg-blue-50 text-blue-600 ring-blue-100" />
-        <Stat icon={ShieldCheck} label="Device services" value={summary.active_device_services} tile="bg-teal-50 text-teal-600 ring-teal-100" />
-        <Stat icon={Inbox} label="Requests in progress" value={summary.open_requests} tile="bg-amber-50 text-amber-600 ring-amber-100" />
+        <Stat
+          icon={Laptop}
+          label="Devices held"
+          value={summary.current_devices}
+          tile="bg-violet-50 text-violet-600 ring-violet-100"
+          onClick={onJump && (() => onJump('devices'))}
+        />
+        <Stat
+          icon={Layers}
+          label="Personal services"
+          value={summary.active_personal_services}
+          tile="bg-blue-50 text-blue-600 ring-blue-100"
+          onClick={onJump && (() => onJump('services'))}
+        />
+        <Stat
+          icon={ShieldCheck}
+          label="Device services"
+          value={summary.active_device_services}
+          tile="bg-teal-50 text-teal-600 ring-teal-100"
+          onClick={onJump && (() => onJump('services'))}
+        />
+        <Stat
+          icon={Inbox}
+          label="Requests in progress"
+          value={summary.open_requests}
+          tile="bg-amber-50 text-amber-600 ring-amber-100"
+          // the open requests are only listed when there are some
+          onClick={onJump && summary.open_requests > 0 ? () => onJump('requests') : undefined}
+        />
       </div>
 
       {archived && (

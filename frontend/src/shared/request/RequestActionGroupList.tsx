@@ -177,7 +177,7 @@ export default function RequestActionGroupList({
     open[group.group_key] ?? (defaultExpanded && group.targets.length !== 1);
 
   return (
-    <section className={sectionClass} aria-label="Requested actions" data-section="requested-actions">
+    <section className={sectionClass} aria-label="Requested actions" data-section="requested-actions" tabIndex={-1}>
       <div className={sectionHeadClass}>
         <h2 className="text-base font-semibold text-slate-900">Requested actions</h2>
         <span className="text-xs text-slate-400">Request-time snapshot</span>

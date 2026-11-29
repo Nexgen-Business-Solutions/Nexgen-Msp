@@ -16,6 +16,7 @@ import {
   buildServiceAssignmentRowActions,
   type EntityRowAction,
 } from '../actions';
+import { formatDate } from '@/shared/lib/formatDate';
 
 vi.mock('@/lib/api/internal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/internal')>();
@@ -264,7 +265,7 @@ describe('what is theirs and what the machine carries', () => {
     const row = screen.getAllByText('LAPTOP-JDOE').map((cell) => cell.closest('tr') as HTMLElement).find((tr) => within(tr).queryByText(/DELL-93821/));
 
     expect(row).toBeTruthy();
-    expect(within(row as HTMLElement).getByText('2026-09-11')).toBeInTheDocument();
+    expect(within(row as HTMLElement).getByText(formatDate('2026-09-11'))).toBeInTheDocument();
   });
 
   it('says plainly when they hold nothing, and offers no request', async () => {
@@ -296,7 +297,7 @@ describe('what is theirs and what the machine carries', () => {
 
     const table = screen.getByRole('columnheader', { name: 'Billed up to' }).closest('table');
 
-    expect(within(table as HTMLElement).getByText('2026-09-30')).toBeInTheDocument();
+    expect(within(table as HTMLElement).getByText(formatDate('2026-09-30'))).toBeInTheDocument();
     expect(within(table as HTMLElement).getByText('User coverage')).toBeInTheDocument();
     expect(within(table as HTMLElement).queryByText('Never')).not.toBeInTheDocument();
   });
@@ -311,7 +312,7 @@ describe('what is theirs and what the machine carries', () => {
 
     const table = screen.getByRole('columnheader', { name: 'Billed up to' }).closest('table');
 
-    expect(within(table as HTMLElement).getByText('2026-06-30')).toBeInTheDocument();
+    expect(within(table as HTMLElement).getByText(formatDate('2026-06-30'))).toBeInTheDocument();
     expect(within(table as HTMLElement).queryByText('User coverage')).not.toBeInTheDocument();
   });
 

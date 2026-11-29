@@ -1,7 +1,7 @@
 import { useScopedWorkspace } from '@/shared/layout/useScopedWorkspace';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Archive, Eye, FilePlus2, Laptop, Monitor } from 'lucide-react';
+import { ChevronRight, FilePlus2 } from 'lucide-react';
 import DataTable from '@/shared/components/DataTable';
 import FilterBar, { type FilterState } from '@/shared/components/FilterBar';
 import ColumnsModal from '@/shared/components/ColumnsModal';
@@ -10,7 +10,7 @@ import { PORTAL_DEVICE_LIST } from '@/shared/listColumns';
 import StatusBadge from '@/shared/components/StatusBadge';
 import type { ManagedDevice } from '@/lib/api/portal';
 import RowActionsMenu from '@/shared/components/RowActionsMenu';
-import KpiCard from '@/shared/components/KpiCard';
+import { formatDate } from '@/shared/lib/formatDate';
 import * as portal from '@/lib/api/portal';
 import { useDevicePage, usePortalFilterOptions, usePortalSummary, useSubscribedServices } from '../hooks/usePortal';
 import { useMyApprovalRights } from '../hooks/usePortal';
@@ -27,6 +27,22 @@ const INTERFACE_ORDER = ['Wi-Fi', 'LAN', 'Extra', 'Other'];
 
 const EMPTY: FilterState = { status: '', service: '', coverage: '' };
 
+type View = {
+  id: string;
+  label: string;
+  status: string;
+  coverage: string;
+  count?: 'devices' | 'active_devices' | 'retired_devices';
+};
+
+// the handful of cuts people reach for, one click each, instead of cards and a filter sheet
+const VIEWS: View[] = [
+  { id: 'all', label: 'All machines', status: '', coverage: '', count: 'devices' },
+  { id: 'active', label: 'In service', status: 'Active', coverage: '', count: 'active_devices' },
+  { id: 'retired', label: 'Retired', status: 'Retired', coverage: '', count: 'retired_devices' },
+  { id: 'no_service', label: 'No service on it', status: '', coverage: 'no_service' },
+];
+
 export default function PortalDevices() {
   const scoped = useScopedWorkspace();
   const [picking, setPicking] = useState(false);
@@ -39,6 +55,8 @@ export default function PortalDevices() {
   const [params] = useSearchParams();
   const [filters, setFilters] = useState<FilterState>({
     ...EMPTY,
+    // links from elsewhere (the dashboard, a service) land already narrowed
+    status: params.get('status') ?? '',
     service: params.get('service') ?? '',
   });
   const [search, setSearch] = useState('');
@@ -61,19 +79,14 @@ export default function PortalDevices() {
 
   const rows = list.data?.rows ?? [];
   const labels = Object.fromEntries(PORTAL_DEVICE_LIST.columns.map((column) => [column.key, column.label]));
+  const open = (row: ManagedDevice) => navigate(`/msp/devices/${row.name}`);
 
   const cell = (key: string, row: ManagedDevice) => {
     switch (key) {
       case 'device':
         return (
           <td key={key} className="whitespace-nowrap px-4 py-3">
-            <button
-              type="button"
-              onClick={() => navigate(`/msp/devices/${row.name}`)}
-              className="text-left text-sm font-semibold text-slate-900 transition-colors hover:text-blue-600"
-            >
-              {row.hostname}
-            </button>
+            <p className="text-sm font-semibold text-slate-900">{row.hostname}</p>
             {row.serial_number ? (
               <p className="mt-0.5 font-mono text-xs text-slate-500">{row.serial_number}</p>
             ) : (
@@ -87,7 +100,11 @@ export default function PortalDevices() {
             {row.assigned_client_user ? (
               <button
                 type="button"
-                onClick={() => navigate(`/msp/users/${row.assigned_client_user}`)}
+                onClick={(event) => {
+                  // the holder's own page, not the machine's
+                  event.stopPropagation();
+                  navigate(`/msp/users/${row.assigned_client_user}`);
+                }}
                 className="text-sm font-medium text-blue-600 transition-colors hover:text-blue-700 hover:underline"
               >
                 {row.assigned_user_name || row.assigned_client_user}
@@ -158,8 +175,8 @@ export default function PortalDevices() {
       case 'last_billed_on':
       case 'covered_until':
         return (
-          <td key={key} className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
-            {row[key] ? String(row[key]).slice(0, 10) : 'N/A'}
+          <td key={key} className="whitespace-nowrap px-4 py-3 text-sm tabular-nums text-slate-600">
+            {formatDate(row[key])}
           </td>
         );
       default: {
@@ -181,48 +198,51 @@ export default function PortalDevices() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-        <KpiCard
-          icon={Monitor}
-          accent="slate"
-          label="On record"
-          value={summary.data?.devices ?? 0}
-          caption="Every machine on file with us"
-          loading={summary.isLoading}
-          onView={() => apply(EMPTY)}
-        />
-        <KpiCard
-          icon={Laptop}
-          accent="blue"
-          label="Active machines"
-          value={summary.data?.active_devices ?? 0}
-          caption="Currently in service"
-          loading={summary.isLoading}
-          onView={() => apply({ ...EMPTY, status: 'Active' })}
-        />
-        <KpiCard
-          icon={Archive}
-          accent="indigo"
-          label="Retired"
-          value={summary.data?.retired_devices ?? 0}
-          caption="Taken out of service"
-          loading={summary.isLoading}
-          onView={() => apply({ ...EMPTY, status: 'Retired' })}
-        />
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1" aria-label="Quick views">
+        {VIEWS.map((view) => {
+          const selected =
+            (filters.status || '') === view.status && (filters.coverage || '') === view.coverage;
+          const value = view.count ? summary.data?.[view.count] : undefined;
+
+          return (
+            <button
+              key={view.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => apply({ ...filters, status: view.status, coverage: view.coverage })}
+              className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-3.5 py-2 text-sm font-medium transition-colors ${
+                selected
+                  ? 'bg-blue-500 text-white'
+                  : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {view.label}
+              {value !== undefined && (
+                <span
+                  className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                    selected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {value}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <FilterBar
         values={filters}
         search={search}
-        searchPlaceholder="Search a hostname, a serial or a holder…"
+        searchPlaceholder="Search by device name, serial number or holder"
         subtitle="Every machine we look after for you."
+        inline={['service']}
         onSearch={(value) => {
           setSearch(value);
           setStart(0);
         }}
         onApply={apply}
         onClear={() => apply(EMPTY)}
-        onRefresh={() => list.refetch()}
         onExport={() => setPicking(true)}
         onColumns={() => setChoosingColumns(true)}
         fields={[
@@ -249,10 +269,10 @@ export default function PortalDevices() {
           },
           {
             key: 'coverage',
-            label: 'Coverage',
+            label: 'Services on it',
             kind: 'select',
             allLabel: 'Any',
-            options: [{ value: 'no_service', label: 'No active service' }],
+            options: [{ value: 'no_service', label: 'No service on it' }],
           },
         ]}
       />
@@ -263,7 +283,7 @@ export default function PortalDevices() {
         rowCount={rows.length}
         isLoading={list.isLoading}
         error={list.error}
-        emptyLabel="No machine matches these filters."
+        emptyLabel="No machine matches."
         showToolbar={false}
         start={start}
         pageLength={pageLength}
@@ -276,17 +296,20 @@ export default function PortalDevices() {
         }}
       >
         {rows.map((row) => (
-          <tr key={row.name} className="transition-colors hover:bg-slate-50/80">
+          <tr
+            key={row.name}
+            tabIndex={0}
+            onClick={() => open(row)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && event.target === event.currentTarget) open(row);
+            }}
+            className="group cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none"
+          >
             {shown.map((key) => cell(key, row))}
             <td className="whitespace-nowrap px-4 py-3">
-              <div className="flex justify-end">
+              <div className="flex items-center justify-end gap-2">
                 <RowActionsMenu
                   actions={[
-                    {
-                      label: 'Open device',
-                      icon: Eye,
-                      onClick: () => navigate(`/msp/devices/${row.name}`),
-                    },
                     // a request is about a person, so it is offered for whoever holds it
                     ...(canSubmit && row.assigned_client_user
                       ? [
@@ -301,6 +324,11 @@ export default function PortalDevices() {
                         ]
                       : []),
                   ]}
+                />
+                <ChevronRight
+                  size={16}
+                  aria-hidden
+                  className="text-slate-300 transition-colors group-hover:text-slate-500"
                 />
               </div>
             </td>

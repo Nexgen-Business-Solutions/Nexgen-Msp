@@ -6,6 +6,7 @@ import * as portal from '@/lib/api/portal';
 import type { DeviceDetail as DeviceFile, UserDetail as UserFile } from '@/lib/api/internal';
 import UserDetail from './UserDetail';
 import DeviceDetail from './DeviceDetail';
+import { formatDate } from '@/shared/lib/formatDate';
 
 vi.mock('@/lib/api/portal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/portal')>();
@@ -232,7 +233,7 @@ describe('the machine file a customer reads', () => {
     // who has held it, and since when
     expect(screen.getByText('Who has held it')).toBeInTheDocument();
     expect(screen.getAllByText('Adam Harmel').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('2025-03-01').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(formatDate('2025-03-01')).length).toBeGreaterThan(0);
   });
 
   it('carries no action at all, and none of our notes', async () => {

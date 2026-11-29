@@ -119,7 +119,7 @@ test.describe('The person who decides refuses one', () => {
     await go(page, 'Requests');
 
     // the listing says how many are waiting on them, and filters to exactly those
-    const banner = page.getByText(/waiting for your accord/);
+    const banner = page.getByText(/waiting for your approval/);
 
     await expect(banner, 'they are told what is waiting on them').toBeVisible({ timeout: 25_000 });
     await banner.click();

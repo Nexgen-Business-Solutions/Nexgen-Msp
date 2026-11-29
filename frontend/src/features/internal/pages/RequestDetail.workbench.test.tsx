@@ -24,6 +24,7 @@ import {
   buildServiceAssignmentRowActions,
 } from '../actions';
 import RequestDetail from './RequestDetail';
+import { formatDate } from '@/shared/lib/formatDate';
 
 const pageOf = <T,>(rows: T[]) => ({ rows, total: rows.length, truncated: false });
 
@@ -606,7 +607,7 @@ describe('the request stays in view at every step', () => {
 
     const header = await screen.findByRole('region', { name: 'Request' });
     expect(within(header).getByRole('heading', { name: 'SR-0001' })).toBeInTheDocument();
-    expect(within(header).getByText('ACME Corporation · Portal · Submitted 27 Sep 2026')).toBeInTheDocument();
+    expect(within(header).getByText(`ACME Corporation · Portal · Submitted ${formatDate('2026-09-27')}`)).toBeInTheDocument();
     for (const badge of ['CUSTOMER APPROVED', 'HIGH', '1 ACTION GROUP']) {
       expect(within(header).getByText(badge)).toBeInTheDocument();
     }
@@ -2464,7 +2465,7 @@ describe('the effective date is asked before any work is carried out', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('sends the date changed for one row, and cannot confirm without a date', async () => {
+  it('sends the date changed for one row, and never leaves it without a date', async () => {
     const row = onDate(1, '2026-09-20');
     vi.mocked(internal.executeWorkOrders).mockResolvedValue(executedAs(row));
     await renderPage(request(), plan({ action_groups: [actionGroup([row])], people: [person('user:CU-1', 'Person 1')] }));
@@ -2474,8 +2475,10 @@ describe('the effective date is asked before any work is carried out', () => {
     const field = within(dialog).getByLabelText('Effective date');
     const confirm = within(dialog).getByRole('button', { name: 'Add service' });
 
+    // the date is required: emptying the field puts the day back rather than leaving none
     fireEvent.change(field, { target: { value: '' } });
-    expect(confirm).toBeDisabled();
+    fireEvent.blur(field);
+    expect(field).toHaveValue('2026-09-20');
     fireEvent.change(field, { target: { value: '2026-10-03' } });
     // the row asked for the 20th: moving it is allowed, with the reason on the record
     expect(confirm).toBeDisabled();

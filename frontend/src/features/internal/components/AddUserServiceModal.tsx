@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Layers } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import DatePicker from '@/shared/components/DatePicker';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import type { CustomerRequestRef, UserDetail } from '@/lib/api/internal';
@@ -180,11 +181,10 @@ const AddUserServiceModal: React.FC<Props> = ({
 
             <div>
               <FieldLabel>Effective date</FieldLabel>
-              <input
-                type="date"
+              <DatePicker
+                ariaLabel="Effective date"
                 value={effectiveDate}
-                onChange={(event) => setEffectiveDate(event.target.value)}
-                className={inputClass}
+                onChange={setEffectiveDate}
               />
             </div>
 

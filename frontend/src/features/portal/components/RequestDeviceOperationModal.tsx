@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRightLeft, Search, Undo2, UserPlus } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
 import FieldLabel from '@/shared/components/FieldLabel';
+import DatePicker from '@/shared/components/DatePicker';
 import { useRequestUserSearch } from '../hooks/usePortal';
 import type { RequestSeed } from '../hooks/useRequestBuilder';
 
@@ -179,13 +180,7 @@ const RequestDeviceOperationModal: React.FC<Props> = ({
 
         <div>
           <FieldLabel>Requested date</FieldLabel>
-          <input
-            type="date"
-            className={inputClass}
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            aria-label="Requested date"
-          />
+          <DatePicker value={date} onChange={setDate} ariaLabel="Requested date" />
         </div>
 
         <div>

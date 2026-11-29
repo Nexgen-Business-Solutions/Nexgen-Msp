@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, KeyRound, Plus, SearchX, ShieldCheck, UserCheck, UserRound, UserX, Wrench } from 'lucide-react';
-import KpiCard from '@/shared/components/KpiCard';
+import { Building2, ChevronRight, KeyRound, Plus, SearchX, ShieldCheck, UserCheck, UserRound, UserX, Wrench } from 'lucide-react';
 import RowActionsMenu, { type RowAction } from '@/shared/components/RowActionsMenu';
 import FilterBar, { type FilterState } from '@/shared/components/FilterBar';
 import ConfirmModal from '@/shared/components/ConfirmModal';
+import { formatDate } from '@/shared/lib/formatDate';
 import InviteTeamModal from '../components/InviteTeamModal';
 import type { TeamMember } from '@/lib/api/internal';
 import {
@@ -16,7 +16,18 @@ import {
   useTeamOptions,
 } from '../hooks/useTeam';
 
-const COLUMNS = ['Account', 'Kind', '2FA', 'Last seen', 'Status', ''];
+const COLUMNS = ['Account', 'Kind', 'Two-factor', 'Last seen', 'Status', '', ''];
+
+type View = { id: string; label: string; kind: string; status: string; count: 'total' | 'admins' | 'technicians' | 'portal' | 'disabled'; hint: string };
+
+// the handful of cuts people reach for, one click each, instead of cards and a filter sheet
+const VIEWS: View[] = [
+  { id: 'all', label: 'Everyone', kind: '', status: '', count: 'total', hint: 'Everyone who can sign in' },
+  { id: 'admins', label: 'Administrators', kind: 'Administrator', status: '', count: 'admins', hint: 'Billing, contracts and settings' },
+  { id: 'technicians', label: 'Technicians', kind: 'Technician', status: '', count: 'technicians', hint: 'Requests, people and devices' },
+  { id: 'portal', label: 'Portal contacts', kind: 'Customer', status: '', count: 'portal', hint: 'Customers signing in to their portal' },
+  { id: 'disabled', label: 'Disabled', kind: '', status: 'disabled', count: 'disabled', hint: 'Can no longer sign in' },
+];
 
 // the kind of account, drawn beside the name so the register scans at a glance
 const KIND_ICON: Record<string, { icon: typeof UserRound; tile: string }> = {
@@ -38,7 +49,7 @@ const KindIcon = ({ kind }: { kind?: string | null }) => {
   );
 };
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'Never');
+const fmtDate = (value?: string | null) => formatDate(value, 'Never');
 
 export default function TeamList() {
   const navigate = useNavigate();
@@ -81,20 +92,52 @@ export default function TeamList() {
     };
   }, [everyone.data]);
 
+  const clear = () => {
+    setFilters({ kind: '', status: '' });
+    setSearch('');
+  };
+  const open = (member: TeamMember) => navigate(`/msp/accounts/${encodeURIComponent(member.name)}`);
+
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard icon={UserCheck} accent="blue" label="Accounts" value={counts.total} caption="Everyone who can sign in" loading={list.isLoading} onView={() => setFilters({ kind: '', status: '' })} />
-        <KpiCard icon={ShieldCheck} accent="emerald" label="Administrators" value={counts.admins} caption="Billing, contracts and settings" loading={list.isLoading} onView={() => setFilters({ kind: 'Administrator', status: '' })} />
-        <KpiCard icon={Wrench} accent="slate" label="Technicians" value={counts.technicians} caption="Requests, people and devices" loading={list.isLoading} onView={() => setFilters({ kind: 'Technician', status: '' })} />
-        <KpiCard icon={Building2} accent="slate" label="Portal contacts" value={counts.portal} caption="Customers signing in to their portal" loading={list.isLoading} onView={() => setFilters({ kind: 'Customer', status: '' })} />
-      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1" aria-label="Quick views">
+          {VIEWS.map((view) => {
+            const selected = (filters.kind ?? '') === view.kind && (filters.status ?? '') === view.status;
+            const value = everyone.isLoading ? undefined : counts[view.count];
 
-      <div className="flex justify-end">
+            return (
+              <button
+                key={view.id}
+                type="button"
+                aria-pressed={selected}
+                title={view.hint}
+                onClick={() => setFilters({ kind: view.kind, status: view.status })}
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-3.5 py-2 text-sm font-medium transition-colors ${
+                  selected
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {view.label}
+                {value !== undefined && (
+                  <span
+                    className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                      selected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {value}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <button
           type="button"
           onClick={() => setInviting(true)}
-          className="inline-flex items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
         >
           <Plus size={15} />
           Add an account
@@ -104,28 +147,25 @@ export default function TeamList() {
       <FilterBar
         values={filters}
         search={search}
-        searchPlaceholder="Search a name, an email or a customer…"
-        subtitle="Every account that can sign in, staff and customer contacts alike."
+        searchPlaceholder="Search by name, email or customer"
+        subtitle="Narrow the list further."
         onSearch={setSearch}
         onApply={(values) => setFilters({ kind: values.kind ?? '', status: values.status ?? '' })}
-        onClear={() => {
-          setFilters({ kind: '', status: '' });
-          setSearch('');
-        }}
-        onRefresh={() => list.refetch()}
+        inline={['kind', 'status']}
+        onClear={clear}
         fields={[
           {
             key: 'kind',
             label: 'Kind',
             kind: 'select',
-            allLabel: 'Any kind',
+            allLabel: 'All kinds',
             options: (options.data?.kinds ?? []).map((value) => ({ value, label: value })),
           },
           {
             key: 'status',
             label: 'Status',
             kind: 'select',
-            allLabel: 'Any status',
+            allLabel: 'All statuses',
             options: [
               { value: 'active', label: 'Active' },
               { value: 'disabled', label: 'Disabled' },
@@ -176,7 +216,14 @@ export default function TeamList() {
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-50 text-slate-400 ring-1 ring-slate-200">
                         <SearchX className="size-[18px]" strokeWidth={1.75} />
                       </span>
-                      No account matches these filters.
+                      No account matches.
+                      <button
+                        type="button"
+                        onClick={clear}
+                        className="font-medium text-blue-600 transition-colors hover:text-blue-700"
+                      >
+                        Clear search and filters
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -185,8 +232,12 @@ export default function TeamList() {
               {rows.map((member) => (
                 <tr
                   key={member.name}
-                  onClick={() => navigate(`/msp/accounts/${encodeURIComponent(member.name)}`)}
-                  className="cursor-pointer transition-colors hover:bg-slate-50/80"
+                  tabIndex={0}
+                  onClick={() => open(member)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && event.target === event.currentTarget) open(member);
+                  }}
+                  className="group cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none"
                 >
                   <td className="whitespace-nowrap px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -226,7 +277,7 @@ export default function TeamList() {
                           : 'bg-slate-100 text-slate-500 ring-slate-200'
                       }`}
                     >
-                      {member.enabled ? 'ACTIVE' : 'DISABLED'}
+                      {member.enabled ? 'Active' : 'Disabled'}
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3" onClick={(event) => event.stopPropagation()}>
@@ -276,6 +327,13 @@ export default function TeamList() {
                         }
                       />
                     </div>
+                  </td>
+                  <td className="w-8 px-2 py-3 text-right">
+                    <ChevronRight
+                      size={16}
+                      aria-hidden
+                      className="text-slate-300 transition-colors group-hover:text-slate-500"
+                    />
                   </td>
                 </tr>
               ))}

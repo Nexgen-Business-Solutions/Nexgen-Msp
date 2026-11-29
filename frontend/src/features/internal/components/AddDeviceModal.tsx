@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowUpRight, Laptop, TriangleAlert } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import DatePicker from '@/shared/components/DatePicker';
 import InterfaceEditor from '@/shared/components/InterfaceEditor';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
@@ -388,12 +389,12 @@ const AddDeviceModal: React.FC<Props> = ({
 
             <div>
               <FieldLabel required>Hand-over date</FieldLabel>
-              <input
-                type="date"
+              <DatePicker
+                ariaLabel="Hand-over date"
                 value={handOverDate}
                 max={today()}
-                onChange={(event) => setHandOverDate(event.target.value)}
-                className={inputClass}
+                onChange={setHandOverDate}
+                clearable={false}
               />
               <p className="mt-1.5 text-xs text-slate-400">
                 Today by default. Set it back if it changed hands earlier.
@@ -514,11 +515,10 @@ const AddDeviceModal: React.FC<Props> = ({
           </div>
           <div>
             <span className={labelClass}>In service since</span>
-            <input
-              type="date"
+            <DatePicker
+              ariaLabel="In service since"
               value={assignedDate}
-              onChange={(event) => setAssignedDate(event.target.value)}
-              className={inputClass}
+              onChange={setAssignedDate}
             />
           </div>
           <div>

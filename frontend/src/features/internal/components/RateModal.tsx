@@ -5,6 +5,7 @@ import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import type { ContractRate, ContractServiceRow } from '@/lib/api/internal';
 import { useSaveRate } from '../hooks/useContracts';
+import DatePicker from '@/shared/components/DatePicker';
 
 type Props = {
   open: boolean;
@@ -157,23 +158,21 @@ const RateModal: React.FC<Props> = ({
           </div>
           <div>
             <FieldLabel>Applies from</FieldLabel>
-            <input
-              aria-label="Applies from"
-              type="date"
+            <DatePicker
+              ariaLabel="Applies from"
               value={validFrom}
               max={validUpto || undefined}
-              onChange={(event) => setValidFrom(event.target.value)}
-              className={inputClass}
+              onChange={setValidFrom}
             />
           </div>
           <div>
             <FieldLabel>Applies until</FieldLabel>
-            <input
-              type="date"
+            <DatePicker
+              ariaLabel="Applies until"
               value={validUpto}
               min={validFrom || undefined}
-              onChange={(event) => setValidUpto(event.target.value)}
-              className={`${inputClass} ${datesInverted ? 'ring-2 ring-red-300 focus:ring-red-500' : ''}`}
+              invalid={datesInverted}
+              onChange={setValidUpto}
             />
           </div>
         </div>

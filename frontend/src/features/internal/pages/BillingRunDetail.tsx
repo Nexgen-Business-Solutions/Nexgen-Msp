@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
   Ban,
   Building2,
   CalendarDays,
@@ -16,6 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
 import BillingExceptionGroup from '../components/BillingExceptionGroup';
 import InvoiceAccountingModal from '../components/InvoiceAccountingModal';
 import InvoicePanel from '../components/InvoicePanel';
@@ -51,7 +51,8 @@ import {
   btnWarn,
   rowClass,
 } from '../components/billing/ui';
-import { day, money } from '../components/billing/format';
+import { jumpTo } from '../components/billing/jump';
+import { day, moment, money } from '../components/billing/format';
 
 const COLUMNS = ['Service / assignment', 'User / device', 'Coverage', 'Months', 'Rate', 'Discount', 'Amount', 'Note', ''];
 
@@ -95,6 +96,8 @@ export default function BillingRunDetail() {
   const [reconciling, setReconciling] = useState(false);
 
   const data = view.data;
+  // the run's name closes the breadcrumb trail, which takes the place of a back button
+  useSetPageHeading(data?.name);
 
   const move = async (what: string, extra?: Record<string, unknown>) => {
     try {
@@ -160,15 +163,6 @@ export default function BillingRunDetail() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <button
-        type="button"
-        onClick={() => navigate('/msp/billing')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
-      >
-        <ArrowLeft size={14} />
-        Back to billing
-      </button>
-
       <Card>
         <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
@@ -194,10 +188,15 @@ export default function BillingRunDetail() {
                 {data.disputed && <Pill tone="red">Disputed</Pill>}
               </div>
               <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-slate-600">
-                <span className="inline-flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => navigate(`/msp/customers/${encodeURIComponent(data.customer)}`)}
+                  title="Open the customer and their contract"
+                  className="inline-flex min-w-0 items-center gap-1.5 font-medium text-blue-600 transition-colors hover:text-blue-700 hover:underline"
+                >
                   <Building2 size={14} className="shrink-0 text-slate-400" strokeWidth={1.75} />
                   <span className="truncate">{data.customer}</span>
-                </span>
+                </button>
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <CalendarDays size={14} className="shrink-0 text-slate-400" strokeWidth={1.75} />
                   {day(data.billing_period_start)} – {day(data.billing_period_end)}
@@ -243,6 +242,7 @@ export default function BillingRunDetail() {
           label="Amount"
           value={money(data.figures.amount, currency)}
           hint={data.is_credit_note ? 'credited back' : 'before taxes'}
+          onClick={() => jumpTo('run-lines')}
         />
         <Metric
           icon={Layers}
@@ -250,6 +250,7 @@ export default function BillingRunDetail() {
           label="Billing lines"
           value={data.figures.billed_lines}
           hint={`of ${data.figures.lines} · ${data.figures.months.toFixed(1)} months`}
+          onClick={() => jumpTo('run-lines')}
         />
         <Metric
           icon={TriangleAlert}
@@ -258,6 +259,8 @@ export default function BillingRunDetail() {
           label="Exceptions"
           value={data.figures.exceptions}
           hint={data.figures.exceptions ? 'to resolve before posting' : 'nothing held back'}
+          // the blockers are only listed when there are some
+          onClick={blocked.length ? () => jumpTo('run-exceptions') : undefined}
         />
         <Metric
           icon={Receipt}
@@ -273,6 +276,7 @@ export default function BillingRunDetail() {
                   : 'draft — not posted yet'
               : undefined
           }
+          onClick={data.sales_invoice ? () => jumpTo('run-invoice') : undefined}
         />
       </div>
 
@@ -350,13 +354,14 @@ export default function BillingRunDetail() {
       )}
 
       <BillingExceptionGroup
+        id="run-exceptions"
         run={data.name}
         lines={data.lines}
         canEdit={Boolean(data.can_revalidate)}
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Card>
+        <Card id="run-lines">
           <CardHead
             title="Billing lines"
             hint="Quantities, coverage periods and service changes, as they were drawn."
@@ -431,7 +436,7 @@ export default function BillingRunDetail() {
                 { label: 'Prepared by', value: data.prepared_by || '—' },
                 {
                   label: 'Approved by',
-                  value: data.approved_by ? `${data.approved_by} · ${day(data.approved_at)}` : '—',
+                  value: data.approved_by ? `${data.approved_by} · ${moment(data.approved_at)}` : '—',
                 },
               ]}
             />
@@ -567,7 +572,7 @@ export default function BillingRunDetail() {
                   <span>
                     {event.label}
                     {event.by && <span className="text-slate-400"> · {event.by}</span>}
-                    {event.on && <span className="text-slate-400"> · {day(event.on)}</span>}
+                    {event.on && <span className="text-slate-400"> · {moment(event.on)}</span>}
                   </span>
                 </li>
               ))}
@@ -576,7 +581,7 @@ export default function BillingRunDetail() {
         </div>
       </div>
 
-      {data.sales_invoice && <InvoicePanel run={data.name} isAdmin />}
+      {data.sales_invoice && <InvoicePanel id="run-invoice" run={data.name} isAdmin />}
 
       {action.error instanceof Error && (
         <div className="flex items-start gap-3 rounded-2xl bg-red-50 px-4 py-3.5 ring-1 ring-red-200">
@@ -797,15 +802,18 @@ const LineRow = ({
           <div className="space-y-0.5">
             {line.segments.map((segment) => (
               <p key={segment.from}>
-                {segment.from} <span className="text-slate-300">→</span> {segment.to}
+                <time dateTime={segment.from}>{day(segment.from)}</time>{' '}
+                <span className="text-slate-300">→</span>{' '}
+                <time dateTime={segment.to}>{day(segment.to)}</time>
               </p>
             ))}
             <Pill tone="amber">Suspended days excluded</Pill>
           </div>
         ) : line.covered_from ? (
           <>
-            {String(line.covered_from).slice(0, 10)} <span className="text-slate-300">→</span>{' '}
-            {String(line.covered_to).slice(0, 10)}
+            <time dateTime={String(line.covered_from).slice(0, 10)}>{day(line.covered_from)}</time>{' '}
+            <span className="text-slate-300">→</span>{' '}
+            <time dateTime={String(line.covered_to ?? '').slice(0, 10)}>{day(line.covered_to)}</time>
           </>
         ) : (
           '—'

@@ -3,8 +3,9 @@ import { ChevronDown, History } from 'lucide-react';
 import type { UserActivityEvent } from '@/lib/api/internal';
 import { useUserHistory } from '../hooks/useUsers';
 import { usePortalUserFileHistory } from '@/features/portal/hooks/usePortal';
+import { formatDate } from '@/shared/lib/formatDate';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'N/A');
+const fmtDate = (value?: string | null) => formatDate(value);
 
 // a quiet vertical timeline: a dot per event on a hairline, the date above what happened
 const Timeline: React.FC<{ events: UserActivityEvent[] }> = ({ events }) => (

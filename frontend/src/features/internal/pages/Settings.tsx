@@ -27,29 +27,29 @@ import {
 
 /** Sections are declared here so adding a new area of settings stays a one-liner. */
 const SECTIONS = [
-{
+  {
     id: 'portal',
     label: 'Portal',
     icon: Globe,
-    blurb: 'What customer accounts are given when they sign in.',
+    blurb: 'What customer accounts get when they sign in.',
   },
-{
+  {
     id: 'departments',
     label: 'Departments',
     icon: Building2,
-    blurb: 'Manage the department list. Most are shared; a few can belong to one customer.',
+    blurb: 'The departments people can be placed in. Most are for every customer; some belong to one.',
   },
-{
+  {
     id: 'import',
     icon: Upload,
     label: 'Import',
-    blurb: 'Rehearse first — nothing is written until you say so.',
+    blurb: 'Bring in people and devices from a spreadsheet. You see a preview first; nothing is saved until you confirm.',
   },
-{
+  {
     id: 'invoice',
     label: 'Invoice',
     icon: FileText,
-    blurb: 'The issuer block and the wire details printed on every invoice.',
+    blurb: 'Your company details and bank details, printed on every invoice.',
   },
 ];
 
@@ -187,7 +187,7 @@ export default function Settings() {
         )}
 
         {section === 'departments' && (
-        <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-1 pt-5 sm:px-6">
             <div className="flex items-center gap-2">
               <h3 className="text-base font-semibold text-slate-900">Department list</h3>
@@ -197,7 +197,9 @@ export default function Settings() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500">Disable one that is in use; delete only one nobody ever used.</p>
+            <p className="text-xs text-slate-500">
+              Click a department to edit it. Disable one that is in use; delete only one nobody has used.
+            </p>
           </div>
           <div className="max-h-[62vh] overflow-auto">
             <table className="w-full">
@@ -221,12 +223,26 @@ export default function Settings() {
 
                 {!departments.isLoading && departmentRows.length === 0 && (
                   <TableNote icon={Building2}>
-                    No departments yet. Add one so users can select it in forms.
+                    No departments yet. Add one so people can be placed in it.
                   </TableNote>
                 )}
 
                 {departmentRows.map((row) => (
-                  <tr key={row.name} className="transition-colors hover:bg-slate-50/80">
+                  <tr
+                    key={row.name}
+                    tabIndex={0}
+                    onClick={() => {
+                      setEditingDepartment(row);
+                      setDepartmentModalOpen(true);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && event.target === event.currentTarget) {
+                        setEditingDepartment(row);
+                        setDepartmentModalOpen(true);
+                      }
+                    }}
+                    className="cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none"
+                  >
                     <td className="whitespace-nowrap py-3 pl-5 pr-4 text-sm font-semibold text-slate-900 sm:pl-6">
                       {row.department_name}
                       <p className="text-xs font-normal text-slate-500">
@@ -265,7 +281,7 @@ export default function Settings() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap py-3 pl-4 pr-5 sm:pr-6">
-                      <div className="flex justify-end">
+                      <div className="flex justify-end" onClick={(event) => event.stopPropagation()}>
                         <RowActionsMenu
                           actions={[
                             {

@@ -7,8 +7,7 @@ import { INTERNAL_SERVICES, loadChoice } from '@/shared/exportColumns';
 import { INTERNAL_SERVICE_LIST } from '@/shared/listColumns';
 import type { CatalogueRow as ServiceRow } from '@/lib/api/internal';
 import * as internal from '@/lib/api/internal';
-import { Ban, CircleCheck, Package, PackageOpen, Pencil, Plus, Users } from 'lucide-react';
-import KpiCard from '@/shared/components/KpiCard';
+import { Ban, ChevronRight, CircleCheck, Package, PackageOpen, Plus } from 'lucide-react';
 import RowActionsMenu, { type RowAction } from '@/shared/components/RowActionsMenu';
 import ServiceModal from '../components/ServiceModal';
 import type { CatalogueRow } from '@/lib/api/internal';
@@ -31,6 +30,24 @@ const SCOPE_LABEL: Record<string, string> = {
 
 const EMPTY: FilterState = { scope: '', status: '', focus: '' };
 
+type View = {
+  id: string;
+  label: string;
+  status: string;
+  focus: string;
+  /** a count above zero here is something to clear up, not just a number */
+  alert?: boolean;
+};
+
+// the handful of cuts people reach for, one click each, instead of cards and a filter sheet
+const VIEWS: View[] = [
+  { id: 'all', label: 'All services', status: '', focus: '' },
+  { id: 'offered', label: 'Offered', status: 'active', focus: '' },
+  { id: 'in_use', label: 'In use', status: '', focus: 'in_use' },
+  { id: 'priced', label: 'Priced somewhere', status: 'active', focus: 'priced' },
+  { id: 'unpriced', label: 'Never priced', status: 'active', focus: 'unpriced', alert: true },
+];
+
 export default function ServicesList() {
   const [picking, setPicking] = useState(false);
   const [choosingColumns, setChoosingColumns] = useState(false);
@@ -46,7 +63,7 @@ export default function ServicesList() {
     status: (filters.status as string) || undefined,
   };
 
-  const { data, isLoading, error, refetch } = useServiceCatalogue(query);
+  const { data, isLoading, error } = useServiceCatalogue(query);
   // the cards describe the whole catalogue; a filter narrows the list below, never them
   const everything = useServiceCatalogue({});
 
@@ -71,6 +88,11 @@ export default function ServicesList() {
   );
   const labels = Object.fromEntries(INTERNAL_SERVICE_LIST.columns.map((column) => [column.key, column.label]));
   const span = visible.length + 1;
+  const open = (row: ServiceRow) => navigate(`/msp/services/detail?item=${encodeURIComponent(row.name)}`);
+  const clear = () => {
+    setFilters(EMPTY);
+    setSearch('');
+  };
 
   const cell = (key: string, row: ServiceRow) => {
     switch (key) {
@@ -85,13 +107,9 @@ export default function ServicesList() {
                 <Package size={16} strokeWidth={1.75} />
               </span>
               <div className="min-w-0">
-                <button
-                  type="button"
-                  onClick={() => navigate(`/msp/services/detail?item=${encodeURIComponent(row.name)}`)}
-                  className="text-left text-sm font-semibold text-slate-900 transition-colors hover:text-blue-700"
-                >
+                <p className="text-sm font-semibold text-slate-900">
                   <BusinessText>{row.service_name}</BusinessText>
-                </button>
+                </p>
                 <p className="mt-0.5 text-xs text-slate-500">{row.name}</p>
               </div>
             </div>
@@ -156,57 +174,62 @@ export default function ServicesList() {
   };
   const assignments = all.reduce((sum, row) => sum + row.open_assignments, 0);
   const unpriced = live.filter((row) => row.priced_contracts === 0).length;
+  // the counts beside each quick view, always over the whole catalogue
+  const counts: Record<string, number | undefined> = everything.data
+    ? {
+        offered: live.length,
+        in_use: all.filter((row) => row.open_assignments > 0).length,
+        priced: live.filter((row) => row.priced_contracts > 0).length,
+        unpriced,
+      }
+    : {};
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          icon={Package}
-          accent="blue"
-          label="Services offered"
-          value={live.length}
-          caption={`${all.length - live.length} retired`}
-          loading={isLoading}
-          onView={() => setFilters({ ...EMPTY, status: 'active' })}
-        />
-        <KpiCard
-          icon={Users}
-          accent="emerald"
-          label="Open assignments"
-          value={assignments}
-          caption="Across every customer"
-          loading={isLoading}
-          onView={() => setFilters({ ...EMPTY, focus: 'in_use' })}
-        />
-        <KpiCard
-          icon={CircleCheck}
-          accent="indigo"
-          label="Priced somewhere"
-          value={live.filter((row) => row.priced_contracts > 0).length}
-          caption="Services with at least one contract rate"
-          loading={isLoading}
-          onView={() => setFilters({ ...EMPTY, status: 'active', focus: 'priced' })}
-        />
-        <KpiCard
-          icon={Ban}
-          tone="alert"
-          accent="slate"
-          label="Never priced"
-          value={unpriced}
-          caption="Deliverable but not billable anywhere"
-          loading={isLoading}
-          onView={() => setFilters({ ...EMPTY, status: 'active', focus: 'unpriced' })}
-        />
-      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1" aria-label="Quick views">
+          {VIEWS.map((view) => {
+            const selected = (filters.status || '') === view.status && focus === view.focus;
+            const value = counts[view.id];
 
-      <div className="flex justify-end">
+            return (
+              <button
+                key={view.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setFilters((current) => ({ ...current, status: view.status, focus: view.focus }))}
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-3.5 py-2 text-sm font-medium transition-colors ${
+                  selected
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {view.label}
+                {value !== undefined && (
+                  <span
+                    className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                      selected
+                        ? 'bg-white/20 text-white'
+                        : view.alert && value > 0
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {value}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <button
           type="button"
           onClick={() => {
             setReoffering(null);
             setModalOpen(true);
           }}
-          className="inline-flex items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
         >
           <Plus size={15} />
           Add service
@@ -216,15 +239,12 @@ export default function ServicesList() {
       <FilterBar
         values={filters}
         search={search}
-        searchPlaceholder="Search MSP services…"
-        subtitle="Narrow the catalogue."
+        searchPlaceholder="Search by service name or code"
+        subtitle="Narrow the list further."
+        inline={['status', 'scope']}
         onSearch={setSearch}
         onApply={setFilters}
-        onClear={() => {
-          setFilters(EMPTY);
-          setSearch('');
-        }}
-        onRefresh={() => refetch()}
+        onClear={clear}
         onExport={() => setPicking(true)}
         onColumns={() => setChoosingColumns(true)}
         fields={[
@@ -242,17 +262,17 @@ export default function ServicesList() {
             allLabel: 'Any status',
             options: [
               { value: 'Ready', label: 'Ready' },
-              { value: 'Needs Configuration', label: 'Needs Configuration' },
-              { value: 'ERPNext Disabled', label: 'ERPNext Disabled' },
-              { value: 'Stock Item', label: 'Stock Item' },
-              { value: 'Historical Only', label: 'Historical Only' },
+              { value: 'Needs Configuration', label: 'Needs setting up' },
+              { value: 'ERPNext Disabled', label: 'Turned off in ERPNext' },
+              { value: 'Stock Item', label: 'Stock item, not a service' },
+              { value: 'Historical Only', label: 'Past records only' },
             ],
           },
           {
             key: 'focus',
-            label: 'Focus',
+            label: 'Use',
             kind: 'select',
-            allLabel: 'Everything',
+            allLabel: 'Any use',
             options: [
               { value: 'in_use', label: 'In use', description: 'At least one open assignment' },
               { value: 'priced', label: 'Priced somewhere', description: 'A contract carries a rate' },
@@ -268,6 +288,13 @@ export default function ServicesList() {
             <h2 className="text-base font-semibold text-slate-900">Service catalogue</h2>
             <p className="mt-0.5 text-sm text-slate-500">
               What Nexgen sells, and how widely each one is in use.
+              {everything.data && (
+                <>
+                  {' '}
+                  {assignments} open {assignments === 1 ? 'assignment' : 'assignments'} across every customer ·{' '}
+                  {all.length - live.length} retired.
+                </>
+              )}
             </p>
           </div>
           {!isLoading && !error && (
@@ -318,7 +345,14 @@ export default function ServicesList() {
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-50 text-slate-400 ring-1 ring-slate-200">
                         <PackageOpen className="size-[18px]" strokeWidth={1.75} />
                       </span>
-                      No service yet.
+                      No service matches.
+                      <button
+                        type="button"
+                        onClick={clear}
+                        className="font-medium text-blue-600 transition-colors hover:text-blue-700"
+                      >
+                        Clear search and filters
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -327,19 +361,21 @@ export default function ServicesList() {
               {!error &&
                 !isLoading &&
                 shown.map((row) => (
-                  <tr key={row.name} className="transition-colors hover:bg-slate-50/80">
+                  <tr
+                    key={row.name}
+                    tabIndex={0}
+                    onClick={() => open(row)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && event.target === event.currentTarget) open(row);
+                    }}
+                    className="group cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none"
+                  >
                     {visible.map((key) => cell(key, row))}
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex justify-end">
+                      <div className="flex items-center justify-end gap-2">
                         <RowActionsMenu
                           actions={
                             [
-                              {
-                                label: 'Open service',
-                                icon: Pencil,
-                                onClick: () =>
-                                  navigate(`/msp/services/detail?item=${encodeURIComponent(row.name)}`),
-                              },
                               {
                                 label: 'Remove from MSP',
                                 icon: Ban,
@@ -358,6 +394,11 @@ export default function ServicesList() {
                               },
                             ] as RowAction[]
                           }
+                        />
+                        <ChevronRight
+                          size={16}
+                          aria-hidden
+                          className="text-slate-300 transition-colors group-hover:text-slate-500"
                         />
                       </div>
                     </td>

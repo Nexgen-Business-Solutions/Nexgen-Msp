@@ -83,8 +83,8 @@ const InvoiceSettingsForm: React.FC = () => {
   return (
     <div className="divide-y divide-slate-100">
       <Group
-        title="Issuer"
-        description="Who the invoice is from, printed at its top."
+        title="Your company"
+        description="Who the invoice is from, printed at the top."
       >
         <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
           <div>
@@ -128,7 +128,7 @@ const InvoiceSettingsForm: React.FC = () => {
 
       <Group
         title="Bank details for wire transfer"
-        description="What the customer needs to pay by wire. Each line typed prints as a line."
+        description="What the customer needs to pay by bank transfer. Each line you type prints as its own line."
       >
         <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 2xl:grid-cols-3">
           <div className="sm:col-span-2 sm:max-w-[12rem] 2xl:col-span-3">

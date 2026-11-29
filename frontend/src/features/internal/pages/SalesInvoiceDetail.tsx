@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
   Building2,
   CalendarDays,
   CircleDollarSign,
@@ -12,6 +11,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { salesInvoiceDeskUrl } from '@/lib/api/internal';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
 import { useSalesInvoice, useSendInvoiceEmail } from '../hooks/useBilling';
 import { useMspContracts } from '../hooks/useMspContracts';
 import NotifyRecipientsModal from '../components/NotifyRecipientsModal';
@@ -35,6 +35,7 @@ import {
   btnPrimary,
   rowClass,
 } from '../components/billing/ui';
+import { jumpTo } from '../components/billing/jump';
 import { day, money } from '../components/billing/format';
 
 const COLUMNS = ['Item', 'Description', 'Quantity', 'Rate', 'Amount'];
@@ -70,6 +71,8 @@ export default function SalesInvoiceDetail() {
   const contracts = useMspContracts(reconciling ? {} : { status: '__none__' });
 
   const data = invoice.data;
+  // the invoice's name closes the breadcrumb trail, which takes the place of a back button
+  useSetPageHeading(data?.name);
 
   if (invoice.isLoading) {
     return (
@@ -87,7 +90,7 @@ export default function SalesInvoiceDetail() {
             <AlertCircle className="size-[18px]" strokeWidth={1.75} />
           </span>
           <span className="self-center">
-            {(invoice.error as Error)?.message || 'Sales Invoice not found.'}
+            {(invoice.error as Error)?.message || 'Sales invoice not found.'}
           </span>
         </div>
       </div>
@@ -98,15 +101,6 @@ export default function SalesInvoiceDetail() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <button
-        type="button"
-        onClick={() => navigate('/msp/billing')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
-      >
-        <ArrowLeft size={14} />
-        Back to billing
-      </button>
-
       <Card>
         <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
@@ -130,7 +124,7 @@ export default function SalesInvoiceDetail() {
               </div>
               <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-sm text-slate-600">
                 <Building2 size={14} className="shrink-0 text-slate-400" strokeWidth={1.75} />
-                Sales Invoice · {data.customer_name || data.customer}
+                Sales invoice · {data.customer_name || data.customer}
               </p>
             </div>
           </div>
@@ -184,6 +178,7 @@ export default function SalesInvoiceDetail() {
           label="Total"
           value={money(data.signed_total, currency)}
           hint={data.is_credit_note ? 'credited back, including taxes' : 'including taxes'}
+          onClick={() => jumpTo('invoice-lines')}
         />
         <Metric
           icon={CircleDollarSign}
@@ -198,6 +193,8 @@ export default function SalesInvoiceDetail() {
           label="Due date"
           value={day(data.due_date)}
           hint={data.payment_terms_template ?? undefined}
+          // the instalments, when the document has a schedule, sit in their own panel
+          onClick={data.payment_schedule.length > 0 ? () => jumpTo('invoice-schedule') : undefined}
         />
         <Metric
           icon={Scale}
@@ -223,7 +220,7 @@ export default function SalesInvoiceDetail() {
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Card>
+        <Card id="invoice-lines">
           <CardHead
             title="Invoice lines"
             hint="From the ERPNext Sales Invoice, exactly as the document carries them."
@@ -316,7 +313,9 @@ export default function SalesInvoiceDetail() {
             {data.payment_schedule.length > 0 && (
               <>
                 <Divider />
-                <PanelTitle>Payment schedule</PanelTitle>
+                <div id="invoice-schedule" tabIndex={-1} className="scroll-mt-4 outline-none">
+                  <PanelTitle>Payment schedule</PanelTitle>
+                </div>
                 <Summary
                   rows={data.payment_schedule.map((row) => ({
                     label: day(row.due_date),

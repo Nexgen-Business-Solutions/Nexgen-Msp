@@ -158,7 +158,14 @@ export const getPagesForRoles = (roles: string[] = [], canSubmit = true) =>
       ]
     : getNavForRoles(roles);
 
-export const findNavItem = (pathname: string, items: NavItem[]): NavItem => {
+// pages reached from a section but living outside its path, and the section they belong to
+const SECTION_OF: Record<string, string> = {
+  '/msp/item-integrity': '/msp/settings',
+};
+
+export const findNavItem = (path: string, items: NavItem[]): NavItem => {
+  const home = Object.keys(SECTION_OF).find((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+  const pathname = home ? SECTION_OF[home] : path;
   const matches = items.filter(
     (item) => pathname === item.path || (!item.end && pathname.startsWith(`${item.path}/`))
   );

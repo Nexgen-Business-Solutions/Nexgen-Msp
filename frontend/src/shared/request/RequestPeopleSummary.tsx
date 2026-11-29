@@ -20,7 +20,7 @@ export default function RequestPeopleSummary({ subjects, total, renderPersonDeta
   const shown = showAll ? subjects : subjects.slice(0, PREVIEW);
 
   return (
-    <section className={sectionClass} aria-label="People" data-section="people">
+    <section className={sectionClass} aria-label="People" data-section="people" tabIndex={-1}>
       <div className={sectionHeadClass}>
         <h2 className="text-base font-semibold text-slate-900">People</h2>
         {!showAll && subjects.length > PREVIEW && (

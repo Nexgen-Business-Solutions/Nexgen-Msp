@@ -1,24 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as internal from '@/lib/api/internal';
-import {
-  Eye,
-  Laptop,
-  Layers,
-  Pencil,
-  Plus,
-  PowerOff,
-  RotateCcw,
-  SearchX,
-  UserX,
-} from 'lucide-react';
+import { ChevronRight, Pencil, Plus, PowerOff, RotateCcw, SearchX } from 'lucide-react';
 import { deviceIcon } from '../utils/deviceIcon';
 import FilterBar, { type FilterState } from '@/shared/components/FilterBar';
 import ColumnsModal from '@/shared/components/ColumnsModal';
 import { INTERNAL_DEVICES, loadChoice } from '@/shared/exportColumns';
 import { INTERNAL_DEVICE_LIST } from '@/shared/listColumns';
 import StatusBadge from '@/shared/components/StatusBadge';
-import KpiCard from '@/shared/components/KpiCard';
+import { formatDate } from '@/shared/lib/formatDate';
 import TablePagination from '@/shared/components/TablePagination';
 import RowActionsMenu, { type RowAction } from '@/shared/components/RowActionsMenu';
 import DeviceServiceModal from '../components/DeviceServiceModal';
@@ -47,14 +37,47 @@ const INTERFACE_ORDER = ['Wi-Fi', 'LAN', 'Extra', 'Other'];
 const COVERAGE_OPTIONS = [
   {
     value: 'no_service',
-    label: 'No current service',
-    description: 'Active Devices with no current Device-scoped service assignment.',
+    label: 'No service on it',
+    description: 'In use, but no service runs on the machine',
   },
   { value: 'stock', label: 'In stock', description: 'Available, nobody holds it' },
-  { value: 'no_mac', label: 'No MAC recorded', description: 'Devices with no MAC address recorded.' },
+  { value: 'no_mac', label: 'No MAC address', description: 'No network address recorded yet' },
 ];
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'N/A');
+type View = {
+  id: string;
+  label: string;
+  status: string;
+  coverage: string;
+  count?: keyof internal.DeviceStats;
+  /** a count above zero here is something to clear up, not just a number */
+  alert?: boolean;
+};
+
+// the handful of cuts people reach for, one click each, instead of cards and a filter sheet
+const VIEWS: View[] = [
+  { id: 'all', label: 'All devices', status: '', coverage: '' },
+  { id: 'active', label: 'Active', status: 'Active', coverage: '', count: 'active_devices' },
+  { id: 'stock', label: 'In stock', status: '', coverage: 'stock', count: 'devices_in_stock' },
+  {
+    id: 'no_service',
+    label: 'No service on it',
+    status: '',
+    coverage: 'no_service',
+    count: 'devices_without_services',
+    alert: true,
+  },
+  {
+    id: 'no_mac',
+    label: 'No MAC address',
+    status: '',
+    coverage: 'no_mac',
+    count: 'devices_without_mac',
+    alert: true,
+  },
+];
+
+const fmtDate = (value?: string | null) => formatDate(value);
 
 /** The kind of machine, drawn rather than written: the type has its own column. */
 const DeviceTypeIcon = ({ type }: { type?: string | null }) => {
@@ -93,6 +116,7 @@ export default function DevicesList() {
   const rows = list.data?.rows ?? [];
   const labels = Object.fromEntries(INTERNAL_DEVICE_LIST.columns.map((column) => [column.key, column.label]));
   const span = shown.length + 1;
+  const open = (row: DeviceRow) => navigate(`/msp/devices/${row.name}`);
 
   const cell = (key: string, row: DeviceRow) => {
     switch (key) {
@@ -107,13 +131,7 @@ export default function DevicesList() {
                 <DeviceTypeIcon type={row.device_type} />
               </span>
               <div className="min-w-0">
-                <button
-                  type="button"
-                  onClick={() => navigate(`/msp/devices/${row.name}`)}
-                  className="text-sm font-semibold text-slate-900 transition-colors hover:text-blue-700"
-                >
-                  {row.hostname}
-                </button>
+                <p className="text-sm font-semibold text-slate-900">{row.hostname}</p>
                 {row.serial_number ? (
                   <p className="mt-0.5 font-mono text-xs text-slate-500">{row.serial_number}</p>
                 ) : (
@@ -129,7 +147,12 @@ export default function DevicesList() {
             {row.assigned_client_user ? (
               <button
                 type="button"
-                onClick={() => navigate(`/msp/users/${row.assigned_client_user}`)}
+                onClick={(event) => {
+                  // the holder's own page, not the machine's
+                  event.stopPropagation();
+                  navigate(`/msp/users/${row.assigned_client_user}`);
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
                 className="text-sm font-medium text-slate-800 transition-colors hover:text-blue-700"
               >
                 {row.user_name}
@@ -218,41 +241,47 @@ export default function DevicesList() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiCard
-          icon={Laptop}
-          accent="blue"
-          label="Active devices"
-          value={stats.data?.active_devices ?? 0}
-          caption="Machines currently in service"
-          loading={stats.isLoading}
-          onView={() => patch({ status: 'Active', coverage: '' })}
-        />
-        <KpiCard
-          icon={Layers}
-          accent="slate"
-          label="No current service"
-          value={stats.data?.devices_without_services ?? 0}
-          caption="Active Devices with no current Device-scoped service assignment"
-          loading={stats.isLoading}
-          onView={() => patch({ coverage: 'no_service', status: '' })}
-        />
-        <KpiCard
-          icon={UserX}
-          accent="indigo"
-          label="Devices in stock"
-          value={stats.data?.devices_in_stock ?? 0}
-          caption="Available, nobody holds them"
-          loading={stats.isLoading}
-          onView={() => patch({ coverage: 'stock', status: '' })}
-        />
-      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1" aria-label="Quick views">
+          {VIEWS.map((view) => {
+            const selected = filters.status === view.status && filters.coverage === view.coverage;
+            const value = view.count ? stats.data?.[view.count] : undefined;
 
-      <div className="flex justify-end">
+            return (
+              <button
+                key={view.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => patch({ status: view.status, coverage: view.coverage })}
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-3.5 py-2 text-sm font-medium transition-colors ${
+                  selected
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {view.label}
+                {value !== undefined && (
+                  <span
+                    className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${
+                      selected
+                        ? 'bg-white/20 text-white'
+                        : view.alert && value > 0
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {value}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <button
           type="button"
           onClick={() => setNewDeviceOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600"
         >
           <Plus size={15} />
           New device
@@ -262,8 +291,9 @@ export default function DevicesList() {
       <FilterBar
         values={filters as unknown as FilterState}
         search={filters.search}
-        searchPlaceholder="Search hostname, holder, username, serial or MAC…"
-        subtitle="Narrow the device register."
+        searchPlaceholder="Search by device name, holder, serial number or MAC address"
+        subtitle="Narrow the list further."
+        inline={['customer', 'status']}
         onSearch={(value) => patch({ search: value })}
         onApply={(values) =>
           patch({
@@ -274,7 +304,6 @@ export default function DevicesList() {
           })
         }
         onClear={clear}
-        onRefresh={() => list.refetch()}
         onExport={() => setPicking(true)}
         onColumns={() => setChoosingColumns(true)}
         fields={[
@@ -301,9 +330,9 @@ export default function DevicesList() {
           },
           {
             key: 'coverage',
-            label: 'Coverage',
+            label: 'Situation',
             kind: 'select',
-            allLabel: 'Any coverage',
+            allLabel: 'Any situation',
             options: COVERAGE_OPTIONS,
           },
         ]}
@@ -351,7 +380,14 @@ export default function DevicesList() {
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-50 text-slate-400 ring-1 ring-slate-200">
                         <SearchX className="size-[18px]" strokeWidth={1.75} />
                       </span>
-                      No device matches these filters.
+                      No device matches.
+                      <button
+                        type="button"
+                        onClick={clear}
+                        className="font-medium text-blue-600 transition-colors hover:text-blue-700"
+                      >
+                        Clear search and filters
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -360,18 +396,21 @@ export default function DevicesList() {
               {!list.error &&
                 !list.isLoading &&
                 rows.map((row) => (
-                  <tr key={row.name} className="transition-colors hover:bg-slate-50/80">
+                  <tr
+                    key={row.name}
+                    tabIndex={0}
+                    onClick={() => open(row)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && event.target === event.currentTarget) open(row);
+                    }}
+                    className="group cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none"
+                  >
                     {shown.map((key) => cell(key, row))}
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex justify-end">
+                      <div className="flex items-center justify-end gap-2">
                         <RowActionsMenu
                           actions={
                             [
-                              {
-                                label: 'View device',
-                                icon: Eye,
-                                onClick: () => navigate(`/msp/devices/${row.name}`),
-                              },
                               {
                                 label: 'Add service',
                                 icon: Plus,
@@ -394,6 +433,11 @@ export default function DevicesList() {
                               },
                             ] as RowAction[]
                           }
+                        />
+                        <ChevronRight
+                          size={16}
+                          aria-hidden
+                          className="text-slate-300 transition-colors group-hover:text-slate-500"
                         />
                       </div>
                     </td>

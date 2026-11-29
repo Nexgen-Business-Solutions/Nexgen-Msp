@@ -11,7 +11,11 @@ const UserOpenRequests: React.FC<{
   if (!requests.length) return null;
 
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:px-6">
+    <section
+      id="user-requests"
+      tabIndex={-1}
+      className="scroll-mt-4 rounded-2xl bg-white p-5 shadow-sm outline-none ring-1 ring-slate-200/70 sm:px-6"
+    >
       <div className="flex items-center gap-2">
         <h2 className="text-base font-semibold text-slate-900">Open requests</h2>
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600">

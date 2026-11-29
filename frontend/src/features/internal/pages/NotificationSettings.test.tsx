@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as internal from '@/lib/api/internal';
 import { FrappeError } from '@/lib/api/client';
 import NotificationSettings from './NotificationSettings';
+import { formatDateTime } from '@/shared/lib/formatDate';
 
 vi.mock('@/lib/api/internal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/internal')>();
@@ -896,7 +897,7 @@ describe('Email Management', () => {
 
       expect(await within(dialog).findByText('Revision 1 published')).toBeInTheDocument();
       expect(within(dialog).getByText('Not configured')).toBeInTheDocument();
-      expect(within(dialog).getByText('edited 2026-11-18 09:00')).toBeInTheDocument();
+      expect(within(dialog).getByText(`edited ${formatDateTime('2026-11-18 09:00:00')}`)).toBeInTheDocument();
     });
 
     it('hands the template over to the Templates tab rather than editing it here', async () => {

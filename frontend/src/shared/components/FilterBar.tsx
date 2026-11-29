@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Columns3, Download, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
 import Select, { type SelectOption } from './Select';
 import MultiSelect from './MultiSelect';
+import DatePicker from './DatePicker';
 import Modal from './Modal';
 
 export type FilterValue = string | string[] | undefined;
@@ -63,9 +64,6 @@ type Props = {
    */
   inline?: string[];
 };
-
-const inputClass =
-  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3.5 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 const ghost =
   'flex h-10 items-center gap-2 rounded-control bg-white px-3.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-slate-900';
@@ -327,21 +325,21 @@ const FilterBar: React.FC<Props> = ({
               return (
                 <div key={field.key} className="sm:col-span-2">
                   <p className="mb-1.5 text-[11px] font-medium text-slate-500">{field.label}</p>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="date"
+                  <div className="flex items-start gap-2">
+                    <DatePicker
+                      ariaLabel={`${field.label} from`}
                       value={(draft[field.fromKey] as string) ?? ''}
                       max={(draft[field.toKey] as string) || undefined}
-                      onChange={(event) => set({ [field.fromKey]: event.target.value })}
-                      className={inputClass}
+                      onChange={(next) => set({ [field.fromKey]: next })}
+                      className="min-w-0 flex-1"
                     />
-                    <span className="text-sm text-slate-400">→</span>
-                    <input
-                      type="date"
+                    <span className="pt-2.5 text-sm text-slate-400">→</span>
+                    <DatePicker
+                      ariaLabel={`${field.label} to`}
                       value={(draft[field.toKey] as string) ?? ''}
                       min={(draft[field.fromKey] as string) || undefined}
-                      onChange={(event) => set({ [field.toKey]: event.target.value })}
-                      className={inputClass}
+                      onChange={(next) => set({ [field.toKey]: next })}
+                      className="min-w-0 flex-1"
                     />
                   </div>
                 </div>

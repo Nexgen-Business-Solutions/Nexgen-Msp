@@ -5,6 +5,7 @@ import Select from '@/shared/components/Select';
 import { useSaveCustomerAuthority } from '../hooks/useContracts';
 import { useDepartmentOptions } from '../hooks/useSettings';
 import type { Approver, AuthorityCandidate } from '@/lib/api/internal';
+import DatePicker from '@/shared/components/DatePicker';
 
 type Props = {
   open: boolean;
@@ -32,9 +33,6 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, 
     {children}
   </label>
 );
-
-const INPUT =
-  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 /**
  * Naming somebody to decide for this company, or changing what they decide.
@@ -234,20 +232,10 @@ const DecisionMakerModal: React.FC<Props> = ({
 
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Field label="Decides from">
-                <input
-                  type="date"
-                  className={INPUT}
-                  value={from}
-                  onChange={(event) => setFrom(event.target.value)}
-                />
+                <DatePicker ariaLabel="Decides from" value={from} onChange={setFrom} />
               </Field>
               <Field label="Until">
-                <input
-                  type="date"
-                  className={INPUT}
-                  value={until}
-                  onChange={(event) => setUntil(event.target.value)}
-                />
+                <DatePicker ariaLabel="Until" value={until} onChange={setUntil} />
               </Field>
             </div>
 

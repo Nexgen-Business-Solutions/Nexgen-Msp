@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
+  ChevronRight,
   CircleCheck,
   Eye,
   MinusCircle,
@@ -12,6 +11,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import ConfirmModal from '@/shared/components/ConfirmModal';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
 import { useItemIntegrityAudit, useRestoreItemState } from '../hooks/useSettings';
 import type { ItemIntegrityRow } from '@/lib/api/internal';
 
@@ -20,6 +20,17 @@ const REVIEW = 'Needs review';
 const LEAVE = 'No change recommended';
 
 const GROUPS = [SAFE, REVIEW, LEAVE] as const;
+
+const sectionId = (group: (typeof GROUPS)[number]) =>
+  `integrity-${group.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+
+// a count in the summary card takes you to the table it counts, and lands focus there
+const jump = (group: (typeof GROUPS)[number]) => {
+  const section = document.getElementById(sectionId(group));
+  if (!section) return;
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  section.focus({ preventScroll: true });
+};
 
 /** How each group reads at a glance: its icon, the tile colour and one line on what it holds. */
 const GROUP_LOOK: Record<(typeof GROUPS)[number], { icon: LucideIcon; tile: string; stat: string; note: string }> = {
@@ -89,7 +100,8 @@ const usage = (row: ItemIntegrityRow) =>
 
 /** What MSP may have written on ERPNext Items, and the few values it can put back. */
 export default function ItemIntegrityReview() {
-  const navigate = useNavigate();
+  // the page's name closes the breadcrumb trail, which takes the place of a back button
+  useSetPageHeading('Item integrity review');
   const audit = useItemIntegrityAudit();
   const restore = useRestoreItemState();
 
@@ -123,15 +135,6 @@ export default function ItemIntegrityReview() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <button
-        type="button"
-        onClick={() => navigate('/msp/settings')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
-      >
-        <ArrowLeft size={15} />
-        Back to settings
-      </button>
-
       <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
         <div className="flex min-w-0 items-start gap-4">
           <span
@@ -155,20 +158,28 @@ export default function ItemIntegrityReview() {
             const Icon = look.icon;
 
             return (
-              <div
+              <button
                 key={group}
-                className="flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 ring-1 ring-slate-200/60"
+                type="button"
+                onClick={() => jump(group)}
+                title={`Go to ${group.toLowerCase()}`}
+                className="group flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 text-left ring-1 ring-slate-200/60 transition hover:bg-white hover:ring-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
                 <span className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ${look.tile}`}>
                   <Icon className="size-[18px]" strokeWidth={1.75} />
                 </span>
-                <div className="min-w-0">
-                  <p className="text-xl font-semibold leading-tight tabular-nums text-slate-900">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xl font-semibold leading-tight tabular-nums text-slate-900">
                     {audit.isLoading ? '—' : rows.filter((row) => row.group === group).length}
-                  </p>
-                  <p className="truncate text-[13px] text-slate-500">{look.stat}</p>
-                </div>
-              </div>
+                  </span>
+                  <span className="block truncate text-[13px] text-slate-500">{look.stat}</span>
+                </span>
+                <ChevronRight
+                  size={16}
+                  aria-hidden
+                  className="shrink-0 text-slate-300 transition-colors group-hover:text-blue-500"
+                />
+              </button>
             );
           })}
         </div>
@@ -217,7 +228,9 @@ export default function ItemIntegrityReview() {
         return (
           <section
             key={group}
-            className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70"
+            id={sectionId(group)}
+            tabIndex={-1}
+            className="scroll-mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 outline-none"
           >
             <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
               <div className="min-w-0">

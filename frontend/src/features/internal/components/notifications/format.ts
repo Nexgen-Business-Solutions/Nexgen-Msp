@@ -3,10 +3,11 @@ import type {
   NotificationRecipientPolicy,
   NotificationRule,
 } from '@/lib/api/internal';
+import { formatDateTime } from '@/shared/lib/formatDate';
 import type { Tone } from './ui';
 
-export const fmtMoment = (value?: string | null) =>
-  value ? String(value).replace('T', ' ').slice(0, 16) : null;
+/** "Wed 18 Nov 2026, 09:30" in the reader's language, or null when there is no moment */
+export const fmtMoment = (value?: string | null) => (value ? formatDateTime(value) : null);
 
 export type NextDue = { text: string; muted: boolean };
 

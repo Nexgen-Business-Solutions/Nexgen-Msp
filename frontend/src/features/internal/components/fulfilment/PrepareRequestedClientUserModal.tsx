@@ -4,6 +4,7 @@ import Modal from '@/shared/components/Modal';
 import FieldLabel from '@/shared/components/FieldLabel';
 import TruncatedNote from '@/shared/components/TruncatedNote';
 import Select from '@/shared/components/Select';
+import DatePicker from '@/shared/components/DatePicker';
 import type { RequestedClientUserValues } from '@/lib/api/internal';
 import type { RequestedEntityPresentation } from '@/lib/api/requestPresentation';
 import {
@@ -181,15 +182,14 @@ const PrepareRequestedClientUserModal: React.FC<Props> = ({ entity, customer, on
                   onChange={(event) => set('username', event.target.value)}
                 />
               </label>
-              <label className="block">
+              <div>
                 <FieldLabel>Start date</FieldLabel>
-                <input
-                  type="date"
-                  className={fieldInput}
+                <DatePicker
                   value={values.start_date}
-                  onChange={(event) => set('start_date', event.target.value)}
+                  onChange={(value) => set('start_date', value)}
+                  ariaLabel="Start date"
                 />
-              </label>
+              </div>
             </div>
             <p className="mt-2 text-xs text-slate-500">
               Only fields required to create the Client User block resolution. Service-specific

@@ -7,6 +7,7 @@ import MultiSelect from '@/shared/components/MultiSelect';
 import type { MspContract, MspContractDetail } from '@/lib/api/internal';
 import { today } from '@/shared/lib/today';
 import { useMspContractOptions, useSaveMspContract } from '../hooks/useMspContracts';
+import DatePicker from '@/shared/components/DatePicker';
 
 type Props = {
   open: boolean;
@@ -140,21 +141,19 @@ const MspContractModal: React.FC<Props> = ({ open, customer, contract, onClose }
           </div>
           <div>
             <FieldLabel required>Start date</FieldLabel>
-            <input
-              aria-label="Start date"
-              type="date"
+            <DatePicker
+              ariaLabel="Start date"
+              clearable={false}
               value={(draft.start_date ?? '').slice(0, 10)}
-              onChange={(event) => set({ start_date: event.target.value })}
-              className={inputClass}
+              onChange={(value) => set({ start_date: value })}
             />
           </div>
           <div>
             <FieldLabel>End date</FieldLabel>
-            <input
-              type="date"
+            <DatePicker
+              ariaLabel="End date"
               value={(draft.end_date ?? '').slice(0, 10)}
-              onChange={(event) => set({ end_date: event.target.value || null })}
-              className={inputClass}
+              onChange={(value) => set({ end_date: value || null })}
             />
           </div>
           <div>
@@ -197,11 +196,10 @@ const MspContractModal: React.FC<Props> = ({ open, customer, contract, onClose }
           </div>
           <div>
             <FieldLabel>Price list valid upto</FieldLabel>
-            <input
-              type="date"
+            <DatePicker
+              ariaLabel="Price list valid upto"
               value={(draft.price_list_valid_upto ?? '').slice(0, 10)}
-              onChange={(event) => set({ price_list_valid_upto: event.target.value || null })}
-              className={inputClass}
+              onChange={(value) => set({ price_list_valid_upto: value || null })}
             />
           </div>
           <div>

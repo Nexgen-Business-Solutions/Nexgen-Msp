@@ -16,7 +16,7 @@ export const companyDecides = async (window: Window, s: Scenario, name: string) 
   await signIn(window, 'manager');
   await go(page, 'Requests');
 
-  const banner = page.getByText(/waiting for your accord/);
+  const banner = page.getByText(/waiting for your approval/);
 
   await expect(banner, 'the approver is told what waits for them').toBeVisible({ timeout: 25_000 });
   await openRequest(page, name);
@@ -440,10 +440,14 @@ const dated = async (
   await expect(field, 'the date offered is the one the request asked for').toHaveValue(expectedDefault(s));
 
   if (refused !== undefined) {
-    await expect(field, 'nothing before the day the request was created is offered').toHaveAttribute('min', day(0));
     await field.fill(day(refused));
-    await expect(dialog.getByRole('button', { name: title, exact: true })).toBeDisabled();
+    await field.blur();
+    // the date field refuses the day, naming the first one it takes, and is left without a
+    // value: the typed day stays on screen to be corrected, marked as wrong
+    await expect(dialog.getByRole('alert').filter({ hasText: `Choose ${day(0)} or later.` }), 'nothing before the day the request was created is offered').toBeVisible();
+    await expect(field, 'the refused day is marked as wrong').toHaveAttribute('aria-invalid', 'true');
     await field.fill(expectedDefault(s));
+    await field.blur();
   }
 
   if (date !== undefined) await field.fill(day(date));

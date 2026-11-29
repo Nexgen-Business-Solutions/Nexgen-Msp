@@ -41,7 +41,7 @@ const openWizard = async (page: Page) => {
   await page.getByRole('button', { name: 'Select a contract' }).click();
   await page.getByRole('option', { name: new RegExp(ground.customer) }).first().click();
 
-  const dates = page.locator('input[type="date"]');
+  const dates = page.locator('input[data-date-field]');
 
   await dates.nth(0).fill(dayOfThisMonth(1));
   await dates.nth(1).fill(lastDay());
@@ -127,9 +127,16 @@ test.describe('The run is drawn', () => {
 
       const cells = row.locator('td');
 
+      // the days are written for people ("Tue 15 Sep 2026"); each one also carries the stored
+      // day it stands for, which is what is compared
+      const coverage = cells.nth(COVERED);
+      const days = await coverage.locator('time').evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute('datetime') ?? '')
+      );
+
       return {
         months: Number((await cells.nth(MONTHS).innerText()).replace(',', '.')),
-        covered: (await cells.nth(COVERED).innerText()).replace(/\s+/g, ' ').trim(),
+        covered: `${(await coverage.innerText()).replace(/\s+/g, ' ').trim()} ${days.join(' ')}`,
       };
     };
 

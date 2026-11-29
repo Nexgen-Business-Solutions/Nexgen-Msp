@@ -111,10 +111,9 @@ export default function NotificationSettings() {
             <Mail className="size-6" strokeWidth={1.75} aria-hidden />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-blue-600">Communication control center</p>
-            <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900">{TITLE}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{TITLE}</h1>
             <p className="mt-1 max-w-2xl text-sm text-slate-500">
-              Decide which emails and reminders this application sends, to whom, and how often.
+              Choose which emails and reminders go out, to whom, and how often.
             </p>
           </div>
         </div>
@@ -157,11 +156,11 @@ export default function NotificationSettings() {
         <section className="min-w-0 space-y-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">Rules at a glance</h2>
-            <p className="mt-0.5 text-sm text-slate-500">What this application sends, and how much of it is switched on.</p>
+            <p className="mt-0.5 text-sm text-slate-500">What can be sent, and how much is switched on. Click a number to see the list.</p>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <KpiCard icon={BellRing} label="Managed" value={figures?.managed ?? 0} caption="Notifications under control" loading={loading} onView={() => showRules(EMPTY_FILTERS)} viewLabel="Show all notification rules" />
-            <KpiCard icon={CheckCircle2} accent="emerald" label="Enabled" value={figures?.enabled ?? 0} caption="Currently sending" loading={loading} onView={() => showRules({ ...EMPTY_FILTERS, status: 'enabled' })} viewLabel="Show enabled notification rules" />
+            <KpiCard icon={BellRing} label="Managed" value={figures?.managed ?? 0} caption="Emails this app can send" loading={loading} onView={() => showRules(EMPTY_FILTERS)} viewLabel="Show all notification rules" />
+            <KpiCard icon={CheckCircle2} accent="emerald" label="Enabled" value={figures?.enabled ?? 0} caption="Switched on" loading={loading} onView={() => showRules({ ...EMPTY_FILTERS, status: 'enabled' })} viewLabel="Show enabled notification rules" />
             <KpiCard icon={Clock} accent="indigo" label="Reminders" value={figures?.reminders ?? 0} caption="Repeat on a schedule" loading={loading} onView={() => showRules({ ...EMPTY_FILTERS, kind: 'Reminder' })} viewLabel="Show reminder rules" />
           </div>
         </section>
@@ -169,14 +168,14 @@ export default function NotificationSettings() {
         <section className="min-w-0 space-y-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">Delivery outcomes</h2>
-            <p className="mt-0.5 text-sm text-slate-500">Where send attempts stand. Open one to see the deliveries behind it.</p>
+            <p className="mt-0.5 text-sm text-slate-500">Where sent emails stand. Click a number to see those emails.</p>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-3 2xl:grid-cols-5">
-            <KpiCard icon={Hourglass} accent="slate" label="Pending" value={figures?.pending ?? 0} caption="Recorded, not yet taken" loading={loading} onView={() => showHistory('Pending')} viewLabel="Show pending deliveries" />
-            <KpiCard icon={Mail} accent="sky" label="Queued" value={figures?.queued ?? 0} caption="Handed to the mail queue" loading={loading} onView={() => showHistory('Queued')} viewLabel="Show queued deliveries" />
-            <KpiCard icon={Send} accent="emerald" label="Sent" value={figures?.sent ?? 0} caption="Left the queue" loading={loading} onView={() => showHistory('Sent')} viewLabel="Show sent deliveries" />
+            <KpiCard icon={Hourglass} accent="slate" label="Pending" value={figures?.pending ?? 0} caption="Waiting to go out" loading={loading} onView={() => showHistory('Pending')} viewLabel="Show pending deliveries" />
+            <KpiCard icon={Mail} accent="sky" label="Queued" value={figures?.queued ?? 0} caption="In the mail queue" loading={loading} onView={() => showHistory('Queued')} viewLabel="Show queued deliveries" />
+            <KpiCard icon={Send} accent="emerald" label="Sent" value={figures?.sent ?? 0} caption="Passed to the mail server" loading={loading} onView={() => showHistory('Sent')} viewLabel="Show sent deliveries" />
             <KpiCard icon={AlertTriangle} tone="alert" accent="slate" label="Failed" value={figures?.failed ?? 0} caption="Needs a look" loading={loading} onView={() => showHistory('Failed')} viewLabel="Show failed deliveries" />
-            <KpiCard icon={CircleHelp} tone="alert" accent="slate" label="Unknown" value={figures?.unknown ?? 0} caption="Outcome not confirmed" loading={loading} onView={() => showHistory('Unknown')} viewLabel="Show deliveries with an unknown outcome" />
+            <KpiCard icon={CircleHelp} tone="alert" accent="slate" label="Unknown" value={figures?.unknown ?? 0} caption="Result not confirmed" loading={loading} onView={() => showHistory('Unknown')} viewLabel="Show deliveries with an unknown outcome" />
           </div>
         </section>
       </div>

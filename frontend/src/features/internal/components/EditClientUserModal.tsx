@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, UserPen } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import DatePicker from '@/shared/components/DatePicker';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import type { UserDetail } from '@/lib/api/internal';
@@ -147,11 +148,10 @@ const EditClientUserModal: React.FC<Props> = ({ open, user, onClose, onDone }) =
           </div>
           <div>
             <FieldLabel>Joined on</FieldLabel>
-            <input
-              type="date"
+            <DatePicker
+              ariaLabel="Joined on"
               value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
-              className={inputClass}
+              onChange={setStartDate}
             />
           </div>
         </div>

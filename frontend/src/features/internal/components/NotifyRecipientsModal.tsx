@@ -3,7 +3,7 @@ import { AlertCircle, Check, Mail, Paperclip, TriangleAlert } from 'lucide-react
 import Modal from '@/shared/components/Modal';
 import Avatar from '@/shared/components/Avatar';
 import { Pill } from './billing/ui';
-import { day, money } from './billing/format';
+import { day, moment, money } from './billing/format';
 import { useInvoiceEmailRecipients, useInvoiceRecipients } from '../hooks/useBilling';
 
 type Props = {
@@ -267,7 +267,7 @@ const NotifyRecipientsModal: React.FC<Props> = ({
                       {attempt.to.join(', ') || '—'}
                     </span>
                     <span className="ml-auto shrink-0 text-slate-400">
-                      {attempt.by} · {String(attempt.on ?? '').slice(0, 16)}
+                      {attempt.by} · {moment(attempt.on)}
                     </span>
                     {attempt.error && (
                       <span className="w-full text-red-700">{attempt.error}</span>

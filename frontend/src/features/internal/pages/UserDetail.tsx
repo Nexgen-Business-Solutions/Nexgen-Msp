@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import ServiceState from '../components/ServiceState';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, CalendarCheck, History, Laptop, Layers, Plus, Receipt, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, CalendarCheck, History, Laptop, Layers, Plus, Receipt, type LucideIcon } from 'lucide-react';
 import StatusBadge from '@/shared/components/StatusBadge';
 import RowActionsMenu from '@/shared/components/RowActionsMenu';
 import Select from '@/shared/components/Select';
@@ -9,6 +9,7 @@ import RemarkLog from '@/shared/components/RemarkLog';
 import ConfirmModal from '@/shared/components/ConfirmModal';
 import { useSession } from '@/shared/hooks/useSession';
 import { isAdmin as hasAdminRole } from '@/shared/layout/navigation';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
 import AddDeviceModal from '../components/AddDeviceModal';
 import AddUserServiceModal from '../components/AddUserServiceModal';
 import DeviceServiceModal from '../components/DeviceServiceModal';
@@ -35,8 +36,9 @@ import {
   buildServiceAssignmentRowActions,
   type EntityRowAction,
 } from '../actions';
+import { formatDate } from '@/shared/lib/formatDate';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'Never');
+const fmtDate = (value?: string | null) => formatDate(value, 'Never');
 
 // a service that stopped is part of this person's file: the filter narrows, it never hides
 const SERVICE_VIEWS = [
@@ -49,6 +51,7 @@ const SERVICE_VIEWS = [
 // DeployOps panel, as on the dashboard: a white card with its title, an optional count and
 // one muted line, the actions on the right, and the content running edge to edge beneath
 const Panel = ({
+  id,
   title,
   count,
   description,
@@ -56,6 +59,8 @@ const Panel = ({
   flush = false,
   children,
 }: {
+  /** where a link elsewhere on the page lands */
+  id?: string;
   title: string;
   count?: number;
   description?: string;
@@ -64,7 +69,11 @@ const Panel = ({
   flush?: boolean;
   children: React.ReactNode;
 }) => (
-  <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+  <section
+    id={id}
+    tabIndex={id ? -1 : undefined}
+    className="scroll-mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 outline-none"
+  >
     <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
       <div className="min-w-0">
         {/* the count is part of the heading's name ("Devices · 2"), drawn as a chip */}
@@ -164,6 +173,8 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
   } | null>(null);
   const [moving, setMoving] = useState<{ device: HeldDevice; kind: 'transfer' | 'repossess' } | null>(null);
   const [serviceView, setServiceView] = useState<(typeof SERVICE_VIEWS)[number][0]>('all');
+  // the person's name closes the breadcrumb trail, which takes the place of a back button
+  useSetPageHeading(detail.data?.user.full_name);
 
   // the request list a citation field offers, fetched by the forms that want it
   const customerRequests = useCustomerRequests(portal ? null : detail.data?.user.customer);
@@ -196,6 +207,15 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
   const { user } = data;
 
   const openRequest = (request: string) => navigate(`/msp/requests/${request}`);
+
+  // a count in the card takes you to the table it counts, and lands focus there
+  const jump = (target: 'services' | 'devices' | 'requests') => {
+    if (target === 'services') setServiceView('current');
+    const section = document.getElementById(`user-${target}`);
+    if (!section) return;
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    section.focus({ preventScroll: true });
+  };
 
   const portfolio = data.services ?? [];
   const countOf = (view: (typeof SERVICE_VIEWS)[number][0]) =>
@@ -251,15 +271,6 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <button
-        type="button"
-        onClick={() => navigate('/msp/users')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
-      >
-        <ArrowLeft size={15} />
-        Back to users
-      </button>
-
       <UserIdentityCard
         detail={data}
         isAdmin={isAdmin}
@@ -279,6 +290,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
         onEdit={() => setEditing(true)}
         onDelete={() => setDeleting(true)}
         onStatus={() => setChangingStatus(true)}
+        onJump={jump}
       />
 
       {canAct && <UserAttentionPanel signals={data.attention} />}
@@ -286,6 +298,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
       <UserOpenRequests requests={data.open_requests} onOpen={openRequest} />
 
       <Panel
+        id="user-services"
         title="Services"
         count={portfolio.length}
         description="Everything billed against this person or the machines they hold, in any state."
@@ -435,6 +448,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
       </Panel>
 
       <Panel
+        id="user-devices"
         title="Devices"
         count={data.devices.length}
         description="The machines in their hands today."

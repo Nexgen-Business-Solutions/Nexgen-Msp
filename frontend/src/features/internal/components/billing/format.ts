@@ -1,3 +1,5 @@
+import { formatDate, formatDateTime } from '@/shared/lib/formatDate';
+
 /** How Billing writes money and dates, in one place for every screen. */
 
 /**
@@ -16,11 +18,11 @@ export const money = (amount: number | null | undefined, currency?: string | nul
         maximumFractionDigits: 2,
       })} ${currency ?? ''}`.trim();
 
-export const day = (value?: string | null) =>
-  value
-    ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
-    : '—';
+/** A day as people read it ("Wed 17 Jun 2026", in the browser's language), or a dash. */
+export const day = (value?: string | null) => formatDate(value, '—');
+
+/** A moment as people read it ("Wed 17 Jun 2026, 14:30"); a bare day stays a day. */
+export const moment = (value?: string | null) =>
+  /^\d{4}-\d{2}-\d{2}[ T]\d/.test(String(value ?? '').trim())
+    ? formatDateTime(value, '—')
+    : formatDate(value, '—');

@@ -73,7 +73,8 @@ describe('raising a request about a machine', () => {
   it('is offered for whoever holds it, and not at all when nobody does', async () => {
     await renderList();
 
-    fireEvent.click(screen.getByTitle('More options'));
+    // nothing to do on it but open it, which the row itself does: no menu at all
+    expect(screen.queryByTitle('More options')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /raise a request/i })).not.toBeInTheDocument();
 
     cleanup();
@@ -94,19 +95,18 @@ describe('raising a request about a machine', () => {
 });
 
 describe('a customer opening one of their machines', () => {
-  it('opens its file from the hostname', async () => {
+  it('opens its file from anywhere on the row', async () => {
     await renderList();
 
-    fireEvent.click(screen.getByRole('button', { name: 'KV-ABBASS' }));
+    fireEvent.click(screen.getByText('KV-ABBASS'));
 
     expect(await screen.findByText('the machine file')).toBeInTheDocument();
   });
 
-  it('opens it from the row menu too', async () => {
+  it('opens it from the keyboard too', async () => {
     await renderList();
 
-    fireEvent.click(screen.getByTitle('More options'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /open device/i }));
+    fireEvent.keyDown(screen.getByText('KV-ABBASS').closest('tr') as HTMLElement, { key: 'Enter' });
 
     expect(await screen.findByText('the machine file')).toBeInTheDocument();
   });

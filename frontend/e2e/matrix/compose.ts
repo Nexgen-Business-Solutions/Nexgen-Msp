@@ -375,10 +375,12 @@ export const fillDetails = async (page: Page, s: Scenario, requestedDate?: numbe
   if (s.refusedRequestedDate !== undefined) {
     const field = page.getByLabel('Requested date');
 
-    await expect(field, 'a requested date before today is not offered').toHaveAttribute('min', day(0));
     await field.fill(day(s.refusedRequestedDate));
-    expect(await field.evaluate((input: HTMLInputElement) => input.validity.rangeUnderflow)).toBe(true);
+    await field.blur();
+    // the date field refuses a day before today and names the first one it takes
+    await expect(page.getByRole('alert').filter({ hasText: `Choose ${day(0)} or later.` }), 'a requested date before today is not offered').toBeVisible();
     await field.fill(requestedDate === undefined ? '' : day(requestedDate));
+    await field.blur();
   }
 
   if (requestedDate !== undefined) await page.getByLabel('Requested date').fill(day(requestedDate));

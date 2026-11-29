@@ -6,6 +6,7 @@ import Select from '@/shared/components/Select';
 import { today } from '@/shared/lib/today';
 import type { ServiceAvailability, ServiceAvailabilityCurrent } from '@/lib/api/internal';
 import { useAssignCustomerService, useChangeCustomerService } from '../hooks/useCustomerDetails';
+import DatePicker from '@/shared/components/DatePicker';
 
 type Props = {
   customer: string;
@@ -223,13 +224,7 @@ const CustomerServiceModal: React.FC<Props> = ({
 
           <div>
             <FieldLabel>Effective date</FieldLabel>
-            <input
-              type="date"
-              value={effectiveDate}
-              onChange={(event) => setEffectiveDate(event.target.value)}
-              aria-label="Effective date"
-              className={inputClass}
-            />
+            <DatePicker value={effectiveDate} onChange={setEffectiveDate} ariaLabel="Effective date" />
           </div>
         </div>
 

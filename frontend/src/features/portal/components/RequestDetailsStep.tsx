@@ -1,13 +1,11 @@
 import React from 'react';
 import { format } from 'date-fns';
 import FieldLabel from '@/shared/components/FieldLabel';
+import DatePicker from '@/shared/components/DatePicker';
 import Select from '@/shared/components/Select';
 import type { useRequestBuilder } from '../hooks/useRequestBuilder';
 
 type Builder = ReturnType<typeof useRequestBuilder>;
-
-const inputClass =
-  'h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-1 focus:ring-blue-500';
 
 const PRIORITIES = ['Low', 'Medium', 'High'];
 
@@ -30,13 +28,11 @@ const RequestDetailsStep: React.FC<{ builder: Builder }> = ({ builder }) => (
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <FieldLabel>Requested date</FieldLabel>
-          <input
-            type="date"
-            aria-label="Requested date"
+          <DatePicker
+            ariaLabel="Requested date"
             value={builder.requestedDate}
             min={format(new Date(), 'yyyy-MM-dd')}
-            onChange={(event) => builder.setRequestedDate(event.target.value)}
-            className={inputClass}
+            onChange={builder.setRequestedDate}
           />
           <p className="mt-1 text-[11px] text-slate-500">Optional target date.</p>
         </div>

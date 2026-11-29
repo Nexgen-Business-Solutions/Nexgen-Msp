@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowUpRight, Pencil } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
 import InterfaceEditor from '@/shared/components/InterfaceEditor';
+import DatePicker from '@/shared/components/DatePicker';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import type { DeviceInterface, DeviceRow } from '@/lib/api/internal';
@@ -174,12 +175,7 @@ const EditDeviceModal: React.FC<Props> = ({ device, onClose }) => {
           </div>
           <div>
             <FieldLabel>In service since</FieldLabel>
-            <input
-              type="date"
-              value={assignedDate}
-              onChange={(event) => setAssignedDate(event.target.value)}
-              className={inputClass}
-            />
+            <DatePicker ariaLabel="In service since" value={assignedDate} onChange={setAssignedDate} />
           </div>
           <div>
             <FieldLabel>Manufacturer</FieldLabel>

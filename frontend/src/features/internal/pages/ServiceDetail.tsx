@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
   Banknote,
+  ChevronRight,
   CircleCheck,
   FileText,
   Inbox,
@@ -16,6 +16,7 @@ import StatusBadge from '@/shared/components/StatusBadge';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import { FrappeError } from '@/lib/api/client';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
 import { useEnableItemForMsp, useServiceDetail } from '../hooks/useCatalogue';
 
 const STATUS_TONE: Record<string, string> = {
@@ -61,19 +62,26 @@ const inputClass =
 // DeployOps panel, as on the dashboard: title, optional count chip and one muted line; a
 // table runs to the card's edges, a form keeps the card's padding
 const Panel = ({
+  id,
   title,
   count,
   subtitle,
   flush = false,
   children,
 }: {
+  /** where a link elsewhere on the page lands */
+  id?: string;
   title: string;
   count?: number;
   subtitle?: string;
   flush?: boolean;
   children: React.ReactNode;
 }) => (
-  <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+  <section
+    id={id}
+    tabIndex={id ? -1 : undefined}
+    className="scroll-mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 outline-none"
+  >
     <div className="px-5 pb-3 pt-5 sm:px-6">
       <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
         {title}
@@ -123,27 +131,75 @@ const Empty = ({
   </tr>
 );
 
-/** A count from the service's record, in the dashboard's stat tile shape sized for a card. */
+/**
+ * A count from the service's record, in the dashboard's stat tile shape sized for a card. When
+ * there is a section to show, the tile is a link to it.
+ */
 const Stat = ({
   icon: Icon,
   label,
   value,
   tile,
+  onClick,
 }: {
   icon: LucideIcon;
   label: string;
   value: string;
   tile: string;
-}) => (
-  <div className="flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 ring-1 ring-slate-200/60">
-    <span className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ${tile}`}>
-      <Icon className="size-[18px]" strokeWidth={1.75} />
-    </span>
-    <div className="min-w-0">
-      <p className="text-xl font-semibold leading-tight tabular-nums text-slate-900">{value}</p>
-      <p className="truncate text-[13px] text-slate-500">{label}</p>
-    </div>
-  </div>
+  onClick?: () => void;
+}) => {
+  const body = (
+    <>
+      <span className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ${tile}`}>
+        <Icon className="size-[18px]" strokeWidth={1.75} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xl font-semibold leading-tight tabular-nums text-slate-900">{value}</span>
+        <span className="block truncate text-[13px] text-slate-500">{label}</span>
+      </span>
+    </>
+  );
+
+  if (!onClick) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 ring-1 ring-slate-200/60">
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={`Go to ${label.toLowerCase()}`}
+      className="group flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 text-left ring-1 ring-slate-200/60 transition hover:bg-white hover:ring-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+    >
+      {body}
+      <ChevronRight
+        size={16}
+        aria-hidden
+        className="shrink-0 text-slate-300 transition-colors group-hover:text-blue-500"
+      />
+    </button>
+  );
+};
+
+/** A table row that opens what it names, by click or by Enter. */
+const LinkRow = ({ onOpen, children }: { onOpen: () => void; children: React.ReactNode }) => (
+  <tr
+    tabIndex={0}
+    onClick={onOpen}
+    onKeyDown={(event) => {
+      if (event.key === 'Enter') onOpen();
+    }}
+    className="group cursor-pointer transition-colors hover:bg-slate-50/80 focus:bg-slate-50 focus:outline-none"
+  >
+    {children}
+    <td className={`w-8 ${td} text-right`}>
+      <ChevronRight size={16} aria-hidden className="text-slate-300 transition-colors group-hover:text-slate-500" />
+    </td>
+  </tr>
 );
 
 export default function ServiceDetail() {
@@ -159,6 +215,8 @@ export default function ServiceDetail() {
   const [description, setDescription] = useState('');
 
   const service = detail.data?.service;
+  // the service's name closes the breadcrumb trail, which takes the place of a back button
+  useSetPageHeading(service?.item_name);
 
   useEffect(() => {
     if (!service) return;
@@ -257,17 +315,17 @@ export default function ServiceDetail() {
   const money = (value?: number | null) =>
     value == null ? '—' : Math.round(value).toLocaleString();
 
+  // a count in the card takes you to the table it counts, and lands focus there
+  const jump = (target: 'customers' | 'contracts') => {
+    const section = document.getElementById(`service-${target}`);
+    if (!section) return;
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    section.focus({ preventScroll: true });
+  };
+  const openCustomer = (customer: string) => navigate(`/msp/customers/${customer}`);
+
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <button
-        type="button"
-        onClick={() => navigate('/msp/services')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
-      >
-        <ArrowLeft size={15} />
-        Back to services
-      </button>
-
       <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
         <div className="flex min-w-0 items-start gap-4">
           <span
@@ -295,12 +353,20 @@ export default function ServiceDetail() {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             icon={Users}
             label="Open assignments"
             value={String(customers.reduce((sum, row) => sum + row.open_assignments, 0))}
             tile="bg-blue-50 text-blue-600 ring-blue-100"
+            onClick={() => jump('customers')}
+          />
+          <Stat
+            icon={FileText}
+            label="Contracts covering it"
+            value={String(contracts.length)}
+            tile="bg-amber-50 text-amber-600 ring-amber-100"
+            onClick={() => jump('contracts')}
           />
           <Stat
             icon={Receipt}
@@ -435,6 +501,7 @@ export default function ServiceDetail() {
       </Panel>
 
       <Panel
+        id="service-customers"
         title="Who runs it"
         count={customers.length}
         subtitle="Open assignments and the rate in force today."
@@ -448,20 +515,17 @@ export default function ServiceDetail() {
               <Th>Billable</Th>
               <Th>Rate in force</Th>
               <Th>Discount</Th>
+              <Th />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {customers.length === 0 && (
-              <Empty span={5} icon={Users}>
+              <Empty span={6} icon={Users}>
                 Nobody runs this service yet.
               </Empty>
             )}
             {customers.map((row) => (
-              <tr
-                key={row.customer}
-                onClick={() => navigate(`/msp/customers/${row.customer}`)}
-                className="cursor-pointer transition-colors hover:bg-slate-50/80"
-              >
+              <LinkRow key={row.customer} onOpen={() => openCustomer(row.customer)}>
                 <td className={`whitespace-nowrap ${td} text-sm font-semibold text-slate-900`}>
                   {row.customer}
                 </td>
@@ -481,13 +545,13 @@ export default function ServiceDetail() {
                 <td className={`whitespace-nowrap ${td} text-sm text-slate-600 tabular-nums`}>
                   {row.discount_percent ? `${row.discount_percent}%` : '—'}
                 </td>
-              </tr>
+              </LinkRow>
             ))}
           </tbody>
         </table>
       </Panel>
 
-      <Panel title="Contracts covering it" count={contracts.length} flush>
+      <Panel id="service-contracts" title="Contracts covering it" count={contracts.length} flush>
         <table className="w-full">
           <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10">
             <tr>
@@ -495,20 +559,17 @@ export default function ServiceDetail() {
               <Th>Customer</Th>
               <Th>Frequency</Th>
               <Th>Status</Th>
+              <Th />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {contracts.length === 0 && (
-              <Empty span={4} icon={FileText}>
+              <Empty span={5} icon={FileText}>
                 No contract covers this service, so it can never be billed.
               </Empty>
             )}
             {contracts.map((row) => (
-              <tr
-                key={row.name}
-                onClick={() => navigate(`/msp/customers/${row.customer}`)}
-                className="cursor-pointer transition-colors hover:bg-slate-50/80"
-              >
+              <LinkRow key={row.name} onOpen={() => openCustomer(row.customer)}>
                 <td className={`whitespace-nowrap ${td} text-sm font-semibold text-slate-900`}>
                   {row.title || row.name}
                 </td>
@@ -521,7 +582,7 @@ export default function ServiceDetail() {
                 <td className={`whitespace-nowrap ${td}`}>
                   <StatusBadge value={row.status} />
                 </td>
-              </tr>
+              </LinkRow>
             ))}
           </tbody>
         </table>

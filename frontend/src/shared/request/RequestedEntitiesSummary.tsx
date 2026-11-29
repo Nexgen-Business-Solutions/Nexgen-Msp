@@ -5,7 +5,7 @@ export default function RequestedEntitiesSummary({ entities }: { entities: Reque
   if (!entities.length) return null;
 
   return (
-    <section className={sectionClass} aria-label="Requested entities" data-section="requested-entities">
+    <section className={sectionClass} aria-label="Requested entities" data-section="requested-entities" tabIndex={-1}>
       <div className={sectionHeadClass}>
         <h2 className="text-base font-semibold text-slate-900">Requested entities</h2>
         <span className="whitespace-nowrap text-xs text-slate-400">Only unresolved/new records</span>

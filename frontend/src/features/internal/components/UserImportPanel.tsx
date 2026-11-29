@@ -141,7 +141,7 @@ const UserImportPanel: React.FC = () => {
           <div className="min-w-0">
             <h3 className="text-base font-semibold text-slate-900">Users and their services</h3>
             <p className="mt-0.5 text-sm text-slate-500">
-              The user sheet: each row a user, with their company and the services they hold.
+              One row per person, with their company and the services they have.
             </p>
           </div>
         </div>
@@ -157,7 +157,7 @@ const UserImportPanel: React.FC = () => {
               )}
               {missingItems.length > 0 && (
                 <>
-                  {missingItems.map((row) => row.service_key).join(', ')} point at an article that
+                  {missingItems.map((row) => row.service_key).join(', ')} point at a service item that
                   does not exist here, so nothing will be assigned for them.{' '}
                 </>
               )}
@@ -191,7 +191,7 @@ const UserImportPanel: React.FC = () => {
             onClick={() => start(true)}
             className="rounded-control bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Rehearse
+            Preview
           </button>
           <button
             type="button"
@@ -199,7 +199,7 @@ const UserImportPanel: React.FC = () => {
             onClick={() => start(false)}
             className="rounded-control bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Import for real
+            Import
           </button>
           {run.isLoading && (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-500" aria-label="Working" />
@@ -231,7 +231,7 @@ const UserImportPanel: React.FC = () => {
         {report && (
           <div className="mt-4 space-y-4 rounded-xl bg-slate-50/70 p-4 ring-1 ring-slate-200/60">
             <p className="text-sm font-semibold text-slate-900">
-              {report.dry_run ? 'Rehearsal' : 'Imported'} — {report.rows_read} row(s) read
+              {report.dry_run ? 'Preview' : 'Imported'} — {report.rows_read} row(s) read
               {report.dry_run && (
                 <span className="ml-2 font-normal text-slate-500">nothing was written</span>
               )}

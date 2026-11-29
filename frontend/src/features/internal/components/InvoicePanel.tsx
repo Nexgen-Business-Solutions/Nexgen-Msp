@@ -2,9 +2,10 @@ import React from 'react';
 import { ExternalLink, Landmark } from 'lucide-react';
 import StatusBadge from '@/shared/components/StatusBadge';
 import { salesInvoiceDeskUrl } from '@/lib/api/internal';
+import { formatDate } from '@/shared/lib/formatDate';
 import { useBillingInvoice } from '../hooks/useBilling';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'N/A');
+const fmtDate = (value?: string | null) => formatDate(value);
 
 const Fact = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <div className="min-w-0 rounded-xl bg-slate-50/70 px-3.5 py-2.5 ring-1 ring-slate-200/60">
@@ -14,7 +15,12 @@ const Fact = ({ label, value }: { label: string; value: React.ReactNode }) => (
 );
 
 /** Everything here is what ERPNext holds, not what the run computed. */
-const InvoicePanel: React.FC<{ run: string; isAdmin?: boolean }> = ({ run, isAdmin }) => {
+const InvoicePanel: React.FC<{
+  run: string;
+  isAdmin?: boolean;
+  /** where a link elsewhere on the page lands */
+  id?: string;
+}> = ({ run, isAdmin, id }) => {
   const view = useBillingInvoice(run);
   const data = view.data;
   const invoice = data?.invoice;
@@ -44,7 +50,11 @@ const InvoicePanel: React.FC<{ run: string; isAdmin?: boolean }> = ({ run, isAdm
     })}`;
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      className="scroll-mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 outline-none"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4 pt-5">
         <div className="flex flex-wrap items-center gap-2.5">
           <span
@@ -57,7 +67,7 @@ const InvoicePanel: React.FC<{ run: string; isAdmin?: boolean }> = ({ run, isAdm
           <StatusBadge value={invoice.status} />
           {invoice.is_return && (
             <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200/70">
-              CREDIT NOTE
+              Credit note
             </span>
           )}
         </div>
@@ -202,7 +212,7 @@ const InvoicePanel: React.FC<{ run: string; isAdmin?: boolean }> = ({ run, isAdm
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 

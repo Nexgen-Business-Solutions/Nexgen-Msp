@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, ShieldCheck } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import DatePicker from '@/shared/components/DatePicker';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import { today } from '@/shared/lib/today';
@@ -179,11 +180,10 @@ const DeviceServiceModal: React.FC<Props> = ({ device, defaultRequest, onClose }
 
             <div>
               <FieldLabel>Effective date</FieldLabel>
-              <input
-                type="date"
+              <DatePicker
+                ariaLabel="Effective date"
                 value={effectiveDate}
-                onChange={(event) => setEffectiveDate(event.target.value)}
-                className={inputClass}
+                onChange={setEffectiveDate}
               />
             </div>
           </div>

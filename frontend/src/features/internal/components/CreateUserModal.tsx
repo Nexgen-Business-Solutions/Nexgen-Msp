@@ -6,6 +6,7 @@ import Select from '@/shared/components/Select';
 import { today } from '@/shared/lib/today';
 import { useCreateClientUser } from '../hooks/useRequests';
 import { useDepartmentOptions } from '../hooks/useSettings';
+import DatePicker from '@/shared/components/DatePicker';
 
 type Props = {
   open: boolean;
@@ -151,12 +152,7 @@ const CreateUserModal: React.FC<Props> = ({
           </div>
           <div>
             <span className={labelClass}>In service since</span>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
-              className={inputClass}
-            />
+            <DatePicker ariaLabel="In service since" value={startDate} onChange={setStartDate} />
           </div>
         </div>
 

@@ -6,6 +6,7 @@ import RequestPresentation from './RequestPresentation';
 import RequestApprovalBar from './RequestApprovalBar';
 import type { RequestPresentation as Presentation, RequestPresentationMode } from './types';
 import { completedFixture, presentationFixture } from './presentation.fixture';
+import { formatDate, formatDateTime } from '@/shared/lib/formatDate';
 
 afterEach(cleanup);
 
@@ -175,7 +176,7 @@ describe('one request, the same core in every mode', () => {
     for (const [label, value] of [
       ['Customer', 'Assurances Cameroun International'],
       ['Requested by', 'Devteam Cam'],
-      ['Requested date', '29 Sep 2026'],
+      ['Requested date', formatDate('2026-09-29')],
       ['Priority', 'Medium'],
       ['People', '9'],
       ['Action groups', '4'],
@@ -184,7 +185,7 @@ describe('one request, the same core in every mode', () => {
       expect(within(cell).getByText(value)).toBeInTheDocument();
     }
     expect(screen.getByText('Request note')).toBeInTheDocument();
-    expect(screen.getByText('Devteam Cam · 27 Sep 2026 · 08:42')).toBeInTheDocument();
+    expect(screen.getByText(`Devteam Cam · ${formatDateTime('2026-09-27 08:42:00')}`)).toBeInTheDocument();
 
     const summary = screen.getByRole('region', { name: 'Request summary' });
     expect(summary.textContent).toBe('9People in snapshot4Requested actions16Concrete targets2New entities');
@@ -194,7 +195,7 @@ describe('one request, the same core in every mode', () => {
 
     const info = section('request-information') as HTMLElement;
     expect(info.textContent).toBe(
-      'Request informationSourcePortalSubmitted27 Sep 2026 · 08:42' +
+      `Request informationSourcePortalSubmitted${formatDateTime('2026-09-27 08:42:00')}` +
         'Customer approvalApproved · Paul Approver · 27 Sep 2026Nexgen statusUnder Review'
     );
   });
@@ -239,7 +240,7 @@ describe('what the server says, rendered as it is said', () => {
     renderMode('internal_detail', presentation);
 
     const row = section('rejection') as HTMLElement;
-    expect(row.textContent).toBe('Rejected by Nexgen · Nadia Tech · 27 Sep 2026Out of contract');
+    expect(row.textContent).toBe(`Rejected by Nexgen · Nadia Tech · ${formatDate('2026-09-27')}Out of contract`);
     const header = screen.getByRole('heading', { name: 'Request SR-2026-00544' }).closest('section') as HTMLElement;
     expect(header.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     cleanup();
@@ -280,7 +281,7 @@ describe('what is only shown when there is something to show', () => {
 
       const info = section('request-information') as HTMLElement;
       const row = within(info).getByText('Last modified').parentElement as HTMLElement;
-      expect(row.textContent, mode).toBe('Last modifiedDevteam Cam · 28 Sep 2026 · 09:15');
+      expect(row.textContent, mode).toBe(`Last modifiedDevteam Cam · ${formatDateTime('2026-09-28 09:15:00')}`);
       cleanup();
 
       renderMode(mode);

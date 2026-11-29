@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import BusinessText from '@/shared/components/BusinessText';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
+  ChevronRight,
   Clock,
   FileSpreadsheet,
   Printer,
@@ -14,10 +14,12 @@ import {
 import Modal from '@/shared/components/Modal';
 import FieldLabel from '@/shared/components/FieldLabel';
 import StatusBadge from '@/shared/components/StatusBadge';
+import { formatDate } from '@/shared/lib/formatDate';
+import { useSetPageHeading } from '@/shared/layout/pageHeading';
 import { downloadInvoice, downloadBreakdown } from '@/lib/api/portal';
 import { useDisputeInvoice, usePortalBillingDetail } from '../hooks/usePortal';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : 'N/A');
+const fmtDate = (value?: string | null) => formatDate(value);
 
 const periodLabel = (start: string, end: string) => {
   const from = new Date(start);
@@ -42,7 +44,6 @@ const Th = ({ children, right = false }: { children: React.ReactNode; right?: bo
 
 export default function PortalInvoiceDetail() {
   const { name } = useParams();
-  const navigate = useNavigate();
   const detail = usePortalBillingDetail(name);
   const dispute = useDisputeInvoice();
 
@@ -51,6 +52,8 @@ export default function PortalInvoiceDetail() {
 
   const data = detail.data;
   const run = data?.run;
+  // the invoice's own reference closes the breadcrumb trail, which takes the place of a back button
+  useSetPageHeading(run ? (run.sales_invoice ?? run.name) : undefined);
 
   if (detail.isLoading) {
     return (
@@ -74,15 +77,6 @@ export default function PortalInvoiceDetail() {
 
   return (
     <div className="space-y-6 px-6 pb-6 pt-5">
-      <button
-        type="button"
-        onClick={() => navigate('/msp/invoices')}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
-      >
-        <ArrowLeft size={15} />
-        Back to invoices
-      </button>
-
       <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
@@ -97,7 +91,7 @@ export default function PortalInvoiceDetail() {
                 <StatusBadge value={data.invoice?.docstatus === 1 ? 'Posted' : 'Draft'} />
                 {Boolean(run.disputed) && (
                   <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
-                    DISPUTED
+                    Disputed
                   </span>
                 )}
               </div>
@@ -120,7 +114,24 @@ export default function PortalInvoiceDetail() {
             <p className="text-2xl font-bold leading-tight text-slate-900 tabular-nums">
               {(run.signed_amount || 0).toLocaleString()} {currency}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">{data.line_count} lines billed</p>
+            {data.services.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const section = document.getElementById('invoice-lines');
+                  if (!section) return;
+                  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  section.focus({ preventScroll: true });
+                }}
+                title="Go to the lines billed"
+                className="group mt-0.5 inline-flex items-center gap-0.5 text-xs font-medium text-blue-600 transition-colors hover:text-blue-700"
+              >
+                {data.line_count} lines billed
+                <ChevronRight size={13} aria-hidden className="shrink-0" />
+              </button>
+            ) : (
+              <p className="mt-0.5 text-xs text-slate-400">{data.line_count} lines billed</p>
+            )}
           </div>
         </div>
 
@@ -209,10 +220,13 @@ export default function PortalInvoiceDetail() {
         </div>
       </section>
 
-      {data.services.map((service) => (
-        <div
+      {data.services.map((service, position) => (
+        <section
           key={service.service_name}
-          className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70"
+          // the first service is where "lines billed" lands
+          id={position === 0 ? 'invoice-lines' : undefined}
+          tabIndex={position === 0 ? -1 : undefined}
+          className="scroll-mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 outline-none"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-2 pt-5 sm:px-6">
             <div className="flex min-w-0 items-center gap-2">
@@ -282,7 +296,7 @@ export default function PortalInvoiceDetail() {
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       ))}
 
       <Modal

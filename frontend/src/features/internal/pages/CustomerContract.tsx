@@ -3,6 +3,7 @@ import BusinessText from '@/shared/components/BusinessText';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Building2,
+  ChevronRight,
   CircleCheck,
   CircleSlash,
   Coins,
@@ -62,8 +63,10 @@ import {
   useCustomerDetails,
   useCustomerServices,
 } from '../hooks/useCustomerDetails';
+import DatePicker from '@/shared/components/DatePicker';
+import { formatDate } from '@/shared/lib/formatDate';
 
-const fmtDate = (value?: string | null) => (value ? String(value).slice(0, 10) : '—');
+const fmtDate = (value?: string | null) => formatDate(value, '—');
 
 const AGREEMENT_COLUMNS = [
   'Contract',
@@ -141,6 +144,7 @@ const td = 'px-4 py-3 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
  * one muted line, the action on the right, and the table running edge to edge beneath.
  */
 const Panel = ({
+  id,
   title,
   count,
   description,
@@ -148,6 +152,8 @@ const Panel = ({
   extra,
   children,
 }: {
+  /** where a tile in the summary card lands */
+  id?: string;
   title: string;
   count?: number;
   description?: string;
@@ -156,7 +162,11 @@ const Panel = ({
   extra?: React.ReactNode;
   children: React.ReactNode;
 }) => (
-  <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+  <section
+    id={id}
+    tabIndex={id ? -1 : undefined}
+    className="scroll-mt-4 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 outline-none"
+  >
     <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
       <div className="min-w-0">
         <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
@@ -205,28 +215,65 @@ const Quiet = ({ icon: Icon, children }: { icon: LucideIcon; children: React.Rea
   </div>
 );
 
-/** A count about this customer, in the dashboard's stat tile shape sized for a card. */
+/**
+ * A count about this customer, in the dashboard's stat tile shape sized for a card. When there
+ * is a section to show, the tile is a link to it.
+ */
 const Stat = ({
   icon: Icon,
   label,
   value,
   tile,
+  valueClass = 'text-slate-900',
+  note,
+  onClick,
 }: {
   icon: LucideIcon;
   label: string;
   value: React.ReactNode;
   tile: string;
-}) => (
-  <div className="flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 ring-1 ring-slate-200/60">
-    <span className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ${tile}`}>
-      <Icon className="size-[18px]" strokeWidth={1.75} />
-    </span>
-    <div className="min-w-0">
-      <p className="text-xl font-semibold leading-tight tabular-nums text-slate-900">{value}</p>
-      <p className="truncate text-[13px] text-slate-500">{label}</p>
-    </div>
-  </div>
-);
+  valueClass?: string;
+  /** one more line under the label */
+  note?: React.ReactNode;
+  onClick?: () => void;
+}) => {
+  const body = (
+    <>
+      <span className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ${tile}`}>
+        <Icon className="size-[18px]" strokeWidth={1.75} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={`block text-xl font-semibold leading-tight tabular-nums ${valueClass}`}>{value}</span>
+        <span className="block truncate text-[13px] text-slate-500">{label}</span>
+        {note && <span className="block text-xs text-slate-400">{note}</span>}
+      </span>
+    </>
+  );
+
+  if (!onClick) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 ring-1 ring-slate-200/60">
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={`Go to ${label.toLowerCase()}`}
+      className="group flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 text-left ring-1 ring-slate-200/60 transition hover:bg-white hover:ring-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+    >
+      {body}
+      <ChevronRight
+        size={16}
+        aria-hidden
+        className="shrink-0 text-slate-300 transition-colors group-hover:text-blue-500"
+      />
+    </button>
+  );
+};
 
 export default function CustomerContract() {
   const { customer = '' } = useParams();
@@ -330,6 +377,15 @@ export default function CustomerContract() {
   const hiddenServices = services.length - liveServices.length;
   const rateRows = rates.data ?? [];
 
+  // a count in the summary card takes you to the table it counts, and lands focus there
+  const jump = (target: 'pricing' | 'held') => {
+    if (target === 'pricing') setShowEveryService(false);
+    const section = document.getElementById(`customer-${target}`);
+    if (!section) return;
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    section.focus({ preventScroll: true });
+  };
+
   const openRate = (service?: string, rate?: ContractRate) => {
     setPresetService(service);
     setEditingRate(rate ?? null);
@@ -361,7 +417,7 @@ export default function CustomerContract() {
                 />
                 {Boolean(profileDetails.data?.msp_free_of_charge) && (
                   <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
-                    FREE OF CHARGE
+                    Free of charge
                   </span>
                 )}
               </div>
@@ -415,48 +471,39 @@ export default function CustomerContract() {
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="flex items-center gap-3 rounded-xl bg-slate-50/70 px-3.5 py-3 ring-1 ring-slate-200/60">
-            <span
-              className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ${
-                readiness.ready
-                  ? 'bg-emerald-50 text-emerald-600 ring-emerald-100'
-                  : 'bg-amber-50 text-amber-600 ring-amber-100'
-              }`}
-            >
-              <Gauge className="size-[18px]" strokeWidth={1.75} />
-            </span>
-            <div className="min-w-0">
-              <p
-                className={`text-xl font-semibold leading-tight tabular-nums ${
-                  readiness.ready ? 'text-emerald-600' : 'text-amber-600'
-                }`}
-              >
-                {readiness.coverage}%
-              </p>
-              <p className="text-[13px] text-slate-500">Billing readiness</p>
-              <p className="text-xs text-slate-400">
-                {readiness.priced_assignments} of {readiness.billable_assignments} billable
-                assignments carry a rate
-              </p>
-            </div>
-          </div>
+          <Stat
+            icon={Gauge}
+            label="Billing readiness"
+            value={`${readiness.coverage}%`}
+            valueClass={readiness.ready ? 'text-emerald-600' : 'text-amber-600'}
+            tile={
+              readiness.ready
+                ? 'bg-emerald-50 text-emerald-600 ring-emerald-100'
+                : 'bg-amber-50 text-amber-600 ring-amber-100'
+            }
+            note={`${readiness.priced_assignments} of ${readiness.billable_assignments} billable assignments carry a rate`}
+            onClick={() => jump('pricing')}
+          />
           <Stat
             icon={Layers}
             label="Services in use"
             value={liveServices.length}
             tile="bg-blue-50 text-blue-600 ring-blue-100"
+            onClick={() => jump('pricing')}
           />
           <Stat
             icon={Coins}
             label="Rate versions"
             value={rateRows.length}
             tile="bg-violet-50 text-violet-600 ring-violet-100"
+            onClick={() => jump('pricing')}
           />
           <Stat
             icon={Package}
             label="Held by the company"
             value={(held.data?.current ?? []).length}
             tile="bg-teal-50 text-teal-600 ring-teal-100"
+            onClick={() => jump('held')}
           />
         </div>
 
@@ -658,6 +705,7 @@ export default function CustomerContract() {
       </Panel>
 
       <Panel
+        id="customer-pricing"
         title="Pricing"
         count={shownServices.length}
         description="Each rate is a dated version. Adding one never rewrites the past."
@@ -895,6 +943,7 @@ export default function CustomerContract() {
       />
 
       <Panel
+        id="customer-held"
         title="Company services"
         count={(held.data?.current ?? []).length}
         description="What the company itself holds, with nobody behind it. Billed to the company by its own quantity."
@@ -1049,15 +1098,16 @@ export default function CustomerContract() {
           }
         }}
       >
-        <label className="block text-xs font-medium text-slate-500">
+        <div className="text-xs font-medium text-slate-500">
           Effective date
-          <input
-            type="date"
+          <DatePicker
+            className="mt-1"
+            ariaLabel="Effective date"
+            clearable={false}
             value={heldOn}
-            onChange={(event) => setHeldOn(event.target.value)}
-            className="mt-1 h-10 w-full rounded-control border-0 bg-slate-100/80 px-3 text-sm text-slate-900 outline-none transition focus:bg-white focus:ring-1 focus:ring-blue-500"
+            onChange={setHeldOn}
           />
-        </label>
+        </div>
       </ConfirmModal>
 
       <ConfirmModal
