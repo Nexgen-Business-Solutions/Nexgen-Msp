@@ -606,10 +606,15 @@ describe('the row menus are the shared builders, item for item', () => {
       })
     );
 
+    // it is no longer one of their current services: the file keeps it under All services
+    fireEvent.click(screen.getByTitle('Current'));
+    fireEvent.click(screen.getByText('All services'));
+
     const row = screen.getByText('Sophos Endpoint').closest('tr') as HTMLElement;
 
     expect(serviceMenu('Active', false)).toEqual([]);
     expect(within(row).queryByTitle('More options')).not.toBeInTheDocument();
+    expect(within(row).getByText(/Previously held/)).toBeInTheDocument();
   });
 
   it('renders the device builder for a machine they hold', async () => {

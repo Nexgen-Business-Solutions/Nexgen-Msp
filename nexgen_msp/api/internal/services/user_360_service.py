@@ -337,21 +337,39 @@ class User360Service:
                 {"devices": tuple(spells)},
                 as_dict=True,
             ):
-                # held twice, read twice: each spell is its own association
-                for spell in spells[row.managed_device]:
-                    window = association_window(
-                        row.effective_start_date,
-                        row.effective_end_date,
-                        spell.from_date,
-                        spell.to_date,
+                windows = [
+                    (
+                        spell,
+                        association_window(
+                            row.effective_start_date,
+                            row.effective_end_date,
+                            spell.from_date,
+                            spell.to_date,
+                        ),
+                    )
+                    for spell in spells[row.managed_device]
+                ]
+                held = [(spell, when) for spell, when in windows if when and spell.is_current]
+                over = [(spell, when) for spell, when in windows if when and not spell.is_current]
+
+                for spell, when in held:
+                    rows.append(
+                        User360Service._portfolio_row(row, since=when[0], until=when[1], spell=spell)
                     )
 
-                    if window:
-                        rows.append(
-                            User360Service._portfolio_row(
-                                row, since=window[0], until=window[1], spell=spell
-                            )
+                # a machine handed back and taken again is one past association with this
+                # service, not one per spell: the page read three where the header read one
+                if over:
+                    starts = [when[0] for _, when in over if when[0]]
+                    ends = [when[1] for _, when in over]
+                    rows.append(
+                        User360Service._portfolio_row(
+                            row,
+                            since=min(starts) if starts else None,
+                            until=None if any(end is None for end in ends) else max(ends),
+                            spell=over[0][0],
                         )
+                    )
 
         if not rows:
             return []

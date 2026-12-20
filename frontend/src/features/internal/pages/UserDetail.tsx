@@ -106,7 +106,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
     action: ServiceAction;
   } | null>(null);
   const [moving, setMoving] = useState<{ device: HeldDevice; kind: 'transfer' | 'repossess' } | null>(null);
-  const [serviceView, setServiceView] = useState<(typeof SERVICE_VIEWS)[number][0]>('all');
+  const [serviceView, setServiceView] = useState<(typeof SERVICE_VIEWS)[number][0]>('current');
 
   // the request list a citation field offers, fetched by the forms that want it
   const customerRequests = useCustomerRequests(portal ? null : detail.data?.user.customer);
@@ -141,25 +141,20 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
   const openRequest = (request: string) => navigate(`/msp/requests/${request}`);
 
   const portfolio = data.services ?? [];
-  const countOf = (view: (typeof SERVICE_VIEWS)[number][0]) =>
-    view === 'all'
-      ? portfolio.length
-      : portfolio.filter((row) =>
-          view === 'current'
-            ? ['Pending Setup', 'Active', 'Suspended'].includes(row.operational_status)
-            : view === 'suspended'
-              ? row.operational_status === 'Suspended'
-              : row.operational_status === 'Ended'
-        ).length;
-  const services = portfolio.filter((row) =>
-    serviceView === 'current'
-      ? ['Pending Setup', 'Active', 'Suspended'].includes(row.operational_status)
-      : serviceView === 'suspended'
+  // a machine they handed back keeps its own Active status, and that status is the
+  // machine's: counting it here said three services where the header said one
+  const inView = (row: UserPortfolioEntry, view: (typeof SERVICE_VIEWS)[number][0]) =>
+    view === 'current'
+      ? row.current_holding &&
+        ['Pending Setup', 'Active', 'Suspended'].includes(row.operational_status)
+      : view === 'suspended'
         ? row.operational_status === 'Suspended'
-        : serviceView === 'ended'
+        : view === 'ended'
           ? row.operational_status === 'Ended'
-          : true
-  );
+          : true;
+  const countOf = (view: (typeof SERVICE_VIEWS)[number][0]) =>
+    portfolio.filter((row) => inView(row, view)).length;
+  const services = portfolio.filter((row) => inView(row, serviceView));
   const deviceOf = (row: UserPortfolioEntry) =>
     row.managed_device
       ? data.devices.find((slot) => slot.device.name === row.managed_device) ?? null
@@ -310,7 +305,8 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
                     {service.assignment_scope === 'Device' ? service.target : 'Person'}
                     {service.assignment_scope === 'Device' && (
                       <p className="text-xs text-slate-400">
-                        held {fmtDate(service.association_from)}
+                        {service.current_holding ? 'held ' : 'Previously held '}
+                        {fmtDate(service.association_from)}
                         {service.association_until
                           ? ` to ${fmtDate(service.association_until)}`
                           : ' — still holding'}
