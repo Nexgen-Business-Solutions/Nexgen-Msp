@@ -182,6 +182,7 @@ const RequestComments: React.FC<Props> = ({ requestName, api }) => {
   const sending = post.isLoading;
   const draft = written.text;
   const tooLong = draft.length > MAX;
+  const ready = !sending && Boolean(draft.trim()) && !tooLong;
   // the people this request may name, read once: already narrowed to its company, never
   // the whole directory, and filtered here as the author types
   const people = useQuery<Mentionable[], Error>(
@@ -255,14 +256,16 @@ const RequestComments: React.FC<Props> = ({ requestName, api }) => {
             label="New comment"
             placeholder="Ask a question or add information about this request…"
             onChange={setWritten}
+            onSubmit={() => ready && post.mutate(draft.trim())}
           />
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] text-slate-500">
-              Visible to authorized participants. Not an internal note.
+              Visible to authorized participants. Not an internal note. Enter sends, Shift+Enter
+              starts a new line.
             </p>
             <button
               type="button"
-              disabled={sending || !draft.trim() || tooLong}
+              disabled={!ready}
               onClick={() => post.mutate(draft.trim())}
               className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:bg-blue-300"
             >

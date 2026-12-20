@@ -69,6 +69,20 @@ class MentionCase(CommentCase):
             if row.recipient
         }
 
+    def told_as_usual(self, request):
+        return {
+            row.recipient
+            for row in frappe.get_all(
+                DISPATCH,
+                filters={
+                    "business_name": request,
+                    "rule": ("in", ("request_comment_for_our_team", "request_comment_for_customer")),
+                },
+                fields=["recipient"],
+            )
+            if row.recipient
+        }
+
     def unlink(self, user, customer):
         """Withdraw the permission half of a link, as revoking access does."""
         for row in frappe.get_all(
@@ -190,14 +204,29 @@ class TestWhoIsWrittenTo(MentionCase):
 
         self.assertIn(self.colleague, self.mailed(name))
 
-    def test_somebody_who_already_receives_the_comment_gets_no_second_mail(self):
+    def test_somebody_who_already_receives_the_comment_is_told_they_were_named(self):
         name = self.live()
 
         self.name(self.asker, name, [self.tech, self.colleague])
 
         mailed = self.mailed(name)
         self.assertIn(self.colleague, mailed)
-        self.assertNotIn(self.tech, mailed, "already told as one of the team the comment is for")
+        self.assertIn(self.tech, mailed, "named, so the mail says so")
+        self.assertNotIn(self.tech, self.told_as_usual(name), "and it is the only mail they get")
+
+    def test_a_mention_switched_off_leaves_the_person_with_the_ordinary_mail(self):
+        name = self.live()
+        frappe.db.set_value("MSP Notification Rule", MENTION, "enabled", 0)
+        frappe.db.commit()
+
+        try:
+            self.name(self.asker, name, [self.tech])
+        finally:
+            frappe.db.set_value("MSP Notification Rule", MENTION, "enabled", 1)
+            frappe.db.commit()
+
+        self.assertNotIn(self.tech, self.mailed(name))
+        self.assertIn(self.tech, self.told_as_usual(name))
 
     def test_a_link_withdrawn_after_the_comment_was_written_takes_the_mail_with_it(self):
         name = self.live()

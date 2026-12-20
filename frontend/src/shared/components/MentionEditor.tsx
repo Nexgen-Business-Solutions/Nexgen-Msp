@@ -16,6 +16,7 @@ type Props = {
   placeholder: string;
   label: string;
   onChange: (written: Written) => void;
+  onSubmit: () => void;
 };
 
 type Menu = {
@@ -36,7 +37,14 @@ const named = (node: JSONContent | undefined, found: string[] = []): string[] =>
 };
 
 /** The composer's field: a name taken from the list is one object, removed in one stroke. */
-const MentionEditor: React.FC<Props> = ({ people, disabled, placeholder, label, onChange }) => {
+const MentionEditor: React.FC<Props> = ({
+  people,
+  disabled,
+  placeholder,
+  label,
+  onChange,
+  onSubmit,
+}) => {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [cursor, setCursor] = useState(0);
   const [empty, setEmpty] = useState(true);
@@ -45,9 +53,11 @@ const MentionEditor: React.FC<Props> = ({ people, disabled, placeholder, label, 
   const choose = useRef<(row: Mentionable) => void>(() => undefined);
   const held = useRef<{ menu: Menu | null; cursor: number }>({ menu: null, cursor: 0 });
   const changed = useRef(onChange);
+  const submit = useRef(onSubmit);
 
   everyone.current = people;
   changed.current = onChange;
+  submit.current = onSubmit;
   held.current = { menu, cursor };
 
   const editor = useEditor({
@@ -128,6 +138,24 @@ const MentionEditor: React.FC<Props> = ({ people, disabled, placeholder, label, 
         'aria-multiline': 'true',
         'aria-label': label,
         class: 'min-h-[5.5rem] outline-none whitespace-pre-wrap break-words',
+      },
+      // asked before the list's own keys, so an open list keeps Enter for choosing a name
+      handleKeyDown: (view, event) => {
+        if (event.key !== 'Enter' || event.isComposing || held.current.menu?.items.length) {
+          return false;
+        }
+
+        event.preventDefault();
+
+        if (event.shiftKey || event.ctrlKey || event.metaKey) {
+          const { state, dispatch } = view;
+
+          dispatch(state.tr.split(state.selection.from).scrollIntoView());
+        } else {
+          submit.current();
+        }
+
+        return true;
       },
     },
     onUpdate: ({ editor: current }) => {

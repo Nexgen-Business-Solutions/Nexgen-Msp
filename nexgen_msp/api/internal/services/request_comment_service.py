@@ -622,12 +622,17 @@ class RequestCommentService:
             for address in dict.fromkeys(addresses)
             if address and address != comment.author_user and address not in told
         ]
-        named = RequestCommentService._named_to_tell(doc, comment, recipients)
+        named = RequestCommentService._named_to_tell(doc, comment)
         named_rule = NotificationSettingsService.effective(MENTION)
 
-        # naming somebody switched off is as decided as any other notification switched off
+        # naming somebody switched off is as decided as any other notification switched off,
+        # and the person named then hears about the comment like everybody else
         if named and named_rule and not named_rule.get("enabled"):
             named = []
+
+        # a person who is named is told so, once: the mail that says they were named is the
+        # whole comment as well, so it replaces the ordinary one rather than following it
+        recipients = [address for address in recipients if address not in named]
 
         # nobody left to write to: either this message was addressed to its own author, or
         # an earlier attempt already handed every address of it to the queue
@@ -675,12 +680,11 @@ class RequestCommentService:
         return handed
 
     @staticmethod
-    def _named_to_tell(doc, comment, recipients):
-        """The people this message named who would not hear about it otherwise.
+    def _named_to_tell(doc, comment):
+        """The people this message named, who are still somebody it may name.
 
         Eligibility is asked again here rather than trusted from the moment the message was
-        written: a link withdrawn in between takes the mail with it. Whoever already
-        receives the comment receives it once, with nothing extra for being named in it.
+        written: a link withdrawn in between takes the mail with it.
         """
         named = [row["user"] for row in RequestCommentService._mentioned(comment.get("mentions"))]
 
@@ -692,9 +696,7 @@ class RequestCommentService:
         return [
             address
             for address in dict.fromkeys(named)
-            if address in allowed
-            and address != comment.author_user
-            and address not in recipients
+            if address in allowed and address != comment.author_user
         ]
 
     @staticmethod

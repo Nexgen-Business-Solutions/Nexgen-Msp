@@ -367,6 +367,40 @@ describe('naming somebody in a comment', () => {
     );
   });
 
+  it('sends on Enter and starts a new line on Shift+Enter or Ctrl+Enter', async () => {
+    const doors = await compose();
+
+    typed('First line');
+    fireEvent.keyDown(field(), { key: 'Enter', shiftKey: true });
+    fireEvent.keyDown(field(), { key: 'Enter', ctrlKey: true });
+
+    expect(doors.post).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.querySelectorAll('.ProseMirror p').length).toBe(3));
+
+    fireEvent.keyDown(field(), { key: 'Enter' });
+
+    await waitFor(() => expect(doors.post).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps Enter for choosing a name while the list is open', async () => {
+    const doors = await compose();
+
+    typed('@Dana');
+    await screen.findByRole('listbox', { name: 'People you can mention' });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+
+    await waitFor(() => expect(handle().getText()).toBe('@Dana Osei '));
+    expect(doors.post).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing on Enter while the box is empty', async () => {
+    const doors = await compose();
+
+    fireEvent.keyDown(field(), { key: 'Enter' });
+
+    expect(doors.post).not.toHaveBeenCalled();
+  });
+
   it('makes a name stand out in the message it was written in', async () => {
     show(
       api({
