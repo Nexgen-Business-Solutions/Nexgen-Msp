@@ -272,10 +272,16 @@ def get_request_comments(request=None, limit=None, before=None):
 
 @frappe.whitelist(methods=["POST"])
 @handle_errors
-def post_request_comment(request=None, body=None, idempotency_key=None):
+def post_request_comment(request=None, body=None, idempotency_key=None, mentions=None):
     return RequestCommentService.post(
-        request=request, body=body, idempotency_key=idempotency_key
+        request=request, body=body, idempotency_key=idempotency_key, mentions=mentions
     )
+
+
+@frappe.whitelist()
+@handle_errors
+def get_request_mentionable(request=None, search=None):
+    return RequestCommentService.mentionable(request=request, search=search)
 
 
 @frappe.whitelist()

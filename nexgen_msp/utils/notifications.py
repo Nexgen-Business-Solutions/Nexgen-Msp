@@ -225,6 +225,16 @@ TEMPLATES = {
         + BUTTON.format(url="link", label="Open the request and reply")
         + MUTED.format(text="Reply from the request itself: answers by email are not read."),
     },
+    "MSP Request Comment Mention": {
+        "subject": "[MSP Request {{ request }}] {{ author }} mentioned you",
+        "body": HEADING.format(text="You were mentioned in a comment")
+        + "<p>Hello {{ full_name }},</p>"
+        + "<p><strong>{{ author }}</strong> ({{ author_side }}) named you on request "
+        "<strong>{{ request }}</strong> on {{ commented_at }}.</p>"
+        + QUOTE
+        + BUTTON.format(url="link", label="Open the request and reply")
+        + MUTED.format(text="Reply from the request itself: answers by email are not read."),
+    },
     "MSP Invoice Issued": {
         "subject": "Invoice {{ invoice }} for {{ period }} - {{ app_name }}",
         "body": HEADING.format(text="Your invoice is ready")

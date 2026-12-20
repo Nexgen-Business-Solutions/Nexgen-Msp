@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { RequestComment, RequestConversation } from '@/lib/api/portal';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Mentionable, RequestComment, RequestConversation } from '@/lib/api/portal';
+import MentionEditor, { type Written } from './MentionEditor';
 
 type Props = {
   requestName: string;
@@ -16,7 +17,13 @@ type Props = {
       request: string;
       body: string;
       idempotency_key: string;
+      mentions?: string[];
     }) => Promise<RequestComment>;
+    mentionable: (
+      request: string,
+      search?: string,
+      signal?: AbortSignal
+    ) => Promise<Mentionable[]>;
   };
 };
 
@@ -41,6 +48,30 @@ const when = (value: string) => {
   const moment = new Date(value.replace(' ', 'T'));
 
   return Number.isNaN(moment.getTime()) ? value : moment.toLocaleString();
+};
+
+/** The message, with every name it called out standing out from the rest of it. */
+const spoken = (body: string, mentions: RequestComment['mentions']) => {
+  const names = mentions.map((row) => row.full_name).filter(Boolean);
+
+  if (!names.length) return [body];
+
+  // the longest first, so "Alex Martin" is not cut short by an "Alex" also named here
+  const wanted = [...names].sort((a, b) => b.length - a.length);
+  let parts: (string | { name: string })[] = [body];
+
+  for (const name of wanted) {
+    parts = parts.flatMap((part) => {
+      if (typeof part !== 'string') return [part];
+
+      return part
+        .split(`@${name}`)
+        .flatMap((piece, index) => (index ? [{ name }, piece] : [piece]))
+        .filter((piece) => piece !== '');
+    });
+  }
+
+  return parts;
 };
 
 const Message: React.FC<{ comment: RequestComment }> = ({ comment }) => {
@@ -70,7 +101,15 @@ const Message: React.FC<{ comment: RequestComment }> = ({ comment }) => {
           )}
         </p>
         <p className="mt-1.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-700">
-          {comment.body}
+          {spoken(comment.body, comment.mentions ?? []).map((part, index) =>
+            typeof part === 'string' ? (
+              <React.Fragment key={index}>{part}</React.Fragment>
+            ) : (
+              <strong key={index} className="font-semibold text-blue-700">
+                @{part.name}
+              </strong>
+            )
+          )}
         </p>
         <time className="mt-1.5 block text-[10px] text-slate-400">{when(comment.created_at)}</time>
       </div>
@@ -110,17 +149,24 @@ const RequestComments: React.FC<Props> = ({ requestName, api }) => {
         page.earlier > 0 && page.comments.length ? page.comments[0].name : undefined,
     }
   );
-  const [draft, setDraft] = useState('');
+  const [written, setWritten] = useState<Written>({ text: '', mentions: [] });
+  const [fresh, setFresh] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   const intention = useRef(newKey());
 
   const post = useMutation(
     (body: string) =>
-      api.post({ request: requestName, body, idempotency_key: intention.current }),
+      api.post({
+        request: requestName,
+        body,
+        idempotency_key: intention.current,
+        mentions: written.mentions,
+      }),
     {
       onSuccess: () => {
         intention.current = newKey();
-        setDraft('');
+        setWritten({ text: '', mentions: [] });
+        setFresh((count) => count + 1);
         setFailed(null);
         client.invalidateQueries(key);
       },
@@ -134,8 +180,15 @@ const RequestComments: React.FC<Props> = ({ requestName, api }) => {
   const earlier = pages.length ? pages[pages.length - 1].earlier : 0;
   const fetching = thread.isFetchingNextPage;
   const sending = post.isLoading;
+  const draft = written.text;
   const tooLong = draft.length > MAX;
-
+  // the people this request may name, read once: already narrowed to its company, never
+  // the whole directory, and filtered here as the author types
+  const people = useQuery<Mentionable[], Error>(
+    ['request-mentionable', requestName],
+    ({ signal }) => api.mentionable(requestName, undefined, signal),
+    { enabled: Boolean(requestName) && Boolean(head?.may_post), staleTime: 60_000 }
+  );
   return (
     <section
       className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white"
@@ -195,15 +248,13 @@ const RequestComments: React.FC<Props> = ({ requestName, api }) => {
       {head?.may_post && (
         <div className="border-t border-slate-200 bg-slate-50/60 px-5 py-4">
           <p className="mb-1.5 text-xs font-semibold text-slate-900">Write a comment</p>
-          <textarea
-            rows={4}
-            value={draft}
-            maxLength={MAX}
+          <MentionEditor
+            key={fresh}
+            people={people.data ?? []}
             disabled={sending}
-            onChange={(event) => setDraft(event.target.value)}
-            aria-label="New comment"
+            label="New comment"
             placeholder="Ask a question or add information about this request…"
-            className="w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs leading-relaxed outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+            onChange={setWritten}
           />
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] text-slate-500">

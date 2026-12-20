@@ -12,6 +12,7 @@
   "author_name",
   "author_side",
   "body",
+  "mentions",
   "notification_rule",
   "idempotency_key",
   "notified"
@@ -53,6 +54,12 @@
    "ignore_xss_filter": 1,
    "label": "Body",
    "reqd": 1
+  },
+  {
+   "fieldname": "mentions",
+   "fieldtype": "Small Text",
+   "label": "Mentions",
+   "read_only": 1
   },
   {
    "fieldname": "notification_rule",

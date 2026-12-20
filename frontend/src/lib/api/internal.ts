@@ -1,6 +1,7 @@
 import { download, get, post, postForm } from './client';
 import type {
   Paginated,
+  Mentionable,
   RequestComment,
   RequestConversation,
   SelectableClientUser,
@@ -4110,8 +4111,12 @@ export const getRequestComments = (
   signal?: AbortSignal
 ) => get<RequestConversation>(`${BASE}.get_request_comments`, { request, limit, before }, signal);
 
+export const getRequestMentionable = (request: string, search?: string, signal?: AbortSignal) =>
+  get<Mentionable[]>(`${BASE}.get_request_mentionable`, { request, search }, signal);
+
 export const postRequestComment = (payload: {
   request: string;
   body: string;
   idempotency_key: string;
+  mentions?: string[];
 }) => post<RequestComment>(`${BASE}.post_request_comment`, payload);

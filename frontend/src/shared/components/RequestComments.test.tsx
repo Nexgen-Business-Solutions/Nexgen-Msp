@@ -1,8 +1,8 @@
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { RequestComment, RequestConversation } from '@/lib/api/portal';
+import type { Mentionable, RequestComment, RequestConversation } from '@/lib/api/portal';
 import RequestComments from './RequestComments';
 
 const comment = (over: Partial<RequestComment> = {}): RequestComment => ({
@@ -12,9 +12,16 @@ const comment = (over: Partial<RequestComment> = {}): RequestComment => ({
   side: 'MSP',
   role: 'MSP Technician',
   body: 'We have started on this.',
+  mentions: [],
   created_at: '2026-11-19 09:30:00',
   ...over,
 });
+
+const people: Mentionable[] = [
+  { user: 'alex@example.invalid', full_name: 'Alex Martin', role: 'MSP Technician' },
+  { user: 'alexa@example.invalid', full_name: 'Alexa Moreau', role: 'MSP Customer Manager' },
+  { user: 'dana@example.invalid', full_name: 'Dana Osei', role: 'MSP Customer Operator' },
+];
 
 const conversation = (over: Partial<RequestConversation> = {}): RequestConversation => ({
   request: 'SR-0001',
@@ -29,7 +36,25 @@ const conversation = (over: Partial<RequestConversation> = {}): RequestConversat
 
 type Api = ComponentProps<typeof RequestComments>['api'];
 
-const show = (api: { list: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn> }) => {
+const editor = () =>
+  (document.querySelector('.ProseMirror') as unknown as {
+    editor: {
+      commands: { clearContent: () => boolean; insertContent: (value: string) => boolean };
+      getText: () => string;
+    };
+  }).editor;
+
+const write = (value: string) =>
+  act(() => {
+    editor().commands.clearContent();
+    editor().commands.insertContent(value);
+  });
+
+const show = (api: {
+  list: ReturnType<typeof vi.fn>;
+  post: ReturnType<typeof vi.fn>;
+  mentionable?: ReturnType<typeof vi.fn>;
+}) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -44,6 +69,7 @@ const show = (api: { list: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.
 const api = (over: Partial<RequestConversation> = {}) => ({
   list: vi.fn().mockResolvedValue(conversation(over)),
   post: vi.fn().mockResolvedValue(comment({ name: 'CM-9' })),
+  mentionable: vi.fn().mockResolvedValue(people),
 });
 
 afterEach(() => {
@@ -111,8 +137,7 @@ describe('the conversation on a request', () => {
     show(calls);
     await screen.findByText(/No comments yet/);
 
-    const box = screen.getByLabelText('New comment');
-    fireEvent.change(box, { target: { value: '  Please confirm the date.  ' } });
+    write('  Please confirm the date.  ');
     fireEvent.click(screen.getByRole('button', { name: /Post comment/ }));
 
     await waitFor(() => expect(calls.post).toHaveBeenCalledTimes(1));
@@ -121,7 +146,7 @@ describe('the conversation on a request', () => {
       body: 'Please confirm the date.',
     });
     expect(calls.post.mock.calls[0][0].idempotency_key).toBeTruthy();
-    await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe(''));
+    await waitFor(() => expect(editor().getText()).toBe(''));
     expect(calls.list).toHaveBeenCalledTimes(2);
   });
 
@@ -131,12 +156,11 @@ describe('the conversation on a request', () => {
     show(calls);
     await screen.findByText(/No comments yet/);
 
-    const box = screen.getByLabelText('New comment');
-    fireEvent.change(box, { target: { value: 'Second try please.' } });
+    write('Second try please.');
     fireEvent.click(screen.getByRole('button', { name: /Post comment/ }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The mail queue is down.');
-    expect((box as HTMLTextAreaElement).value).toBe('Second try please.');
+    expect(editor().getText()).toBe('Second try please.');
 
     fireEvent.click(screen.getByRole('button', { name: /Post comment/ }));
 
@@ -153,7 +177,7 @@ describe('the conversation on a request', () => {
 
     expect(screen.getByRole('button', { name: /Post comment/ })).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText('New comment'), { target: { value: '   ' } });
+    write('   ');
 
     expect(screen.getByRole('button', { name: /Post comment/ })).toBeDisabled();
     expect(calls.post).not.toHaveBeenCalled();
@@ -164,7 +188,7 @@ describe('the conversation on a request', () => {
 
     await screen.findByRole('log', { name: 'Comments on this request' });
 
-    expect(screen.queryByLabelText('New comment')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'New comment' })).toBeNull();
   });
 
   it('asks for the page before the oldest it holds, and only when there is one', async () => {
@@ -208,13 +232,14 @@ describe('the conversation on a request', () => {
 
         return Promise.resolve(comment({ name: 'CM-8' }));
       }),
+      mentionable: vi.fn().mockResolvedValue([]),
     };
     show(calls as unknown as Parameters<typeof show>[0]);
 
     fireEvent.click(await screen.findByRole('button', { name: /Show 2 earlier comments/ }));
     await waitFor(() => expect(screen.getByText('Message 1.')).toBeTruthy());
 
-    fireEvent.change(screen.getByLabelText('New comment'), { target: { value: 'The latest word.' } });
+    write('The latest word.');
     fireEvent.click(screen.getByRole('button', { name: /Post comment/ }));
 
     await waitFor(() => expect(screen.getByText('The latest word.')).toBeTruthy());
@@ -227,5 +252,135 @@ describe('the conversation on a request', () => {
     expect(within(rows[0]).getByText('Message 1.')).toBeTruthy();
     expect(within(rows[7]).getByText('The latest word.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /earlier/ })).toBeNull();
+  });
+});
+
+describe('naming somebody in a comment', () => {
+  const handle = editor;
+  const typed = write;
+
+  const field = () => screen.getByRole('textbox', { name: 'New comment' });
+
+  const compose = async (over: Partial<RequestConversation> = {}) => {
+    const doors = api(over);
+
+    show(doors);
+    await screen.findByRole('textbox', { name: 'New comment' });
+    // the people are read once the thread has said that this reader may write
+    await waitFor(() => expect(doors.mentionable).toHaveBeenCalled());
+
+    return doors;
+  };
+
+  it('offers only the people this request may name, and filters as the author types', async () => {
+    const doors = await compose();
+
+    typed('Could you look at this @');
+
+    expect(await screen.findByRole('listbox', { name: 'People you can mention' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Alex Martin/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Dana Osei/ })).toBeInTheDocument();
+
+    typed('Could you look at this @Alex');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('option', { name: /Dana Osei/ })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole('option', { name: /Alex Martin/ })).toBeInTheDocument();
+    expect(doors.mentionable).toHaveBeenCalledWith('SR-0001', undefined, expect.anything());
+  });
+
+  it('tells similar names apart by what each person is', async () => {
+    await compose();
+
+    typed('@Alex');
+
+    expect(await screen.findByRole('option', { name: /Alex Martin/ })).toHaveTextContent(
+      'MSP Technician'
+    );
+    expect(screen.getByRole('option', { name: /Alexa Moreau/ })).toHaveTextContent(
+      'MSP Customer Manager'
+    );
+  });
+
+  it('takes a name from the keyboard and posts the account behind it', async () => {
+    const doors = await compose();
+
+    typed('@Alex');
+    await screen.findByRole('listbox', { name: 'People you can mention' });
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+
+    await waitFor(() => expect(handle().getText()).toBe('@Alexa Moreau '));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+
+    await waitFor(() =>
+      expect(doors.post).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: '@Alexa Moreau',
+          mentions: ['alexa@example.invalid'],
+        })
+      )
+    );
+  });
+
+  it('takes a name from the mouse as well, as one object in the text', async () => {
+    const doors = await compose();
+
+    typed('@');
+    fireEvent.click(await screen.findByRole('option', { name: /Dana Osei/ }));
+
+    const pill = await waitFor(() => {
+      const found = document.querySelector('.ProseMirror [data-id="dana@example.invalid"]');
+
+      expect(found).not.toBeNull();
+
+      return found as HTMLElement;
+    });
+
+    expect(pill).toHaveTextContent('@Dana Osei');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+
+    await waitFor(() =>
+      expect(doors.post).toHaveBeenCalledWith(
+        expect.objectContaining({ mentions: ['dana@example.invalid'] })
+      )
+    );
+  });
+
+  it('sends nothing for a name removed from the text before the comment is posted', async () => {
+    const doors = await compose();
+
+    typed('@');
+    fireEvent.click(await screen.findByRole('option', { name: /Dana Osei/ }));
+    await waitFor(() =>
+      expect(document.querySelector('.ProseMirror [data-id]')).not.toBeNull()
+    );
+
+    typed('never mind');
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+
+    await waitFor(() =>
+      expect(doors.post).toHaveBeenCalledWith(expect.objectContaining({ mentions: [] }))
+    );
+  });
+
+  it('makes a name stand out in the message it was written in', async () => {
+    show(
+      api({
+        comments: [
+          comment({
+            body: 'Please confirm @Dana Osei, thanks.',
+            mentions: [{ user: 'dana@example.invalid', full_name: 'Dana Osei' }],
+          }),
+        ],
+      })
+    );
+
+    const named = await screen.findByText('@Dana Osei');
+
+    expect(named.tagName).toBe('STRONG');
   });
 });

@@ -50,6 +50,15 @@ def _request_audience(doc):
     return RequestService._people_to_tell(doc)
 
 
+def _mentioned(doc):
+    """Nobody, until a message names somebody.
+
+    Being named belongs to the comment and not to the request, so there is no one to
+    resolve from the request itself. The comment hands its own addresses over.
+    """
+    return []
+
+
 def _work_technicians(doc):
     """The technicians who carried out this request's work.
 
@@ -103,6 +112,10 @@ AUDIENCES = {
     "request_audience": {
         "label": "Everyone the request concerns",
         "resolver": _request_audience,
+    },
+    "mentioned": {
+        "label": "People named in the comment",
+        "resolver": _mentioned,
     },
     "work_technicians": {
         "label": "Technicians who carried out the work",
@@ -435,6 +448,14 @@ RULES = {
             "internal",
             "request_comment_service.post",
             copies=REQUEST_SOURCES,
+        ),
+        _event(
+            "request_comment_mention",
+            "Somebody named in a comment",
+            "Requests",
+            "MSP Request Comment Mention",
+            "mentioned",
+            "request_comment_service.post",
         ),
         _event(
             "request_approved_by_customer",

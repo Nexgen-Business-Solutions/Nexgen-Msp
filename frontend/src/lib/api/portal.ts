@@ -1128,7 +1128,16 @@ export type RequestComment = {
   /** the role this person held when they wrote it, as the screens name roles */
   role: string | null;
   body: string;
+  /** the accounts this message named, under the name they carry today */
+  mentions: { user: string; full_name: string }[];
   created_at: string;
+};
+
+/** Somebody a comment on this request may name, as the composer offers them. */
+export type Mentionable = {
+  user: string;
+  full_name: string;
+  role: string | null;
 };
 
 export type RequestConversation = {
@@ -1149,8 +1158,12 @@ export const getRequestComments = (
   signal?: AbortSignal
 ) => get<RequestConversation>(`${BASE}.get_request_comments`, { request, limit, before }, signal);
 
+export const getRequestMentionable = (request: string, search?: string, signal?: AbortSignal) =>
+  get<Mentionable[]>(`${BASE}.get_request_mentionable`, { request, search }, signal);
+
 export const postRequestComment = (payload: {
   request: string;
   body: string;
   idempotency_key: string;
+  mentions?: string[];
 }) => post<RequestComment>(`${BASE}.post_request_comment`, payload);

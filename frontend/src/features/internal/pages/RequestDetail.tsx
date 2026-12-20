@@ -18,7 +18,7 @@ import {
   useRunRequestAction,
 } from '../hooks/useRequests';
 import type { ExecutionPlan, RequestDetail as Detail } from '@/lib/api/internal';
-import { getRequestComments, postRequestComment } from '@/lib/api/internal';
+import { getRequestComments, getRequestMentionable, postRequestComment } from '@/lib/api/internal';
 import { pill } from '../lib/fulfilmentStyles';
 
 const STEPS = [
@@ -375,7 +375,11 @@ export default function RequestDetail() {
 
       <RequestComments
         requestName={name}
-        api={{ list: getRequestComments, post: postRequestComment }}
+        api={{
+          list: getRequestComments,
+          post: postRequestComment,
+          mentionable: getRequestMentionable,
+        }}
       />
 
       <Modal

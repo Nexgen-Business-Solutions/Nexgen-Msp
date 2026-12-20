@@ -21,6 +21,7 @@ MAX_BODY = 4000
 MSP = "MSP"
 CUSTOMER = "Customer"
 
+MENTION = "request_comment_mention"
 FOR_CUSTOMER = "request_comment_for_customer"
 FOR_OUR_TEAM = "request_comment_for_our_team"
 BEFORE_HANDOVER = "request_comment_before_handover"
@@ -82,6 +83,157 @@ class RequestCommentService:
 
         return doc, CUSTOMER
 
+    # ------------------------------------------------------------------ who may be named
+    TECHNICIAN = "MSP Technician"
+    MOST_NAMED = 50
+
+    @staticmethod
+    def _linked_to(customer):
+        """The accounts explicitly linked to this company, by both halves of a link.
+
+        A link is a contact of the company and a permission to reach it. Either alone is
+        half a link: an invitation that was never completed, or a permission left behind
+        by one that was withdrawn.
+        """
+        declared = set(
+            frappe.db.sql_list(
+                """
+                select distinct contact.user
+                from `tabContact` contact
+                join `tabDynamic Link` link on link.parent = contact.name
+                where link.link_doctype = 'Customer'
+                  and link.link_name = %s
+                  and ifnull(contact.user, '') != ''
+                """,
+                customer,
+            )
+        )
+        permitted = set(
+            frappe.get_all(
+                "User Permission",
+                filters={"allow": "Customer", "for_value": customer},
+                pluck="user",
+            )
+        )
+
+        return declared.intersection(permitted)
+
+    @staticmethod
+    def _eligible(doc):
+        """The accounts a comment on this request may name.
+
+        The company is read from the request itself and never from what the browser sent,
+        so no selection can reach outside it. Three ways in: whoever raised the request,
+        anybody linked to its company, and our own technicians — those of them linked to no
+        company at all. A technician who is linked to one belongs to that company and is
+        nameable on its requests only, which the second way already covers.
+        """
+        from nexgen_msp.utils import access
+
+        ours = {
+            user
+            for user in frappe.get_all(
+                "Has Role",
+                filters={"role": RequestCommentService.TECHNICIAN, "parenttype": "User"},
+                pluck="parent",
+            )
+            if not access.customer_memberships(user)
+        }
+        wanted = RequestCommentService._linked_to(doc.customer) | ours | {doc.requester}
+        wanted.discard(None)
+        wanted.discard("")
+
+        if not wanted:
+            return set()
+
+        # an account that can no longer sign in is nobody to write to
+        return set(
+            frappe.get_all(
+                "User", filters={"name": ("in", list(wanted)), "enabled": 1}, pluck="name"
+            )
+        )
+
+    @staticmethod
+    def mentionable(request=None, search=None):
+        """Who a comment on this request may name, for the composer to offer.
+
+        Asked of the same door as the conversation itself, so a request the caller may not
+        read answers about nobody — the way it answers about everything else.
+        """
+        doc, _side = RequestCommentService._reader(request)
+        names = RequestCommentService._eligible(doc) - {frappe.session.user}
+
+        if not names:
+            return []
+
+        rows = frappe.get_all(
+            "User",
+            filters={"name": ("in", list(names))},
+            fields=["name", "full_name"],
+            order_by="full_name asc",
+        )
+        needle = (search or "").strip().lower()
+
+        if needle:
+            rows = [
+                row
+                for row in rows
+                if needle in (row.full_name or "").lower() or needle in row.name.lower()
+            ]
+
+        return [
+            {
+                "user": row.name,
+                "full_name": row.full_name or row.name,
+                "role": RequestCommentService._role_of(row.name),
+            }
+            for row in rows[: RequestCommentService.MOST_NAMED]
+        ]
+
+    @staticmethod
+    def _checked_mentions(doc, mentions):
+        """The accounts this comment really may name, asked again as it is written.
+
+        What the composer was offered is never taken back on trust: a link withdrawn
+        between the two is a selection that no longer qualifies. The refusal names nobody,
+        so it cannot be used to ask whether an account exists.
+        """
+        if isinstance(mentions, str):
+            mentions = frappe.parse_json(mentions) or []
+
+        asked = list(
+            dict.fromkeys(str(name).strip() for name in (mentions or []) if str(name or "").strip())
+        )
+
+        if not asked:
+            return []
+
+        allowed = RequestCommentService._eligible(doc)
+
+        if any(name not in allowed for name in asked):
+            raise ValidationError(
+                "A mention names somebody this request cannot reach.", "VALIDATION_ERROR"
+            )
+
+        return asked
+
+    @staticmethod
+    def _mentioned(stored):
+        """Who a message named, by their name today rather than one copied beside it."""
+        names = frappe.parse_json(stored) if stored else []
+
+        if not names:
+            return []
+
+        known = {
+            row.name: row.full_name or row.name
+            for row in frappe.get_all(
+                "User", filters={"name": ("in", list(names))}, fields=["name", "full_name"]
+            )
+        }
+
+        return [{"user": name, "full_name": known.get(name, name)} for name in names]
+
     # ------------------------------------------------------------------ reading
     PAGE = 50
     MOST = 200
@@ -137,7 +289,8 @@ class RequestCommentService:
 
         rows = frappe.db.sql(
             f"""
-            select c.name, c.author_user, c.author_name, c.author_side, c.body, c.creation
+            select c.name, c.author_user, c.author_name, c.author_side, c.body, c.mentions,
+                   c.creation
             from `tabMSP Request Comment` c
             where c.request = %(request)s {bound}
             order by c.creation desc, c.name desc
@@ -185,6 +338,7 @@ class RequestCommentService:
             "side": row["author_side"],
             "role": seen[row["author_user"]],
             "body": row["body"],
+            "mentions": RequestCommentService._mentioned(row.get("mentions")),
             "created_at": RequestCommentService._instant(row["creation"]),
         }
 
@@ -228,7 +382,7 @@ class RequestCommentService:
 
     # ------------------------------------------------------------------ writing
     @staticmethod
-    def post(request=None, body=None, idempotency_key=None):
+    def post(request=None, body=None, idempotency_key=None, mentions=None):
         """Add one message to this request's conversation, once.
 
         The key the browser sends is what makes a retry a retry: a post that reached us and
@@ -251,6 +405,8 @@ class RequestCommentService:
         if not key:
             raise ValidationError("idempotency_key is required.", "VALIDATION_ERROR")
 
+        named = RequestCommentService._checked_mentions(doc, mentions)
+
         author = frappe.session.user
         already = frappe.db.get_value(
             COMMENT, {"request": doc.name, "author_user": author, "idempotency_key": key}, "name"
@@ -267,6 +423,7 @@ class RequestCommentService:
                 "author_name": frappe.db.get_value("User", author, "full_name") or author,
                 "author_side": side,
                 "body": text,
+                "mentions": frappe.as_json(named) if named else None,
                 "notification_rule": RequestCommentService._rule_for(doc, side),
                 "idempotency_key": key,
             }
@@ -366,7 +523,7 @@ class RequestCommentService:
             request = frappe.db.get_value(
                 REQUEST,
                 row["request"],
-                ["name", "status", "customer", "refused_by_customer"],
+                ["name", "status", "customer", "requester", "refused_by_customer"],
                 as_dict=True,
             )
 
@@ -396,7 +553,7 @@ class RequestCommentService:
         row = frappe.db.get_value(
             COMMENT,
             name,
-            ["name", "author_user", "author_name", "author_side", "body", "creation"],
+            ["name", "author_user", "author_name", "author_side", "body", "mentions", "creation"],
             as_dict=True,
         )
 
@@ -459,34 +616,90 @@ class RequestCommentService:
 
             return True
 
-        told = RequestCommentService._already_told(comment)
+        told = RequestCommentService._already_told(comment, f"comment:{comment.name}")
         recipients = [
             address
             for address in dict.fromkeys(addresses)
             if address and address != comment.author_user and address not in told
         ]
+        named = RequestCommentService._named_to_tell(doc, comment, recipients)
+        named_rule = NotificationSettingsService.effective(MENTION)
+
+        # naming somebody switched off is as decided as any other notification switched off
+        if named and named_rule and not named_rule.get("enabled"):
+            named = []
 
         # nobody left to write to: either this message was addressed to its own author, or
         # an earlier attempt already handed every address of it to the queue
-        if not recipients:
+        if not recipients and not named:
             return True
 
-        return notifications.send(
-            template,
-            recipients,
-            RequestCommentService._context(doc, comment),
-            reference_doctype=REQUEST,
-            reference_name=doc.name,
-            occurrence=f"comment:{comment.name}",
-            # nobody is told about their own comment, including by a copy policy that
-            # happens to resolve to them — nor anybody a previous attempt at this same
-            # comment already handed to the queue, which is what makes a retry a retry
-            exclude=[comment.author_user, *told],
-        )
+        context = RequestCommentService._context(doc, comment)
+        handed = True
+
+        if recipients:
+            handed = notifications.send(
+                template,
+                recipients,
+                context,
+                reference_doctype=REQUEST,
+                reference_name=doc.name,
+                occurrence=f"comment:{comment.name}",
+                # nobody is told about their own comment, including by a copy policy that
+                # happens to resolve to them — nor anybody a previous attempt at this same
+                # comment already handed to the queue, which is what makes a retry a retry
+                exclude=[comment.author_user, *told],
+            )
+
+        if named:
+            # the mention is its own delivery, so a comment whose first mail went out and
+            # whose mentions did not is owed only what is missing
+            already = RequestCommentService._already_told(comment, f"mention:{comment.name}")
+            left = [address for address in named if address not in already]
+
+
+            if left:
+                handed = (
+                    notifications.send(
+                        registry.rule(MENTION)["template_name"],
+                        left,
+                        context,
+                        reference_doctype=REQUEST,
+                        reference_name=doc.name,
+                        occurrence=f"mention:{comment.name}",
+                        exclude=[comment.author_user, *already],
+                    )
+                    and handed
+                )
+
+        return handed
 
     @staticmethod
-    def _already_told(comment):
-        """Addresses an earlier attempt at this comment already handed to the mail queue.
+    def _named_to_tell(doc, comment, recipients):
+        """The people this message named who would not hear about it otherwise.
+
+        Eligibility is asked again here rather than trusted from the moment the message was
+        written: a link withdrawn in between takes the mail with it. Whoever already
+        receives the comment receives it once, with nothing extra for being named in it.
+        """
+        named = [row["user"] for row in RequestCommentService._mentioned(comment.get("mentions"))]
+
+        if not named:
+            return []
+
+        allowed = RequestCommentService._eligible(doc)
+
+        return [
+            address
+            for address in dict.fromkeys(named)
+            if address in allowed
+            and address != comment.author_user
+            and address not in recipients
+        ]
+
+    @staticmethod
+    def _already_told(comment, occurrence):
+        """Addresses an earlier attempt at this delivery already handed to the mail queue.
 
         A send that fell over halfway leaves the first messages queued and the rest owed.
         Only a delivery that certainly never left is tried again: an unconfirmed one may
@@ -496,7 +709,7 @@ class RequestCommentService:
         return frappe.get_all(
             "MSP Notification Dispatch",
             filters={
-                "event_occurrence_key": f"event:comment:{comment.name}",
+                "event_occurrence_key": f"event:{occurrence}",
                 "status": ("!=", "Failed"),
             },
             pluck="recipient",
