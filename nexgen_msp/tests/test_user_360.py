@@ -193,6 +193,48 @@ class TestWhenAMachineChangesHands(User360Case):
         )
         self.assertEqual(len(self.history()["past_devices"]), 1)
 
+    def test_a_machine_handed_back_and_taken_again_is_one_past_line(self):
+        """Read as three Active rows under a header that said one."""
+        old = self.laptop("T6", holder=self.john, since=-60, serial=f"T6-{self.tag}")
+        self.running(self.on_device, "Device", managed_device=old, started=-66)
+        DeviceLifecycleService.repossess(device=old, effective_date=self.day(-11))
+        DeviceLifecycleService.assign(
+            device=old, client_user=self.john, effective_date=self.day(-11)
+        )
+        DeviceLifecycleService.repossess(device=old, effective_date=self.day(-11))
+
+        new = self.laptop("T7", holder=self.john, since=-11, serial=f"T7-{self.tag}")
+        self.running(self.on_device, "Device", managed_device=new, started=-11)
+        frappe.db.commit()
+
+        reading = self.reading()
+        rows = [row for row in reading["services"] if row["managed_device"] in (old, new)]
+
+        self.assertEqual(
+            [(row["managed_device"], row["current_holding"]) for row in rows],
+            [(new, True), (old, False)],
+        )
+        self.assertEqual(
+            str(frappe.utils.getdate(rows[1]["association_from"])),
+            str(frappe.utils.getdate(self.day(-60))),
+            "the past line spans from the first day they held it",
+        )
+        self.assertEqual(reading["summary"]["active_device_services"], 1)
+
+    def test_two_machines_they_hold_with_the_same_service_stay_two_lines(self):
+        first = self.laptop("T8", holder=self.john, since=-20, serial=f"T8-{self.tag}")
+        second = self.laptop("T9", holder=self.john, since=-10, serial=f"T9-{self.tag}")
+        self.running(self.on_device, "Device", managed_device=first, started=-20)
+        self.running(self.on_device, "Device", managed_device=second, started=-10)
+        frappe.db.commit()
+
+        reading = self.reading()
+        rows = [row for row in reading["services"] if row["managed_device"] in (first, second)]
+
+        self.assertEqual(sorted(row["managed_device"] for row in rows), sorted([first, second]))
+        self.assertTrue(all(row["current_holding"] for row in rows))
+        self.assertEqual(reading["summary"]["active_device_services"], 2)
+
     def test_the_machine_says_when_it_entered_service_and_when_they_took_it(self):
         device = self.laptop("T5", holder=self.john, since=-40, serial=f"T5-{self.tag}")
 

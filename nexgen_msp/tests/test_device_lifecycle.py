@@ -315,13 +315,18 @@ class TestDeviceLifecycle(MSPTestCase):
 
         frappe.db.set_value("MSP Client User", self.bob, "lifecycle_status", "Active")
 
-    def test_nothing_can_happen_to_a_machine_tomorrow(self):
-        with self.assertRaises(ValidationError):
-            DeviceLifecycleService.assign(
-                device=self.device,
-                client_user=self.alice,
-                effective_date=frappe.utils.add_days(self.today, 1),
-            )
+    def test_a_machine_can_be_given_out_on_a_day_still_to_come(self):
+        """A hand-over is often arranged before it happens; the day it is dated is the day."""
+        tomorrow = frappe.utils.add_days(self.today, 1)
+
+        DeviceLifecycleService.assign(
+            device=self.device, client_user=self.alice, effective_date=tomorrow
+        )
+
+        held = self.current()
+        self.assertEqual(len(held), 1)
+        self.assertEqual(held[0].client_user, self.alice)
+        self.assertEqual(frappe.utils.getdate(held[0].from_date), frappe.utils.getdate(tomorrow))
 
     def test_a_machine_cannot_change_hands_before_the_person_holding_it_got_it(self):
         DeviceLifecycleService.assign(device=self.device, client_user=self.alice)

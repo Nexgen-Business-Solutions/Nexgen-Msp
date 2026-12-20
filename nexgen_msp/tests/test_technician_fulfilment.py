@@ -328,7 +328,6 @@ class TestTheTechnicianDecidesTheAct(FulfilmentCase):
         name = self.approved(self.line(service, action="Change", source_service_assignment=assignment))
         order = self.work(name, "Service Action").name
 
-        # closing the old period the day before is backdating, which is an administrator's call
         RequestExecutionService.execute_service_action(
             work_order=order, service_item=other, effective_date=frappe.utils.today()
         )

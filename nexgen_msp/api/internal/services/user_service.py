@@ -10,7 +10,6 @@ from nexgen_msp.utils.meta import select_options
 
 
 from nexgen_msp.api.internal.services.request_service import (
-    ADMIN_ROLES,
     RequestService,
 )
 from nexgen_msp.utils.errors import NotFoundError, ValidationError
@@ -514,13 +513,13 @@ class UserService:
         not touched and no credit note is issued: the date records where our own follow-up
         of the service ends, and the next run simply has nothing more to bill for it.
 
-        Backdating is the administrator's call — outside a request. Inside one, the day the
+        Outside a request the day is ours to record: a service that stopped last week
+        stopped last week, whoever gets round to writing it down. Inside one, the day the
         customer asked for is the day that counts: we are often days behind them, and making
         the delay move the billing cutoff charged them for days they had asked to stop. The
         request's own creation day is the floor, and that is what stands in for the rule.
         """
         end_on = frappe.utils.getdate(effective_date or frappe.utils.today())
-        today = frappe.utils.getdate(frappe.utils.today())
 
         if assignment.effective_start_date and end_on < frappe.utils.getdate(
             assignment.effective_start_date
@@ -533,14 +532,6 @@ class UserService:
 
         if within_request and not allow_past:
             UserService._request_day(end_on, within_request)
-
-        if end_on < today and not allow_past and not within_request:
-            if not RequestService._roles().intersection(ADMIN_ROLES):
-                raise ValidationError(
-                    "Only an administrator can end a service on a past date.",
-                    "PERMISSION_DENIED",
-                    403,
-                )
 
         return end_on
 

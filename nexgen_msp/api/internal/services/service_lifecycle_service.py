@@ -18,7 +18,7 @@ from nexgen_msp.api.internal.services.service_definition_service import (
 from nexgen_msp.utils import assignments, catalogue as msp_catalogue, pricing
 
 from nexgen_msp.api.internal.services.contract_service import ContractService
-from nexgen_msp.api.internal.services.request_service import ADMIN_ROLES, RequestService
+from nexgen_msp.api.internal.services.request_service import RequestService
 from nexgen_msp.api.internal.services.user_service import UserService
 from nexgen_msp.utils import remarks as remarks_util
 from nexgen_msp.utils import service_suspensions
@@ -363,15 +363,6 @@ class ServiceLifecycleService:
             )
 
         on_date = ServiceLifecycleService._day(effective_date, _within_request)
-
-        if on_date < frappe.utils.getdate(frappe.utils.today()) and not RequestService._roles().intersection(
-            ADMIN_ROLES
-        ):
-            raise ValidationError(
-                "Only an administrator can change a service from a past date.",
-                "PERMISSION_DENIED",
-                403,
-            )
 
         wanted_item = service_item or doc.service_item
         wanted_quantity = doc.quantity if quantity is None else frappe.utils.flt(quantity)
