@@ -21,7 +21,6 @@ HOLDER = "MSP Device Holder"
 SERVICE_FUTURE = "A service cannot change on a future date."
 END_FUTURE = "A service cannot be ended in the future."
 DEVICE_FUTURE = "A device cannot change hands on a future date."
-ADMIN_ONLY = "Only an administrator can end a service on a past date."
 
 
 def day(offset):
@@ -772,7 +771,7 @@ class TestThePageFollowsTheSameRuleAsTheWorkScreen(DatedRequestCase):
         self.assertEqual(getdate(self.assignment(running).effective_end_date), day(-2))
 
     def test_a_request_that_asks_nothing_of_this_service_carries_no_day(self):
-        """Any old request of the customer would otherwise be a way to backdate."""
+        """It is neither an authority over the day nor an obstacle: an ordinary direct stop."""
         running, _name = self.ending()
         # a request of the same customer that has nothing to do with this service
         another = self.make_service(f"OTH{self.tag[:3]}", scope="User")
@@ -781,9 +780,49 @@ class TestThePageFollowsTheSameRuleAsTheWorkScreen(DatedRequestCase):
             self.service_line("service.add", requested_service=another), created=-5
         )
 
-        self.refused(lambda: self.from_the_page(running, other, day(-2)), ADMIN_ONLY)
+        self.from_the_page(running, other, day(-2))
 
-        self.assertEqual(self.assignment(running).operational_status, "Active")
+        record = self.assignment(running)
+        self.assertEqual(record.operational_status, "Ended")
+        self.assertEqual(getdate(record.effective_end_date), day(-2))
+
+
+class TestADirectActTakesTheDayItIsGiven(DatedRequestCase):
+    """Recording what happened is our own team's work, the days already past included.
+
+    A service stops when it stops, and we hear about it afterwards. Reserving those days
+    for an administrator left the person who had done the work unable to write it down.
+    """
+
+    def direct(self, assignment, action, when, **extra):
+        return self.as_user(
+            self.tech,
+            lambda: UserService.change_service(
+                assignment=assignment, action=action, effective_date=str(when), **extra
+            ),
+        )
+
+    def test_a_technician_ends_a_service_on_a_past_day_with_no_request_behind_it(self):
+        running = self.running(self.personal, started=-60)
+
+        self.direct(running, "End", day(-3))
+
+        record = self.assignment(running)
+        self.assertEqual(record.operational_status, "Ended")
+        self.assertEqual(getdate(record.effective_end_date), day(-3))
+
+    def test_a_technician_changes_a_service_from_a_past_day(self):
+        running = self.running(self.personal, started=-60)
+
+        self.direct(running, "Change", day(-3), quantity=4)
+
+        [fresh] = [name for name in self.added_to(self.alice, self.personal) if name != running]
+        self.track(ASSIGNMENT, fresh)
+
+        self.assertEqual(self.assignment(running).operational_status, "Ended")
+        self.assertEqual(getdate(self.assignment(running).effective_end_date), day(-4))
+        self.assertEqual(getdate(self.assignment(fresh).effective_start_date), day(-3))
+        self.assertEqual(self.assignment(fresh).quantity, 4)
 
 
 class TestWorkOfARequestThatIsNoLongerLive(DatedRequestCase):
