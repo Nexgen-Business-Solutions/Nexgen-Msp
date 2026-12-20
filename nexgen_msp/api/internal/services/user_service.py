@@ -520,7 +520,6 @@ class UserService:
         request's own creation day is the floor, and that is what stands in for the rule.
         """
         end_on = frappe.utils.getdate(effective_date or frappe.utils.today())
-        today = frappe.utils.getdate(frappe.utils.today())
 
         if assignment.effective_start_date and end_on < frappe.utils.getdate(
             assignment.effective_start_date
@@ -533,8 +532,6 @@ class UserService:
 
         if within_request and not allow_past:
             UserService._request_day(end_on, within_request)
-        elif not within_request and end_on > today:
-            raise ValidationError("A service cannot be ended in the future.", "VALIDATION_ERROR")
 
         return end_on
 
