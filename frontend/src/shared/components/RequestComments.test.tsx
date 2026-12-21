@@ -69,7 +69,15 @@ const show = (api: {
 const api = (over: Partial<RequestConversation> = {}) => ({
   list: vi.fn().mockResolvedValue(conversation(over)),
   post: vi.fn().mockResolvedValue(comment({ name: 'CM-9' })),
-  mentionable: vi.fn().mockResolvedValue(people),
+  mentionable: vi.fn((_request: string, search?: string) => {
+    const needle = (search ?? '').toLowerCase();
+
+    return Promise.resolve(
+      people.filter(
+        (row) => !needle || row.full_name.toLowerCase().includes(needle) || row.user.includes(needle)
+      )
+    );
+  }),
 });
 
 afterEach(() => {
@@ -266,8 +274,6 @@ describe('naming somebody in a comment', () => {
 
     show(doors);
     await screen.findByRole('textbox', { name: 'New comment' });
-    // the people are read once the thread has said that this reader may write
-    await waitFor(() => expect(doors.mentionable).toHaveBeenCalled());
 
     return doors;
   };
@@ -283,11 +289,12 @@ describe('naming somebody in a comment', () => {
 
     typed('Could you look at this @Alex');
 
+    expect(await screen.findByRole('option', { name: /Alex Martin/ })).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByRole('option', { name: /Dana Osei/ })).not.toBeInTheDocument()
     );
-    expect(screen.getByRole('option', { name: /Alex Martin/ })).toBeInTheDocument();
-    expect(doors.mentionable).toHaveBeenCalledWith('SR-0001', undefined, expect.anything());
+    // what was typed goes to the server, which is the one that knows everybody
+    expect(doors.mentionable).toHaveBeenCalledWith('SR-0001', 'Alex');
   });
 
   it('tells similar names apart by what each person is', async () => {

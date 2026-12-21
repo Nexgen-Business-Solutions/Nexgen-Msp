@@ -11,7 +11,7 @@ import type { Mentionable } from '@/lib/api/portal';
 export type Written = { text: string; mentions: string[] };
 
 type Props = {
-  people: Mentionable[];
+  find: (query: string) => Promise<Mentionable[]>;
   disabled?: boolean;
   placeholder: string;
   label: string;
@@ -38,7 +38,7 @@ const named = (node: JSONContent | undefined, found: string[] = []): string[] =>
 
 /** The composer's field: a name taken from the list is one object, removed in one stroke. */
 const MentionEditor: React.FC<Props> = ({
-  people,
+  find,
   disabled,
   placeholder,
   label,
@@ -49,13 +49,13 @@ const MentionEditor: React.FC<Props> = ({
   const [cursor, setCursor] = useState(0);
   const [empty, setEmpty] = useState(true);
   // the editor is built once; what it reads is whatever is current when the author types
-  const everyone = useRef(people);
+  const look = useRef(find);
   const choose = useRef<(row: Mentionable) => void>(() => undefined);
   const held = useRef<{ menu: Menu | null; cursor: number }>({ menu: null, cursor: 0 });
   const changed = useRef(onChange);
   const submit = useRef(onSubmit);
 
-  everyone.current = people;
+  look.current = find;
   changed.current = onChange;
   submit.current = onSubmit;
   held.current = { menu, cursor };
@@ -79,16 +79,10 @@ const MentionEditor: React.FC<Props> = ({
         suggestion: {
           char: '@',
           allowSpaces: true,
-          items: ({ query }) => {
-            const needle = query.trim().toLowerCase();
-
-            return everyone.current.filter(
-              (row) =>
-                !needle ||
-                row.full_name.toLowerCase().includes(needle) ||
-                row.user.toLowerCase().includes(needle)
-            );
-          },
+          // the server is asked for what was typed, so a person is found by name however
+          // many others the request could also name
+          debounce: 150,
+          items: ({ query }) => look.current(query.trim()),
           render: () => ({
             onStart: (props) => {
               setCursor(0);

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Mentionable, RequestComment, RequestConversation } from '@/lib/api/portal';
 import MentionEditor, { type Written } from './MentionEditor';
 
@@ -183,13 +183,6 @@ const RequestComments: React.FC<Props> = ({ requestName, api }) => {
   const draft = written.text;
   const tooLong = draft.length > MAX;
   const ready = !sending && Boolean(draft.trim()) && !tooLong;
-  // the people this request may name, read once: already narrowed to its company, never
-  // the whole directory, and filtered here as the author types
-  const people = useQuery<Mentionable[], Error>(
-    ['request-mentionable', requestName],
-    ({ signal }) => api.mentionable(requestName, undefined, signal),
-    { enabled: Boolean(requestName) && Boolean(head?.may_post), staleTime: 60_000 }
-  );
   return (
     <section
       className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white"
@@ -251,7 +244,7 @@ const RequestComments: React.FC<Props> = ({ requestName, api }) => {
           <p className="mb-1.5 text-xs font-semibold text-slate-900">Write a comment</p>
           <MentionEditor
             key={fresh}
-            people={people.data ?? []}
+            find={(query) => api.mentionable(requestName, query)}
             disabled={sending}
             label="New comment"
             placeholder="Ask a question or add information about this request…"

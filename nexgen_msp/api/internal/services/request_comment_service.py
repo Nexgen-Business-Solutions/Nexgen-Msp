@@ -143,6 +143,11 @@ class RequestCommentService:
         wanted.discard(None)
         wanted.discard("")
 
+        # until the company has handed the request to us, our people are not its readers and
+        # nothing said on it may reach them: naming one would send them the whole message
+        if doc.status in (DRAFT, CUSTOMER_APPROVAL) or doc.refused_by_customer:
+            wanted = {user for user in wanted if not access.is_staff(user)}
+
         if not wanted:
             return set()
 
@@ -600,10 +605,12 @@ class RequestCommentService:
 
         # an administrator who switched this notification off decided something; a message
         # written while it is off is answered, not held back to go out in a heap the day
-        # somebody switches it on again
+        # somebody switches it on again. That decision is about this notification only: a
+        # person named in the message is a separate one, judged below
         current = NotificationSettingsService.effective(rule_key)
+        switched_off = bool(current and not current.get("enabled"))
 
-        if current and not current.get("enabled"):
+        if switched_off:
             NotificationSettingsService._write_audit(
                 action="Skipped",
                 rule=rule_key,
@@ -614,14 +621,16 @@ class RequestCommentService:
                 detail="A comment was written while this notification was switched off.",
             )
 
-            return True
-
         told = RequestCommentService._already_told(comment, f"comment:{comment.name}")
-        recipients = [
-            address
-            for address in dict.fromkeys(addresses)
-            if address and address != comment.author_user and address not in told
-        ]
+        recipients = (
+            []
+            if switched_off
+            else [
+                address
+                for address in dict.fromkeys(addresses)
+                if address and address != comment.author_user and address not in told
+            ]
+        )
         named = RequestCommentService._named_to_tell(doc, comment)
         named_rule = NotificationSettingsService.effective(MENTION)
 
@@ -661,7 +670,6 @@ class RequestCommentService:
             # whose mentions did not is owed only what is missing
             already = RequestCommentService._already_told(comment, f"mention:{comment.name}")
             left = [address for address in named if address not in already]
-
 
             if left:
                 handed = (

@@ -240,3 +240,49 @@ class TestWhoIsWrittenTo(MentionCase):
         RequestCommentService.deliver_owed()
 
         self.assertNotIn(self.colleague, self.mailed(name))
+
+
+class TestWhatTheReviewClaims(MentionCase):
+    def test_a_technician_is_not_offered_on_a_request_not_yet_handed_to_us(self):
+        name = self.raise_as(self.asker)
+
+        self.assertEqual(
+            frappe.db.get_value("MSP Request", name, "status"), "Awaiting Customer Approval"
+        )
+        self.assertNotIn(self.tech, self.offered(self.asker, name))
+
+    def test_naming_a_technician_before_hand_over_mails_them_nothing(self):
+        name = self.raise_as(self.asker)
+
+        try:
+            self.name(self.asker, name, [self.tech])
+        except ValidationError:
+            pass
+
+        self.assertNotIn(self.tech, self.mailed(name))
+
+    def test_a_cap_on_the_list_hides_people_only_when_no_search_is_sent(self):
+        name = self.live()
+        everyone = self.offered(self.asker, name)
+        self.assertGreater(len(everyone), 1)
+        last = sorted(everyone)[-1]
+        last_name = frappe.db.get_value("User", last, "full_name")
+
+        with patch.object(RequestCommentService, "MOST_NAMED", 1):
+            self.assertEqual(len(self.offered(self.asker, name)), 1)
+            self.assertIn(last, self.offered(self.asker, name, search=last_name))
+
+    def test_a_mention_is_sent_even_when_the_ordinary_notification_is_switched_off(self):
+        name = self.live()
+        frappe.db.set_value("MSP Notification Rule", "request_comment_for_our_team", "enabled", 0)
+        frappe.db.commit()
+
+        try:
+            self.name(self.asker, name, [self.colleague])
+        finally:
+            frappe.db.set_value(
+                "MSP Notification Rule", "request_comment_for_our_team", "enabled", 1
+            )
+            frappe.db.commit()
+
+        self.assertIn(self.colleague, self.mailed(name))
