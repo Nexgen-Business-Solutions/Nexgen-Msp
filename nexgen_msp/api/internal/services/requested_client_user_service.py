@@ -47,7 +47,7 @@ class RequestedClientUserService:
         lock_parent(DOCTYPE, name)
         frappe.db.get_value(DOCTYPE, name, "name", for_update=True)
 
-        return frappe.get_doc(DOCTYPE, name)
+        return frappe.get_doc(DOCTYPE, name, for_update=True)
 
     @staticmethod
     def _request(request):

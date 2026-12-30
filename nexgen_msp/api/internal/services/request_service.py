@@ -122,6 +122,18 @@ class RequestService:
         return bool(RequestService._roles().intersection(ACTIONS[action]["roles"]))
 
     @staticmethod
+    def _guard_request(doc):
+        """The record-level rules apply to direct writes as well as list visibility."""
+        private = (
+            doc.status == CUSTOMER_STATUS
+            or doc.get("refused_by_customer")
+            or (doc.status == "Draft" and doc.requester != frappe.session.user)
+            or (doc.request_type == DISPUTE_TYPE and not RequestService._roles().intersection(ADMIN_ROLES))
+        )
+        if private:
+            raise NotFoundError(f"Request {doc.name} not found.", "NOT_FOUND")
+
+    @staticmethod
     def _allowed_actions(status):
         return [
             {"action": key, "label": spec["label"], "needs_reason": bool(spec.get("needs_reason"))}
@@ -413,15 +425,7 @@ class RequestService:
 
         doc = frappe.get_doc("MSP Request", name)
 
-        # not ours until the customer has agreed to it, whatever the address bar says
-        if doc.status == CUSTOMER_STATUS:
-            raise NotFoundError(f"Request {name} not found.", "NOT_FOUND")
-
-        if doc.status == "Draft" and doc.requester != frappe.session.user:
-            raise NotFoundError(f"Request {name} not found.", "NOT_FOUND")
-
-        if doc.refused_by_customer:
-            raise NotFoundError(f"Request {name} not found.", "NOT_FOUND")
+        RequestService._guard_request(doc)
 
         lines = frappe.db.sql(
             """
@@ -694,7 +698,8 @@ class RequestService:
             raise NotFoundError(f"Request {name} not found.", "NOT_FOUND")
 
         frappe.db.get_value("MSP Request", name, "name", for_update=True)
-        doc = frappe.get_doc("MSP Request", name)
+        doc = frappe.get_doc("MSP Request", name, for_update=True)
+        RequestService._guard_request(doc)
 
         if doc.status not in spec["from"]:
             raise ValidationError(
@@ -801,10 +806,8 @@ class RequestService:
             raise NotFoundError(f"Request {name} not found.", "NOT_FOUND")
 
         frappe.db.get_value("MSP Request", name, "name", for_update=True)
-        doc = frappe.get_doc("MSP Request", name)
-
-        if doc.status == CUSTOMER_STATUS:
-            raise NotFoundError(f"Request {name} not found.", "NOT_FOUND")
+        doc = frappe.get_doc("MSP Request", name, for_update=True)
+        RequestService._guard_request(doc)
 
         RequestService._guard_work_started(doc)
 

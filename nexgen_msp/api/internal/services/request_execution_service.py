@@ -2728,7 +2728,7 @@ class RequestExecutionService:
 			f"select name from `tab{WORK_ORDER}` where name = %s for update", work_order
 		)
 
-		order = frappe.get_doc(WORK_ORDER, work_order)
+		order = frappe.get_doc(WORK_ORDER, work_order, for_update=True)
 
 		if order.work_type != expected_type:
 			raise ValidationError(

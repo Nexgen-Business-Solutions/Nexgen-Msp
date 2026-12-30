@@ -10,8 +10,14 @@ PERFORMED = ("Completed", "Awaiting Verification")
 FINISHED = ("Completed", "Cancelled")
 
 
-def work_snapshot(doc):
-    work = frappe.get_all(
+def work_snapshot(doc, for_update=False):
+    # A closure holds the parent lock. Its evidence must use current reads too:
+    # an ordinary repeatable-read view can predate the work that held that lock.
+    work = frappe.db.sql(
+        "select name, status, activity_label, work_type, request_line_name "
+        "from `tabMSP Work Order` where request = %(request)s order by creation asc for update",
+        {"request": doc.name}, as_dict=True,
+    ) if for_update else frappe.get_all(
         "MSP Work Order", filters={"request": doc.name},
         fields=["name", "status", "activity_label", "work_type", "request_line_name"],
         order_by="creation asc",
@@ -31,15 +37,20 @@ def work_snapshot(doc):
             })
     prepared = []
     for doctype, field in (("MSP Requested Client User", "full_name"), ("MSP Requested Device", "display_label")):
-        for row in frappe.get_all(
+        rows = frappe.db.sql(
+            f"select name, status, `{field}` from `tab{doctype}` "
+            "where request = %(request)s and status = 'Resolved' order by name for update",
+            {"request": doc.name}, as_dict=True,
+        ) if for_update else frappe.get_all(
             doctype, filters={"request": doc.name, "status": "Resolved"}, fields=["name", "status", field]
-        ):
+        )
+        for row in rows:
             prepared.append({"name": row.name, "label": row.get(field) or row.name, "status": row.status})
     return {"performed_work": performed, "prepared_entities": prepared, "remaining_work": remaining}
 
 
 def prepare_closure(doc, reason, disposition=None, owner=None):
-    snapshot = work_snapshot(doc)
+    snapshot = work_snapshot(doc, for_update=True)
     if not (snapshot["performed_work"] or snapshot["prepared_entities"]):
         return None
     disposition = (disposition or "").strip()

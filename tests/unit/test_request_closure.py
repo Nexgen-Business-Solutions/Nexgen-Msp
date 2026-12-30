@@ -30,6 +30,9 @@ class PartialClosureTests(unittest.TestCase):
             Row(name="WORK-2", status="Blocked", activity_label="Suspend service", request_line_name="LINE-2"),
         ]
         self.frappe.get_all = lambda doctype, **kwargs: self.rows if doctype == "MSP Work Order" else []
+        self.frappe.db.sql = lambda sql, *args, **kwargs: self.frappe.get_all(
+            next(doctype for doctype in ("MSP Work Order", "MSP Requested Client User", "MSP Requested Device") if f"tab{doctype}" in sql)
+        )
         sys.modules["frappe"] = self.frappe
         self.service = importlib.import_module("nexgen_msp.utils.request_closure")
         self.doc = Row(name="REQUEST-1", status="In Progress", lines=[])
