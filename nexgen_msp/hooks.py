@@ -78,6 +78,10 @@ on_session_creation = ["nexgen_msp.utils.session_timeout.on_session_creation"]
 # reaching our second factor. This runs before authenticate() and closes it.
 before_login = ["nexgen_msp.utils.native_login_guard.block_native_login"]
 
+# Fresh installs mark patches completed without running them. after_sync runs after
+# role fixtures, so the same guarded seed establishes login destinations there too.
+after_sync = ["nexgen_msp.patches.seed_login_rules.execute"]
+
 after_migrate = [
 	"nexgen_msp.utils.notifications.ensure_templates",
 	"nexgen_msp.utils.reminders.ensure_rules",

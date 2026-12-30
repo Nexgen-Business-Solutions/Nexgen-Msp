@@ -13,7 +13,11 @@ incidental: the seeded rules are what several of these tests fall back onto, and
 assert is still reached when a role is taken away.
 """
 
+import json
+from pathlib import Path
+
 import frappe
+from frappe.desk.doctype.desktop_settings.desktop_settings import is_desktop_icons_page
 
 from nexgen_msp.api.core.services.login_rule_service import ROUTING_FLAG, LoginRuleService
 from nexgen_msp.api.core.services.session_service import SessionService
@@ -645,10 +649,17 @@ class TestWhoSeesTheApplicationInFrappe(LoginRuleCase):
 		self.assertTrue(frappe.get_attr(entry["has_permission"]))
 
 	def test_the_workspace_and_the_desk_icon_are_not_open_to_every_desk_seat(self):
-		for doctype in ("Workspace", "Desktop Icon"):
-			roles = [row.role for row in frappe.get_doc(doctype, "Nexgen MSP").roles]
-
-			self.assertEqual(set(roles), {"MSP System Admin", "MSP Technician"}, doctype)
+		expected = {"MSP System Admin", "MSP Technician"}
+		workspace = frappe.get_doc("Workspace", "Nexgen MSP")
+		self.assertEqual({row.role for row in workspace.roles}, expected)
+		# Current Frappe imports Desktop Icon records only for sites using the icon
+		# grid. Apps-mode sites use the permission hook checked above instead.
+		path = Path(frappe.get_app_path("nexgen_msp", "desktop_icon", "nexgen_msp.json"))
+		shipped = json.loads(path.read_text())
+		self.assertEqual({row["role"] for row in shipped["roles"]}, expected)
+		if is_desktop_icons_page():
+			icon = frappe.get_doc("Desktop Icon", "Nexgen MSP")
+			self.assertEqual({row.role for row in icon.roles}, expected)
 
 
 class TestTheScreenAndTheGuardAgreeAboutTheDesk(LoginRuleCase):
@@ -772,10 +783,10 @@ class TestTheMigrationReplacesItsOwnEarlierShape(LoginRuleCase):
 
 	The scenario needs the rule namespace to itself, and the site's own rules are not
 	something a test may take away — not even briefly, and certainly not across an
-	interruption. So everything here happens inside a savepoint and is undone by rolling
-	back to it: the patch is run through `apply`, which stops short of the commit, and
-	nothing in this class ever commits. A run killed halfway leaves the site as it was,
-	because nothing was ever written outside the transaction.
+	interruption. After creating a disposable staff account, every rule change happens
+	inside a savepoint and is undone by rolling back to it: the patch is run through
+	`apply`, which stops short of the commit. A run killed halfway leaves the site's
+	rule configuration as it was.
 	"""
 
 	OLD_MSP = "Nexgen MSP"
@@ -787,6 +798,9 @@ class TestTheMigrationReplacesItsOwnEarlierShape(LoginRuleCase):
 		from nexgen_msp.patches import seed_login_rules
 
 		self.patch = seed_login_rules
+		# Administrator has a direct default and cannot expose an ambiguous role
+		# match. Give postflight a real staff account before the protected transaction.
+		self.technician = self.make_account("internal", "MSP Technician", suffix=f"lrseed{self.tag}")
 
 		frappe.db.savepoint(self.SAVEPOINT)
 		self.undone = False
