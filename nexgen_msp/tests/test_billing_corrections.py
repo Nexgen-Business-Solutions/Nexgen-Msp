@@ -29,7 +29,12 @@ class TestCumulativeBillingQuantities(BillingHistoryCase):
 		self.price(service, 200, valid_from=str(add_days(start, 4)), valid_upto=str(add_days(start, 7)))
 		self.price(service, 100, valid_from=str(add_days(start, 8)), valid_upto=str(add_days(start, 11)))
 		self.price(service, 200, valid_from=str(add_days(start, 12)), valid_upto=end)
-		self.running(service, client_user=self.john)
+		assignment = self.running(
+			service, client_user=self.john, started=(getdate(start) - getdate(self.today)).days
+		)
+		self.assertEqual(
+			frappe.db.get_value("MSP Service Assignment", assignment, "price_source"), "Contract"
+		)
 		frappe.db.set_value("MSP Contract", self.contract, "proration_method", "30-Day Convention")
 		frappe.db.commit()
 		run = self.drawn(start=start, end=end)

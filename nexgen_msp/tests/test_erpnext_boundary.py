@@ -1,9 +1,9 @@
 """Everything we hand ERPNext, in the shape ERPNext asks for.
 
-A document read back from the database carries its dates as `datetime.date`. ERPNext's own
-helpers are annotated for `str`, and Frappe enforces those annotations inside a request, so
-on 15 October 2026 an upgrade turned a value that had travelled for a year into a refusal
-and invoice posting stopped. Nothing of ours had changed.
+A document read back from the database carries its dates as `datetime.date`. Older ERPNext
+helpers required `str`, enforced by Frappe inside a request. Current ERPNext also accepts
+date and datetime objects. The bridge keeps a stable ISO string boundary compatible with
+both contracts.
 
 These tests hold the boundary from both sides: the shape we produce, and a run that really
 reaches the ledger — the second is the one that would have said so the next morning.
@@ -74,17 +74,21 @@ class TestTheRuleWeAreHeldTo(MSPTestCase):
 		self.assertEqual(adapter.validate_python(ours), "2026-10-01")
 		self.assertIsNone(adapter.validate_python(erpnext_bridge.as_date_string(None)))
 
-	def test_the_raw_date_object_is_what_it_refuses(self):
-		"""Why the bridge exists, stated as the failure it prevents."""
-		declared = self.annotation()
-
-		if declared is None:
-			self.skipTest("ERPNext no longer annotates posting_date")
-
+	def test_the_current_native_contract_accepts_a_date_object(self):
 		from pydantic import TypeAdapter
 
-		with self.assertRaises(Exception):
-			TypeAdapter(declared).validate_python(datetime.date(2026, 10, 1))
+		date = datetime.date(2026, 10, 1)
+		self.assertEqual(TypeAdapter(self.annotation()).validate_python(date), date)
+
+	def test_iso_dates_remain_compatible_with_the_legacy_string_only_contract(self):
+		"""Explicit legacy-contract stub, independent of today's native annotation."""
+		from pydantic import TypeAdapter, ValidationError
+
+		legacy = TypeAdapter(str | None)
+		date = datetime.date(2026, 10, 1)
+		with self.assertRaises(ValidationError):
+			legacy.validate_python(date)
+		self.assertEqual(legacy.validate_python(erpnext_bridge.as_date_string(date)), "2026-10-01")
 
 
 class TestAnInvoiceReallyReachesTheLedger(BillingHistoryCase):
