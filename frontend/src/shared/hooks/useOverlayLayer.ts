@@ -14,8 +14,10 @@ type Layer = {
 const layers: Layer[] = [];
 const focusable = (element: HTMLElement | null) => element
   ? Array.from(element.querySelectorAll<HTMLElement>(
-    'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
-  )).filter((node) => !node.hidden && !node.closest('[hidden], [aria-hidden="true"]'))
+    'button, input, select, textarea, a[href], [contenteditable="true"], [tabindex]'
+  )).filter((node) => !node.matches(':disabled')
+    && (!node.hasAttribute('tabindex') || node.tabIndex >= 0)
+    && !node.hidden && !node.closest('[hidden], [aria-hidden="true"]'))
   : [];
 
 const modalIndex = () => {

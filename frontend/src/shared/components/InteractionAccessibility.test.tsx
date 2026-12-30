@@ -40,10 +40,32 @@ describe('dialog and picker keyboard ownership', () => {
     const last = within(dialog).getByRole('button', { name: 'Save customer' });
     last.focus();
     fireEvent.keyDown(last, { key: 'Tab' });
-    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus();
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(last).toHaveFocus();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
+  });
+
+  it('excludes disabled, hidden and negative-tabindex controls from both focus boundaries', () => {
+    render(<Modal open title="Focus boundaries" onClose={vi.fn()}>
+      <input aria-label="Customer name" />
+      <button>Save customer</button>
+      <button disabled tabIndex={0}>Disabled action</button>
+      <button tabIndex={-1}>Programmatic focus only</button>
+      <div hidden><button>Hidden action</button></div>
+      <div aria-hidden="true"><button>Hidden from assistive technology</button></div>
+    </Modal>);
+    const dialog = screen.getByRole('dialog', { name: 'Focus boundaries' });
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    const last = within(dialog).getByRole('button', { name: 'Save customer' });
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(last).toHaveFocus();
   });
 
   for (const searchable of [false, true]) {
@@ -93,6 +115,17 @@ describe('dialog and picker keyboard ownership', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(opener).toHaveFocus();
   });
+});
+
+it.each([
+  { value: 'a', name: 'Type Alpha' },
+  { value: '', name: 'Type Choose a type' },
+  { value: 'a', ariaLabel: 'Device category', name: 'Device category: Alpha' },
+])('names a Select as "$name" without relying on stylesheet spacing', ({ value, ariaLabel, name }) => {
+  render(<Select label="Type" ariaLabel={ariaLabel} value={value} onChange={vi.fn()}
+    placeholder="Choose a type" options={[{ value: 'a', label: 'Alpha' }]} />);
+  expect(screen.getByRole('button', { name })).toHaveAccessibleName(name);
+  expect(screen.getByText('Type')).toBeVisible();
 });
 
 it('names responsive toolbar actions and both date boundaries', () => {

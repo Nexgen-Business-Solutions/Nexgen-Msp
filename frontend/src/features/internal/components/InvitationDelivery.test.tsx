@@ -64,6 +64,7 @@ const showAccount = async () => {
     <OtherAccount />
     <Routes><Route path="/msp/accounts/:email" element={<AccountDetail />} /></Routes>
   </MemoryRouter></Provider>);
+  await screen.findByText(address);
   await screen.findByRole('button', { name: 'Send a password link' });
 };
 

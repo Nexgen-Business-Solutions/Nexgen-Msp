@@ -54,6 +54,8 @@ const Select: React.FC<Props> = ({
   const [query, setQuery] = useState('');
   const listId = useId();
   const triggerId = useId();
+  const labelId = `${triggerId}-label`;
+  const valueId = `${triggerId}-value`;
   const startAt = useRef<'first' | 'last' | null>(null);
   const focusedOpen = useRef(false);
   const typeahead = useRef({ text: '', at: 0 });
@@ -128,6 +130,7 @@ const Select: React.FC<Props> = ({
         type="button"
         id={triggerId}
         aria-label={ariaLabel ? `${ariaLabel}: ${selected?.label ?? placeholder ?? 'Select…'}` : undefined}
+        aria-labelledby={!ariaLabel && label ? `${labelId} ${valueId}` : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -149,8 +152,9 @@ const Select: React.FC<Props> = ({
         }`}
       >
         <span className="min-w-0">
-          {label && <span className="block text-[11px] font-medium text-slate-500">{label}</span>}
+          {label && <span id={labelId} className="block text-[11px] font-medium text-slate-500">{label}</span>}
           <span
+            id={valueId}
             className={`block truncate text-sm font-medium ${
               selected ? 'text-slate-700' : 'text-slate-400'
             }`}
