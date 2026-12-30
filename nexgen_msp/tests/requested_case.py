@@ -57,6 +57,7 @@ class RequestedCase(MSPTestCase):
 			"target_scope": "User",
 			"client_user": self.person,
 			"requested_service": service or self.service,
+			"requested_quantity": 1,
 			"operation_code": "service.add",
 			"action": "Add",
 		}

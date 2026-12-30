@@ -1,5 +1,7 @@
 """The work of a request is dated from the day the request was created onward, the future included."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import add_days, formatdate, getdate, now_datetime, today
 
@@ -563,17 +565,24 @@ class TestOutsideARequestTheDayIsReadTheSameWay(DatedRequestCase):
 		self.assertIn("a suspension cannot start in the future", str(caught.exception))
 
 	def test_a_pause_planned_by_a_request_does_not_block_what_comes_after_it(self):
+		paused_on, ended_on = day(5), day(8)
 		running = self.running(self.personal)
 		name = self.started(self.service_line("service.suspend", assignment=running))
-		self.do_service(self.order(name), day(5))
+		self.do_service(self.order(name), paused_on)
 		self.as_user(self.tech, lambda: RequestService.run_action(name=name, action="complete"))
-		ending = self.started(self.service_line("service.end", assignment=running))
 
-		self.do_service(self.order(ending), day(8))
+		with self.assertRaisesRegex(frappe.ValidationError, "already has a scheduled change"):
+			self.started(self.service_line("service.end", assignment=running))
+		frappe.db.rollback()
+
+		# The next request can start once the earlier scheduled pause has taken effect.
+		with patch("frappe.utils.today", return_value=str(paused_on)):
+			ending = self.started(self.service_line("service.end", assignment=running))
+			self.do_service(self.order(ending), ended_on)
 
 		record = self.assignment(running)
-		self.assertEqual((record.operational_status, getdate(record.effective_end_date)), ("Ended", day(8)))
-		self.assertEqual([getdate(row.suspended_on) for row in record.suspension_log], [day(5)])
+		self.assertEqual((record.operational_status, getdate(record.effective_end_date)), ("Ended", ended_on))
+		self.assertEqual([getdate(row.suspended_on) for row in record.suspension_log], [paused_on])
 
 
 class TestWhatAFutureDayMeansForWhatPeopleRead(DatedRequestCase):

@@ -321,9 +321,9 @@ class TestTheTechnicianDecidesTheAct(FulfilmentCase):
 		self.assertEqual(frappe.db.get_value("MSP Request Line", {"parent": name}, "action"), "Remove")
 
 	def test_a_change_can_move_the_person_onto_another_service(self):
-		service, assignment = self.running("TD2")
+		_service, assignment = self.running("TD2")
 		other = self.offering("TD3")
-		name = self.approved(self.line(service, action="Change", source_service_assignment=assignment))
+		name = self.approved(self.line(other, action="Change", source_service_assignment=assignment))
 		order = self.work(name, "Service Action").name
 
 		RequestExecutionService.execute_service_action(
@@ -342,9 +342,9 @@ class TestTheTechnicianDecidesTheAct(FulfilmentCase):
 		)
 
 	def test_a_technician_carries_out_a_change_from_today(self):
-		service, assignment = self.running("TD5")
+		_service, assignment = self.running("TD5")
 		other = self.offering("TD6")
-		name = self.approved(self.line(service, action="Change", source_service_assignment=assignment))
+		name = self.approved(self.line(other, action="Change", source_service_assignment=assignment))
 		order = self.work(name, "Service Action").name
 
 		self.tech_does(

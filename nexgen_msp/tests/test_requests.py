@@ -39,6 +39,7 @@ class TestRequests(MSPTestCase):
 			"target_scope": "User",
 			"client_user": self.person,
 			"requested_service": service,
+			"requested_quantity": 1,
 		}
 		base.update(extra)
 		return base
