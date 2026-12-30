@@ -462,6 +462,12 @@ class RequestCommentService:
 		two mails. Whoever takes the row sends; the other waits, reads that it is done
 		and goes away.
 		"""
+		# Both callers persist business work before delivery. Close the read snapshot
+		# opened while loading the request/comment, so this lock is the first read of
+		# its own transaction. MariaDB snapshot isolation otherwise rejects the row
+		# after another worker changes it while this worker waits (CHECKREAD/1020).
+		frappe.db.commit()
+
 		# the state is read by the locking statement itself. A plain read after the wait
 		# would be served the transaction's own snapshot, which still says nobody has been
 		# told — the lock would be taken correctly and the decision made on stale news
@@ -472,6 +478,7 @@ class RequestCommentService:
 		)
 
 		if held and held[0].notified:
+			frappe.db.commit()
 			return True
 
 		if not RequestCommentService._tell(doc, comment):
