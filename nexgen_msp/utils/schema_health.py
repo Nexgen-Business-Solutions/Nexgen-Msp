@@ -138,11 +138,14 @@ def warning():
 
 
 def assert_ready():
-	"""Migration must leave all versioned tables and fields available before release."""
+	"""Migration must leave the schema and mandatory access boundaries ready for release."""
+	from nexgen_msp.utils.share_policy import assert_ready as assert_sharing_ready
+
 	state = check_schema()
 	if not state["ready"]:
 		frappe.log_error(title="MSP migration incomplete", message=json.dumps(state, sort_keys=True))
 		raise frappe.ValidationError(
 			"MSP migration is incomplete. Check the server error log before release."
 		)
+	state["sharing"] = assert_sharing_ready()
 	return state

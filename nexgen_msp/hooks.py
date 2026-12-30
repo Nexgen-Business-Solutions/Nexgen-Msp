@@ -272,6 +272,9 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
+	"DocShare": {
+		"validate": "nexgen_msp.utils.share_policy.validate_share",
+	},
 	# a document this application drew may be posted on either side, and is undone on one:
 	# `billing.accounting` owns that asymmetry
 	"Sales Invoice": {

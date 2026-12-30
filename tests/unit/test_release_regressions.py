@@ -108,6 +108,16 @@ class ReleaseGuardTests(unittest.TestCase):
 		release, _, _, _ = self._release_fixture()
 		self.assertTrue(release.release_info()["ready"])
 
+	def test_matching_source_schema_and_assets_do_not_override_incompatible_shares(self):
+		release, _, _, _ = self._release_fixture()
+		sharing = {"ready": False, "code": "MSP_DOCSHARES_REQUIRE_REVIEW", "incompatible_count": 1}
+		with patch.object(release, "sharing_preflight", return_value=sharing):
+			state = release.release_info()
+			self.assertFalse(state["ready"])
+			self.assertEqual(state["sharing"], sharing)
+			with self.assertRaises(self.frappe.ValidationError):
+				release.assert_release_ready()
+
 	def test_untracked_source_prevents_clean_release_identity(self):
 		release, build, _, manifest = self._release_fixture()
 		root = build.parents[2]

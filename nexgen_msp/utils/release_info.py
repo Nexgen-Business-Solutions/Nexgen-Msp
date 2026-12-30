@@ -11,6 +11,7 @@ import frappe
 
 from nexgen_msp import __version__
 from nexgen_msp.utils.schema_health import check_schema
+from nexgen_msp.utils.share_policy import preflight as sharing_preflight
 
 ROOT = Path(__file__).resolve().parents[2]
 GENERATED = (":(exclude)nexgen_msp/public/frontend", ":(exclude)nexgen_msp/www/msp.html")
@@ -101,6 +102,7 @@ def release_info():
 	except (OSError, ValueError):
 		frontend = None
 	schema = check_schema()
+	sharing = sharing_preflight()
 	matching = bool(revision and frontend and revision == frontend.get("git_sha"))
 	clean = changes == "" and bool(frontend) and frontend.get("dirty") is False
 	artifacts = _frontend_artifacts(frontend)
@@ -108,9 +110,10 @@ def release_info():
 		"backend": {"git_sha": revision, "version": __version__, "dirty": changes != ""},
 		"frontend": frontend,
 		"schema": schema,
+		"sharing": sharing,
 		"matching_build": matching,
 		"artifacts": artifacts,
-		"ready": matching and clean and schema["ready"] and artifacts["ready"],
+		"ready": matching and clean and schema["ready"] and sharing["ready"] and artifacts["ready"],
 	}
 
 
@@ -120,6 +123,6 @@ def assert_release_ready():
 	if not result["ready"]:
 		frappe.log_error(title="MSP release not ready", message=json.dumps(result, sort_keys=True))
 		raise frappe.ValidationError(
-			"MSP release verification failed: check build identity, working tree and schema before deployment."
+			"MSP release verification failed: check build identity, working tree, schema and access readiness before deployment."
 		)
 	return result
