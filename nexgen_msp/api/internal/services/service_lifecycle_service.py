@@ -560,9 +560,9 @@ class ServiceLifecycleService:
         if not frappe.db.exists("MSP Service Assignment", assignment):
             raise NotFoundError(f"Service Assignment {assignment} not found.", "NOT_FOUND")
 
-        # Serialize competing direct lifecycle writes before reading the stored decision.
-        frappe.db.sql("select name from `tabMSP Service Assignment` where name = %s for update", assignment)
-        return frappe.get_doc("MSP Service Assignment", assignment)
+        # A locking/current read includes the parent and suspension children; a separate
+        # name lock followed by a plain read could reuse an older transaction snapshot.
+        return frappe.get_doc("MSP Service Assignment", assignment, for_update=True)
 
     @staticmethod
     def _day(effective_date, within_request=None):

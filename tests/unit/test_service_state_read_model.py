@@ -158,6 +158,18 @@ class ServiceStateReadModelTests(unittest.TestCase):
             service.suspend("service-1", effective_date="2026-12-30")
         service._write.assert_not_called()
 
+    def test_lifecycle_reads_the_locked_document_and_its_child_history(self):
+        from nexgen_msp.utils.errors import NotFoundError, ValidationError
+        self.frappe.db = types.SimpleNamespace(exists=Mock(return_value=True), sql=Mock())
+        self.frappe.get_doc = Mock(return_value=object())
+        service = self.production_methods(
+            "nexgen_msp/api/internal/services/service_lifecycle_service.py", "ServiceLifecycleService", {"_assignment"},
+            NotFoundError=NotFoundError, ValidationError=ValidationError,
+        )
+        service._assignment("service-1")
+        self.frappe.get_doc.assert_called_once_with("MSP Service Assignment", "service-1", for_update=True)
+        self.frappe.db.sql.assert_not_called()
+
     def test_paginated_production_list_filters_before_counting_and_paging(self):
         # Execute the actual public read method's SQL against a local relational fixture.
         db = sqlite3.connect(":memory:")
