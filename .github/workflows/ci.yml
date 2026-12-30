@@ -107,6 +107,7 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site execute nexgen_msp.utils.schema_health.check_schema
+          bench --site test_site execute nexgen_msp.utils.schema_health.assert_ready
           bench --site test_site migrate
           bench --site test_site migrate
           bench build
