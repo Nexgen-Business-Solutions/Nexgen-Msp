@@ -1,4 +1,5 @@
 from functools import wraps
+from uuid import uuid4
 
 import frappe
 
@@ -38,18 +39,34 @@ def handle_errors(fn):
             return response.error(
                 str(e) or frappe._("Validation error"), code="VALIDATION_ERROR", http_status=400
             )
-        except Exception as e:
+        except Exception:
             frappe.db.rollback()
-            frappe.log_error(title="Nexgen MSP API error", message=frappe.get_traceback())
-
-            # a site whose code is ahead of its database fails in ways that name a column
-            # rather than the cause; the one thing worth saying is said here instead
-            behind = schema_health.warning()
+            reference = uuid4().hex[:12]
+            traceback = frappe.get_traceback()
+            # Failed diagnostics must not replace the original failure. Details stay in
+            # the server log; customers receive only a support reference and safe message.
+            try:
+                behind = schema_health.warning()
+            except Exception:
+                behind = None
+            try:
+                frappe.log_error(
+                    title=f"Nexgen MSP API error [{reference}]",
+                    message=traceback + (f"\n\nSchema diagnostic: {behind}" if behind else ""),
+                )
+            except Exception:
+                # Logging can also fail while the database is unavailable.
+                pass
 
             return response.error(
-                behind or str(e),
+                (
+                    "The application needs a database update. Contact your administrator."
+                    if behind else
+                    "This action could not be completed. Try again or contact your administrator."
+                ),
                 code="SCHEMA_BEHIND" if behind else "INTERNAL_ERROR",
                 http_status=500,
+                reference=reference,
             )
 
     return wrapper

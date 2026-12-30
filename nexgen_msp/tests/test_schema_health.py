@@ -58,17 +58,30 @@ class TestWhatAFailedCallAnswers(MSPTestCase):
 
         return raises
 
-    def test_an_unexpected_failure_normally_reports_itself(self):
+    def test_an_unexpected_failure_is_sanitized_and_has_a_support_reference(self):
         with patch.object(schema_health, "warning", return_value=None):
             answer = self.endpoint()()
 
         self.assertEqual(answer["code"], "INTERNAL_ERROR")
-        self.assertIn("send_read_receipt", answer["error"])
+        self.assertNotIn("send_read_receipt", answer["error"])
+        self.assertRegex(answer["reference"], r"^[a-f0-9]{12}$")
 
     def test_the_same_failure_on_a_site_left_behind_names_the_cause(self):
         with patch.object(schema_health, "warning", return_value="Run migrate, please."):
             answer = self.endpoint()()
 
         self.assertEqual(answer["code"], "SCHEMA_BEHIND")
-        self.assertEqual(answer["error"], "Run migrate, please.")
+        self.assertIn("administrator", answer["error"])
         self.assertNotIn("send_read_receipt", answer["error"])
+
+    def test_same_version_missing_column_is_detected(self):
+        manifest = {"tables": {"MSP Request": ["name", "required_by"]}, "single_fields": {}}
+        with (
+            patch.object(schema_health, "required_schema", return_value=manifest),
+            patch.object(frappe.db, "get_table_columns", return_value=["name"]),
+            patch.object(schema_health, "apps_behind", return_value=[]),
+        ):
+            self.assertIn("required_by", schema_health.warning())
+
+    def test_actual_migrated_database_contains_required_schema(self):
+        self.assertTrue(schema_health.assert_ready()["ready"])
