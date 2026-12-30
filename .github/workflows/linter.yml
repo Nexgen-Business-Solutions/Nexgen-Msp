@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
@@ -50,24 +52,29 @@ jobs:
           PY
           docker pull "$MSP_SEMGREP_IMAGE"
 
-      - name: Run both Semgrep rule sets without network access
+      - name: Check PR changes with both Semgrep rule sets offline
         env:
           MSP_SEMGREP_IMAGE: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+          MSP_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MSP_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # The scan has no external network, host credentials or writable source.
-          # Findings and parser errors still fail the existing Frappe Linter check.
+          # Preserve the original PR-differential gate. The full repository's
+          # inherited findings remain recorded in the static-analysis review.
+          # The scan has no external network, host credentials or writable host
+          # source. Git baseline operations use a disposable copy inside /tmp.
           docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
             --security-opt=no-new-privileges --tmpfs /tmp \
             --env XDG_CONFIG_HOME=/tmp --env XDG_CACHE_HOME=/tmp \
+            --env GIT_CONFIG_GLOBAL=/tmp/msp-gitconfig \
             --env SEMGREP_SETTINGS_FILE=/tmp/settings.yml \
             --env SEMGREP_LOG_FILE=/tmp/semgrep.log \
             --env SEMGREP_APP_TOKEN= \
+            --env MSP_BASE_SHA --env MSP_HEAD_SHA \
             --volume "$GITHUB_WORKSPACE:/src:ro" \
             --volume "$RUNNER_TEMP/msp-semgrep-rules/rules:/rules/frappe:ro" \
             --volume "$RUNNER_TEMP/msp-python-correctness.yml:/rules/python-correctness.yml:ro" \
-            --workdir /src "$MSP_SEMGREP_IMAGE" \
-            semgrep scan --oss-only --metrics=off --disable-version-check --error --strict \
-            --config /rules/frappe --config /rules/python-correctness.yml .
+            --workdir /tmp "$MSP_SEMGREP_IMAGE" \
+            /bin/sh /src/scripts/run_semgrep_offline.sh
 
   deps-vulnerable-check:
     name: 'Vulnerable Dependency Check'
