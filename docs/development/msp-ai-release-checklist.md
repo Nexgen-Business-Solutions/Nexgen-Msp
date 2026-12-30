@@ -59,7 +59,7 @@ Run the candidate at desktop and narrow viewports in a real browser. Component t
 
 ## Repository and owner acceptance
 
-- Require the exact GitHub Actions check names `Frontend`, `Isolated regressions`, and `Server`. Require at least one independent approval, dismiss stale approvals, and disallow force pushes/deletion on delivery branches. Repository source files do not configure these administration settings.
+- Require the exact GitHub Actions check names `Frontend`, `Isolated regressions`, `Server`, `Frappe Linter`, and `Vulnerable Dependency Check`. Require at least one independent approval, dismiss stale approvals, and disallow force pushes/deletion on delivery branches. Repository source files do not configure these administration settings.
 - Use [the roadmap map](msp-ai-roadmap.md) to reconcile the existing project and missing phase epics. Preserve the declined sub-scope of #18 and deferred #20. Do not close or reopen issues solely from this document.
 - Attach evidence to each journey with candidate SHA, environment, role, synthetic records, result and remaining limitation. Distinguish implemented, automatically verified, staging-verified and business-accepted.
 - Keep the PR in draft until blocking financial, access, migration and browser cases are resolved. Merge and deployment require the authorized release process.

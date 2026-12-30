@@ -13,6 +13,14 @@
       {
         "context": "Server",
         "app_id": 15368
+      },
+      {
+        "context": "Frappe Linter",
+        "app_id": 15368
+      },
+      {
+        "context": "Vulnerable Dependency Check",
+        "app_id": 15368
       }
     ]
   },

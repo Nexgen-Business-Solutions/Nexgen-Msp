@@ -4429,23 +4429,32 @@
       "result": "passed",
       "tests": 105,
       "command": "python -m unittest discover -s tests/unit -v",
-      "boundary": "Actual production logic with framework/database doubles; not ERP integration"
+      "boundary": "Actual production logic with framework/database doubles; not ERP integration",
+      "candidate_sha": "1da591c62585dbc36fd9b52b2bdedbd082a0e55a",
+      "run_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52815641528"
     },
     "frontend": {
-      "result": "Passed: full integrated suite before final deep-link follow-up",
+      "result": "Passed on GitHub run 52815641528",
       "test_files": 86,
-      "tests": 886,
+      "tests": 890,
       "lint": "Passed",
       "production_build": "Passed",
       "boundary": "JSDOM component execution and compilation; real role/browser acceptance remains pending",
-      "final_followup": "Initial deep-link preservation and authorized request-company alignment:23 targeted cases and full PortalRequestDetail13/13 passed; final TypeScript/scoped lint passed"
+      "candidate_sha": "1da591c62585dbc36fd9b52b2bdedbd082a0e55a",
+      "run_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52815641528"
     },
     "database": {
-      "fresh_install_schema": "Passed on GitHub run 52812337287",
-      "migration_replay": "Two migrations completed on GitHub run 52812337287",
-      "build_identity_and_artifacts": "Matching source and intact browser files verified on GitHub run 52812337287",
+      "fresh_install_schema": "Passed on GitHub run 52815641528",
+      "migration_replay": "Two migrations completed on GitHub run 52815641528",
+      "build_identity_and_artifacts": "Matching source, clean tree and intact served browser files passed on GitHub run 52815641528",
       "previous_blocker": "Obsolete frontend Yarn lock was rewritten by Bench; one npm lock is now canonical and root build reinstalls it with npm ci",
-      "native_erp_integration": "Pending final candidate CI"
+      "native_erp_integration": "Failed: 2,830 tests; 103 failures, 366 errors, 1 skipped; corrective candidate must rerun",
+      "native_runtime_seconds": 2971.652,
+      "native_frameworks": {
+        "frappe": "16.69.1",
+        "erpnext": "16.64.2"
+      },
+      "fixture_correction": "Muted disposable test_site only: synthetic USD Company and verified accounting defaults; baseline float precision 3/currency 2, finer fractions scoped and restored"
     },
     "browser_uat": {
       "result": "Not executed against this candidate; 44 journey cases retained"
@@ -4454,6 +4463,32 @@
       "deployed": false,
       "live_accounts_changed": false,
       "live_financial_documents_created": false
-    }
+    },
+    "desk_access": {
+      "result": "Passed",
+      "tests": 12,
+      "command": "python -m unittest discover -s tests -p test_desk_landing.py -v",
+      "boundary": "Controlled framework boundaries; actual role/session acceptance remains separate"
+    },
+    "repository_lint": {
+      "result": "Prior candidate failed; all 12 local pre-commit hooks pass after reviewed normalization; exact corrective candidate CI pending",
+      "check": "Frappe Linter",
+      "run_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52815879517",
+      "boundary": "Repository-wide pre-commit and Semgrep are separate from the successful frontend ESLint check",
+      "semgrep": "Original local semgrep ci blocked by automatic disclosure review. Both rule sets retained in pinned network-disabled Docker scan; execution pending."
+    },
+    "dependency_audit": {
+      "result": "Passed",
+      "check": "Vulnerable Dependency Check",
+      "run_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52815879517"
+    },
+    "local_corrective_regressions": {
+      "result": "Passed",
+      "tests": 112,
+      "command": "python -m unittest discover -s tests/unit -v",
+      "boundary": "Production logic with framework/database doubles; not native ORM or ERP integration"
+    },
+    "record_scope": "Historical evidence for the named candidate/local state. Current exact-head CI is authoritative on PR #54.",
+    "current_checks_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/pull/54/checks"
   }
 }

@@ -1,6 +1,6 @@
 # Pre-commit remediation and review
 
-This follow-up repairs the existing all-files PR gate without changing its rule selection or workflow. Work started from `85bc357`; the PR baseline is `3dd2e89`.
+This follow-up repairs the existing all-files pre-commit gate without dropping its rules. The separate network-isolated Semgrep workflow is recorded in the development plan. Work started from the source tree published as candidate `1da591c`; the PR baseline is `3dd2e89`.
 
 ## Reproduced scope
 
@@ -9,7 +9,7 @@ Using the repository's pinned Ruff 0.14.10:
 | Checkout | Lint findings | Files with findings | Files needing formatting |
 | --- | ---: | ---: | ---: |
 | Original baseline `3dd2e89` | 133 | 68 | 261 |
-| Integrated candidate `85bc357` | 154 | 82 | 279 |
+| Integrated candidate `1da591c` | 154 | 82 | 279 |
 
 The pre-commit configuration, Ruff configuration, and linter workflow were unchanged from the baseline. The full local hook run also reproduced JSON comments in `frontend/tsconfig.node.json`, one trailing-whitespace line in the invoice print template, and Prettier changes in the two frontend tooling scripts. These were source-check failures; dependency setup completed locally after using the workspace's existing trusted CA bundle for Git.
 
@@ -17,19 +17,23 @@ GitHub run `52815879517`, job `163489044661`, reports a pre-commit exit status o
 
 ## Separate, reviewable changes
 
-### Python normalization — `cabd60d`
+### Python normalization
 
 This commit contains the pinned import sorter and formatter only: 279 Python files, with 55 import-sort findings fixed. The large line count comes mainly from the existing tab-indentation and quote/layout policy. No unsafe Ruff fixes were used.
 
 Every changed Python file was parsed before and after. After excluding import nodes and docstrings, all executable ASTs were identical. Import ordering was reviewed separately, because AST equality without imports cannot prove initialization safety. Independent review found identical atomic import/alias multisets, no imports moved across executable statements or scope boundaries, and 32 module-level groups that actually changed atom order. The static module/class-body import graph across 421 application modules had no cycles. The existing repeated `frappe`/`frappe.auth` binding retained its relative order. Native Frappe registration and dynamic-import behavior remain part of the integration CI gate.
 
-### Other mechanical normalization — `854a1d8`
+### Other mechanical normalization
 
 Prettier formats `frontend/eslint.config.js` and `frontend/sync-template.mjs`; independent parser comparisons found identical JavaScript ASTs. Removing two comments from `frontend/tsconfig.node.json` makes it strict JSON without changing any compiler option. The invoice HTML change removes whitespace from one blank line.
 
-### Generated output exclusion — `4d3e4e9`
+### Generated output exclusion
 
 Only the Prettier and ESLint generated-file exclusions gain `nexgen_msp/public/frontend/.*`. This is the exact Vite `outDir`, with `emptyOutDir: true`, and follows the existing `public/dist` exclusion. Generated minified bundles are rebuilt and checked by the build/release pipeline. Source under `frontend/`, DocType scripts, and every other existing source path remains checked. No hook is removed or skipped, and no rule is disabled.
+
+### Workflow configuration coverage
+
+A later root check found that the original global exclusion `node_modules|.git` also matched `.github`. The exclusion now matches only actual `node_modules` and `.git` directory components. Both GitHub workflow files and the pre-commit configuration pass `check-yaml`; no source directory is newly excluded.
 
 ### Reviewed lint corrections
 
@@ -47,7 +51,7 @@ No application authorization, billing allocation, notification recipient, lifecy
 
 ## Verification
 
-The final local state passed:
+The mechanical-normalization and lint-correction state passed:
 
 - All 12 configured pre-commit hooks with `pre-commit run --all-files`.
 - All 105 isolated Python regressions.
@@ -65,4 +69,4 @@ python -m unittest discover -s tests -p test_desk_landing.py -v
 npm --prefix frontend run lint
 ```
 
-Local verification used Python 3.12.16 and Node 24.24.0. The project CI uses Python 3.14 and remains responsible for real Frappe/ERPNext imports, native tests, Semgrep, and the exact published candidate. No local bench or site was used. No production operation, deployment, GitHub mutation, credentials, or authentication-state artifact was involved.
+Local verification used Python 3.12.16 and Node 24.24.0. The project CI uses Python 3.14 and remains responsible for real Frappe/ERPNext imports, native tests, Semgrep, and the exact published candidate. No local bench or site was used. These local checks involved no production operation, deployment, credentials or authentication-state artifact. Branch publication and subsequent native CI evidence are recorded in the development plan.
