@@ -329,7 +329,7 @@ class TestNothingOfOursIsCopiedBeforeTheHandover(CommentCase):
 			NotificationSettingsService,
 		)
 
-		desk = f"zztest.desk{self.tag}@example.invalid"
+		desk = f"zztest.desk{self.tag}@example.test"
 		NotificationSettingsService.save(
 			"request_comment_for_customer",
 			changes={
@@ -361,7 +361,7 @@ class TestNoPolicyReachesAConversationThatIsNotOursYet(CommentCase):
 	"""
 
 	def desk(self):
-		return f"zztest.alias{self.tag}@example.invalid"
+		return f"zztest.alias{self.tag}@example.test"
 
 	def policy_row(self, rule_key, address):
 		"""A row written straight into the table, as one saved before the refusal existed."""
