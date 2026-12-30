@@ -4,7 +4,7 @@ matching Contact and Customer User Permission for each company they can reach.
 
 import frappe
 
-from nexgen_msp.utils.errors import ValidationError
+from nexgen_msp.utils.errors import NotFoundError, ValidationError
 
 ADMINISTRATOR = "Administrator"
 
@@ -299,6 +299,57 @@ def capabilities(user=None):
 
 
 # --------------------------------------------------------- raw document access
+REQUEST_FAMILY = {
+	"MSP Request": "name",
+	"MSP Requested Client User": "request",
+	"MSP Requested Device": "request",
+	"MSP Request Comment": "request",
+	"MSP Work Order": "request",
+}
+REQUEST_VISIBILITY_FIELDS = ("name", "status", "requester", "request_type", "refused_by_customer")
+
+
+def _request_visible(doc, user):
+	from nexgen_msp.api.internal.services.request_service import RequestService
+
+	try:
+		RequestService._guard_request(doc, user=user)
+	except NotFoundError:
+		return False
+	return True
+
+
+def _raw_request_permission(doc, user):
+	"""Check stored ownership as well as the candidate passed to generic save APIs."""
+	if doc.doctype == "MSP Request":
+		stored = (
+			frappe.db.get_value("MSP Request", doc.name, REQUEST_VISIBILITY_FIELDS, as_dict=True)
+			if doc.get("name")
+			else None
+		)
+		if stored and not _request_visible(stored, user):
+			return False
+		candidate = frappe._dict({field: doc.get(field) for field in REQUEST_VISIBILITY_FIELDS})
+		if not stored and not candidate.requester:
+			candidate.requester = user
+		return _request_visible(candidate, user)
+
+	parents = {doc.get("request")} - {None, ""}
+	if doc.get("name"):
+		stored_parent = frappe.db.get_value(doc.doctype, doc.name, "request")
+		if stored_parent:
+			parents.add(stored_parent)
+	if not parents:
+		# A new empty form contains no record to disclose. Mandatory Link validation
+		# still requires a parent before it can be inserted.
+		return not doc.get("name")
+	for request in parents:
+		parent = frappe.db.get_value("MSP Request", request, REQUEST_VISIBILITY_FIELDS, as_dict=True)
+		if not parent or not _request_visible(parent, user):
+			return False
+	return True
+
+
 def has_raw_msp_permission(doc, ptype=None, user=None, debug=False):
 	"""Keep MSP records behind the application's scoped service endpoints.
 
@@ -308,9 +359,30 @@ def has_raw_msp_permission(doc, ptype=None, user=None, debug=False):
 	staff therefore preserves the ordinary role checks rather than granting anything new.
 	"""
 	user = _who(user)
-	return is_administrator(user) or is_staff(user)
+	if is_administrator(user):
+		return True
+	if not is_staff(user):
+		return False
+	if doc and doc.get("doctype") in REQUEST_FAMILY:
+		return _raw_request_permission(doc, user)
+	return True
 
 
-def raw_msp_query_condition(user=None):
-	"""Hide every MSP row from generic list/report APIs for non-staff accounts."""
-	return None if has_raw_msp_permission(None, user=user) else "1 = 0"
+def raw_msp_query_condition(user=None, doctype=None):
+	"""Generic lists obey the same request visibility, without narrowing staff companies."""
+	user = _who(user)
+	if is_administrator(user):
+		return None
+	if not is_staff(user):
+		return "1 = 0"
+	if doctype not in REQUEST_FAMILY:
+		return None
+
+	from nexgen_msp.api.internal.services.request_service import RequestService
+
+	where, values = RequestService._list_conditions(None, None, None, None, None, None, user=user)
+	# Frappe permission-query hooks return a condition without a separate parameters
+	# argument. All values are escaped; table/column names come only from the map above.
+	where = where % {key: frappe.db.escape(value) for key, value in values.items()}
+	field = REQUEST_FAMILY[doctype]
+	return f"exists (select 1 from `tabMSP Request` sr{where} and sr.name = `tab{doctype}`.`{field}`)"

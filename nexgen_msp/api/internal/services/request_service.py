@@ -105,8 +105,8 @@ def effective_line_status(line_status, request_status):
 
 class RequestService:
 	@staticmethod
-	def _roles():
-		return set(frappe.get_roles())
+	def _roles(user=None):
+		return set(frappe.get_roles(user)) if user else set(frappe.get_roles())
 
 	@staticmethod
 	def _guard_internal():
@@ -118,13 +118,15 @@ class RequestService:
 		return bool(RequestService._roles().intersection(ACTIONS[action]["roles"]))
 
 	@staticmethod
-	def _guard_request(doc):
+	def _guard_request(doc, user=None):
 		"""The record-level rules apply to direct writes as well as list visibility."""
 		private = (
 			doc.status == CUSTOMER_STATUS
 			or doc.get("refused_by_customer")
-			or (doc.status == "Draft" and doc.requester != frappe.session.user)
-			or (doc.request_type == DISPUTE_TYPE and not RequestService._roles().intersection(ADMIN_ROLES))
+			or (doc.status == "Draft" and doc.requester != (user or frappe.session.user))
+			or (
+				doc.request_type == DISPUTE_TYPE and not RequestService._roles(user).intersection(ADMIN_ROLES)
+			)
 		)
 		if private:
 			raise NotFoundError(f"Request {doc.name} not found.", "NOT_FOUND")
@@ -161,7 +163,7 @@ class RequestService:
 		}
 
 	@staticmethod
-	def _list_conditions(search, status, priority, request_type, customer, scope):
+	def _list_conditions(search, status, priority, request_type, customer, scope, user=None):
 		conditions = []
 		params = {}
 
@@ -171,13 +173,13 @@ class RequestService:
 
 		# a draft has not been sent: it belongs to whoever is still writing it
 		conditions.append("(sr.status != 'Draft' or sr.requester = %(me)s)")
-		params["me"] = frappe.session.user
+		params["me"] = user or frappe.session.user
 
 		# turned down inside the company, before it was ever ours to look at
 		conditions.append("ifnull(sr.refused_by_customer, 0) = 0")
 
 		# a billing dispute is a commercial matter, so it stays out of the technician queue
-		if not RequestService._roles().intersection(ADMIN_ROLES):
+		if not RequestService._roles(user).intersection(ADMIN_ROLES):
 			conditions.append("sr.request_type != %(dispute_type)s")
 			params["dispute_type"] = DISPUTE_TYPE
 
