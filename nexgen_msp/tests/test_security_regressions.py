@@ -33,7 +33,9 @@ class TestMutationHttpMethods(RequestContextMixin, MSPTestCase):
 					module = importlib.import_module(f"nexgen_msp.api.{area}.endpoints.v1")
 					for name in names:
 						endpoint = getattr(module, name)
-						self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[endpoint], ["POST"])
+						self.assertEqual(
+							tuple(frappe.allowed_http_methods_for_whitelisted_func[endpoint]), ("POST",)
+						)
 						for verb in ("GET", "HEAD", "QUERY"):
 							with self.subTest(user=user, endpoint=name, method=verb):
 								self.at(f"/api/method/{endpoint.__module__}.{name}", method=verb)

@@ -3342,7 +3342,7 @@ class TestWhatIsRunningTodayAndWhatIsWaitingForItsDay(CustomerScopeCase):
 		self.assertEqual(flt_round(reads["quantity"]), 5.0)
 		self.assertTrue(reads["dated_change"])
 
-	def test_a_period_that_has_not_begun_is_not_what_is_running(self):
+	def test_a_future_period_is_reserved_without_being_shown_as_running(self):
 		"""Read on its own, without the closing period a change would leave beside it."""
 		from nexgen_msp.api.portal.services import request_scope_service
 
@@ -3351,7 +3351,16 @@ class TestWhatIsRunningTodayAndWhatIsWaitingForItsDay(CustomerScopeCase):
 		frappe.db.set_value(ASSIGNMENT, held, "effective_start_date", later)
 		frappe.db.commit()
 
-		self.assertNotIn(self.retainer, request_scope_service._company_open(self.customer))
+		# Keeping the scheduled reservation visible prevents a duplicate Add while
+		# its dated state says clearly that service is not being provided yet.
+		reads = request_scope_service._company_open(self.customer)[self.retainer]
+		self.assertEqual(reads["assignment"], held)
+		self.assertEqual(reads["status"], "Pending Setup")
+		self.assertTrue(reads["dated_change"])
+		self.assertEqual(
+			reads["scheduled_changes"],
+			[{"action": "activate", "effective_date": str(later), "status": "Active"}],
+		)
 
 	def test_a_period_closed_for_a_day_to_come_still_says_so(self):
 		held = self.open_one(quantity=5)
