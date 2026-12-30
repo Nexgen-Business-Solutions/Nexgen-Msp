@@ -98,13 +98,13 @@ describe('a request waiting for the viewer to approve it', () => {
     await renderPage(detail());
 
     expect(
-      screen.getByText('Review the exact request submitted by Devteam Cam before it is sent to Nexgen.')
+      screen.getByText((_text, element) => element?.tagName === 'P' && element.textContent === 'Review the exact request submitted by Devteam Cam before it is sent to Nexgen.')
     ).toBeInTheDocument();
     expect(screen.getByText('Internal approval required')).toBeInTheDocument();
     expect(
       screen.getByText('Approval records intent only. No MSP lifecycle operation is executed here.')
     ).toBeInTheDocument();
-    expect(screen.getByText('Add Microsoft 365')).toBeInTheDocument();
+    expect(screen.getByText((_text, element) => element?.tagName === 'P' && element.textContent === 'Add Microsoft 365')).toBeInTheDocument();
     expect(screen.getByText('Awaiting approval')).toBeInTheDocument();
     expect(screen.getByText('Not sent to Nexgen yet')).toBeInTheDocument();
     expect(presentationApi.getPortalRequestPresentation).toHaveBeenCalledWith('SR-2026-00544', expect.anything());
