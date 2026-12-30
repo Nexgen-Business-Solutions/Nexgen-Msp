@@ -123,6 +123,13 @@ The final candidate must pass the complete `Frontend`, `Isolated regressions`, `
 
 ## Acceptance and roadmap references
 
+The [static-analysis follow-up](static-analysis-review.md) preserves the completed
+1,014-finding full scan, its baseline attribution and the concrete API, query,
+visibility and transaction problems investigated afterward. A passing PR
+differential scan does not clear this inherited debt. The same record describes
+the 227-test native follow-up and the corrected quiet-hours fixture; neither that
+short run nor the previous failed full run establishes native acceptance.
+
 The [acceptance ledger](msp-ai-acceptance.json) preserves 44 distinct audit entries, 44 whole-journey acceptance cases, and all 44 previously audited issues. The [roadmap map](msp-ai-roadmap.md) connects those issues to all eight existing product phases and D0–D7 delivery packages. Both distinguish source changes from candidate execution and business acceptance.
 
 
