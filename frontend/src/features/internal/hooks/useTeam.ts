@@ -47,11 +47,12 @@ export const useTeamOptions = () =>
     staleTime: 10 * 60 * 1000,
   });
 
-const useTeamMutation = <TVariables>(fn: (variables: TVariables) => Promise<unknown>) => {
+const useTeamMutation = <TVariables, TData>(fn: (variables: TVariables) => Promise<TData>) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: fn,
+    retry: false,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: teamKeys.all }),
   });
 };

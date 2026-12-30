@@ -3499,6 +3499,18 @@ export type TeamOptions = {
 export const getTeamOptions = (signal?: AbortSignal) =>
   get<TeamOptions>(`${BASE}.get_team_options`, undefined, signal);
 
+export type InvitationDelivery = {
+  /** Kept for callers that already display the invitation's intended address. */
+  sent_to: string;
+  state: 'Queued' | 'Failed' | 'Unknown';
+  error?: string | null;
+};
+
+export type CreatedAccount = TeamMemberDetail & {
+  /** Account creation succeeds independently of the optional invitation. */
+  invitation: InvitationDelivery | null;
+};
+
 export const createAccount = (payload: {
   email: string;
   first_name: string;
@@ -3507,10 +3519,10 @@ export const createAccount = (payload: {
   role: string;
   customer?: string;
   send_email?: number;
-}) => post<TeamMember>(`${BASE}.create_account`, payload);
+}) => post<CreatedAccount>(`${BASE}.create_account`, payload);
 
 export const resendTeamInvitation = (email: string) =>
-  post<{ sent_to: string }>(`${BASE}.resend_team_invitation`, { email });
+  post<InvitationDelivery>(`${BASE}.resend_team_invitation`, { email });
 
 export const setTeamRole = (payload: { email: string; role: string }) =>
   post<TeamMember[]>(`${BASE}.set_team_role`, payload);

@@ -12,6 +12,15 @@ ALL_ROLES = STAFF_ROLES + PORTAL_ROLES
 # offered least powerful first, so full administration is never the option under the cursor
 INTERNAL_CHOICES = ("MSP Technician", "MSP System Admin")
 CUSTOMER_CHOICES = ("MSP Customer Operator", "MSP Customer Manager")
+INVITATION_UNCONFIRMED = (
+	"Whether this invitation was queued could not be confirmed. "
+	"Review notification history and the email queue before deciding whether to resend."
+)
+
+
+def _unconfirmed_invitation(email):
+	frappe.log_error(title="Invitation delivery could not be confirmed", message=frappe.get_traceback())
+	return {"sent_to": email, "state": "Unknown", "error": INVITATION_UNCONFIRMED}
 
 
 def _classify(email, held):
@@ -528,12 +537,20 @@ class TeamService:
 
 		frappe.db.commit()
 
+		invitation = None
 		if frappe.utils.cint(send_email):
-			TeamService.send_invitation(user.name)
+			try:
+				invitation = TeamService.send_invitation(user.name)
+			except Exception:
+				# Opening the account is already committed. A later mail failure must
+				# not invite the administrator to create the same account again.
+				invitation = _unconfirmed_invitation(user.name)
 
 		TeamService._after_account_change(user.name)
 
-		return TeamService.get_member(user.name)
+		account = TeamService.get_member(user.name)
+		account["invitation"] = invitation
+		return account
 
 	@staticmethod
 	def send_invitation(email=None):
@@ -556,32 +573,43 @@ class TeamService:
 				"VALIDATION_ERROR",
 			)
 
-		link = user._reset_password(send_email=False)
+		try:
+			link = user._reset_password(send_email=False)
 
-		# the two families read a different welcome: one is joining the team, the other is
-		# being given access to their own company's portal
-		internal = role in STAFF_ROLES
-		template = "MSP Team Invitation" if internal else "MSP Portal Invitation"
-		context = {
-			"full_name": user.full_name or user.name,
-			"role": permissions.ROLE_LABELS.get(role, role),
-			"link": notifications.on_portal_host(link) if not internal else link,
-		}
+			# the two families read a different welcome: one is joining the team, the other is
+			# being given access to their own company's portal
+			internal = role in STAFF_ROLES
+			template = "MSP Team Invitation" if internal else "MSP Portal Invitation"
+			context = {
+				"full_name": user.full_name or user.name,
+				"role": permissions.ROLE_LABELS.get(role, role),
+				"link": notifications.on_portal_host(link) if not internal else link,
+			}
 
-		if not internal:
-			customers = access.customer_memberships(user.name)
-			context["customer"] = customers[0] if customers else ""
+			if not internal:
+				customers = access.customer_memberships(user.name)
+				context["customer"] = customers[0] if customers else ""
 
-		notifications.send(
-			template,
-			[user.name],
-			context,
-			reference_doctype="User",
-			reference_name=user.name,
-		)
-		frappe.db.commit()
+			receipt = notifications.send(
+				template,
+				[user.name],
+				context,
+				reference_doctype="User",
+				reference_name=user.name,
+			)
+			frappe.db.commit()
+		except Exception:
+			# A response or commit may fail after the queue accepted the message.
+			# Without a confirmed receipt, neither success nor a safe retry is known.
+			return _unconfirmed_invitation(user.name)
 
-		return {"sent_to": user.name}
+		state = notifications.delivery_state(receipt)
+		error = None
+		if state == "Unknown":
+			error = getattr(receipt, "error", None) or INVITATION_UNCONFIRMED
+		elif state == "Failed":
+			error = "The invitation was not queued. Review notification settings before trying again."
+		return {"sent_to": user.name, "state": state, "error": error}
 
 	@staticmethod
 	def set_role(email=None, role=None):

@@ -16,6 +16,8 @@ import Avatar from '@/shared/components/Avatar';
 import ConfirmModal from '@/shared/components/ConfirmModal';
 import PersonRightsPanel from '../components/PersonRightsPanel';
 import AccessReferencesPanel from '../components/AccessReferencesPanel';
+import InvitationFeedback from '../components/InvitationFeedback';
+import type { InvitationDelivery } from '@/lib/api/internal';
 import { useSession } from '@/shared/hooks/useSession';
 import {
   useResendTeamInvitation,
@@ -135,6 +137,10 @@ export default function AccountDetail() {
   // the readable names come with the options, so a renamed role is never shown raw
   const labels = options.data?.labels ?? {};
   const otherRoles = (options.data?.roles ?? []).filter((role) => !account.roles.includes(role));
+  const invitation: InvitationDelivery | null = resend.variables === account.name
+    ? resend.data ?? (resend.error ? { sent_to: account.name, state: 'Unknown' } : null)
+    : null;
+  const invitationPending = resend.isLoading && resend.variables === account.name;
 
   return (
     <div className="space-y-5 px-6 pb-6 pt-4">
@@ -179,12 +185,14 @@ export default function AccountDetail() {
             <button
               type="button"
               onClick={() => resend.mutate(account.name)}
-              disabled={resend.isLoading}
+              disabled={invitationPending || Boolean(invitation && invitation.state !== 'Failed')}
               title="Email a fresh link to set a password"
               className={ACTION_CLASS}
             >
               <KeyRound size={15} />
-              {resend.isSuccess ? 'Invitation sent' : 'Send a password link'}
+              {invitationPending ? 'Queueing invitation…' : invitation?.state === 'Queued'
+                ? 'Invitation queued' : invitation?.state === 'Failed'
+                  ? 'Try invitation again' : invitation ? 'Review delivery before resending' : 'Send a password link'}
             </button>
           )}
 
@@ -271,6 +279,8 @@ export default function AccountDetail() {
           )}
 
         </div>
+
+        {invitation && !invitationPending && <div className="mt-4"><InvitationFeedback receipt={invitation} /></div>}
 
         <div className="mt-5 grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
           <Fact label="Role" value={account.role || 'None'} />
