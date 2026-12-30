@@ -18,44 +18,42 @@ same question — which is safe to ask twice, since what is already sent is alre
 
 
 def tick():
-    """Ask the engine whether any reminder has come round, and send what has.
+	"""Ask the engine whether any reminder has come round, and send what has.
 
-    Called every ten minutes. That is polling frequency and nothing else: a rule set to
-    remind every three days is reminded every three days, and the other four hundred and
-    thirty ticks of those days find nothing to do and say so.
-    """
-    from nexgen_msp.api.internal.services.notification_reminder_service import (
-        NotificationReminderService,
-    )
-    from nexgen_msp.api.internal.services.request_comment_service import RequestCommentService
+	Called every ten minutes. That is polling frequency and nothing else: a rule set to
+	remind every three days is reminded every three days, and the other four hundred and
+	thirty ticks of those days find nothing to do and say so.
+	"""
+	from nexgen_msp.api.internal.services.notification_reminder_service import (
+		NotificationReminderService,
+	)
+	from nexgen_msp.api.internal.services.request_comment_service import RequestCommentService
 
-    answer = NotificationReminderService.run()
+	answer = NotificationReminderService.run()
 
-    # a comment written while the mail could not be handed over owes its notification
-    # still; the same tick is what comes back for it. What it finds is its own business:
-    # this answer is the reminder engine's, and a deployed scheduler row reads it
-    RequestCommentService.deliver_owed()
+	# a comment written while the mail could not be handed over owes its notification
+	# still; the same tick is what comes back for it. What it finds is its own business:
+	# this answer is the reminder engine's, and a deployed scheduler row reads it
+	RequestCommentService.deliver_owed()
 
-    return answer
+	return answer
 
 
 def ensure_rules():
-    """Put the managed notifications on the record at migration, without touching settings."""
-    from nexgen_msp.api.internal.services.notification_settings_service import (
-        NotificationSettingsService,
-    )
+	"""Put the managed notifications on the record at migration, without touching settings."""
+	from nexgen_msp.api.internal.services.notification_settings_service import (
+		NotificationSettingsService,
+	)
 
-    return {"created": NotificationSettingsService.seed()}
+	return {"created": NotificationSettingsService.seed()}
 
 
 def every_three_hours():
-    """The entry point a deployed scheduler row may still name, answered by the engine.
+	"""The entry point a deployed scheduler row may still name, answered by the engine.
 
-    Kept so that a site whose scheduled job has not been re-synced keeps reminding people
-    rather than falling silent. It asks the same question `tick` asks, and asking twice
-    sends nothing twice: an iteration already queued is already recorded against its own
-    identity.
-    """
-    return tick()
-
-
+	Kept so that a site whose scheduled job has not been re-synced keeps reminding people
+	rather than falling silent. It asks the same question `tick` asks, and asking twice
+	sends nothing twice: an iteration already queued is already recorded against its own
+	identity.
+	"""
+	return tick()

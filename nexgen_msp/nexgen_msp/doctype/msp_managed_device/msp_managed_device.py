@@ -82,8 +82,12 @@ class MSPManagedDevice(Document):
 		user_customer = frappe.db.get_value("MSP Client User", self.assigned_client_user, "customer")
 		if user_customer != self.customer:
 			frappe.throw(
-				_("Client User {0} belongs to customer {1} and cannot be assigned to a device of customer {2}.").format(
-					frappe.bold(self.assigned_client_user), frappe.bold(user_customer), frappe.bold(self.customer)
+				_(
+					"Client User {0} belongs to customer {1} and cannot be assigned to a device of customer {2}."
+				).format(
+					frappe.bold(self.assigned_client_user),
+					frappe.bold(user_customer),
+					frappe.bold(self.customer),
 				)
 			)
 
@@ -94,7 +98,11 @@ class MSPManagedDevice(Document):
 		if self.status not in CLOSED_STATUSES:
 			self.retired_date = None
 
-		if self.assigned_date and self.retired_date and getdate(self.retired_date) < getdate(self.assigned_date):
+		if (
+			self.assigned_date
+			and self.retired_date
+			and getdate(self.retired_date) < getdate(self.assigned_date)
+		):
 			frappe.throw(_("Out of Service Date cannot be earlier than In Service Since."))
 
 	def validate_network_interfaces(self):
@@ -111,12 +119,12 @@ class MSPManagedDevice(Document):
 			try:
 				row.mac_address = normalize_mac_address(row.mac_address)
 			except ValueError as refusal:
-				frappe.throw(
-					_("Row {0}: {1}").format(row.idx, frappe.bold(str(refusal)))
-				)
+				frappe.throw(_("Row {0}: {1}").format(row.idx, frappe.bold(str(refusal))))
 
 			if row.mac_address in seen:
-				frappe.throw(_("Row {0}: MAC address {1} is duplicated.").format(row.idx, frappe.bold(row.mac_address)))
+				frappe.throw(
+					_("Row {0}: MAC address {1} is duplicated.").format(row.idx, frappe.bold(row.mac_address))
+				)
 
 			seen.add(row.mac_address)
 			primary_count += bool(row.is_primary)

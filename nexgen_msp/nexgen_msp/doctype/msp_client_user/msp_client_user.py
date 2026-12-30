@@ -64,8 +64,12 @@ class MSPClientUser(Document):
 
 		if self.department:
 			previous = self.get_doc_before_save()
-			unchanged = bool(previous and previous.customer == self.customer and
-				DepartmentService._normalized(previous.department) == DepartmentService._normalized(self.department))
+			unchanged = bool(
+				previous
+				and previous.customer == self.customer
+				and DepartmentService._normalized(previous.department)
+				== DepartmentService._normalized(self.department)
+			)
 			settled = bool(self.flags.department_already_agreed)
 			self.department = DepartmentService.validate_department(
 				self.department, allow_disabled=unchanged or settled
@@ -76,7 +80,7 @@ class MSPClientUser(Document):
 			count = frappe.db.count(doctype, {"assigned_client_user": self.name})
 			if count:
 				frappe.throw(
-					_("Cannot delete {0} because {1} {2} record(s) are linked. Disable or archive instead.").format(
-						frappe.bold(self.name), count, doctype
-					)
+					_(
+						"Cannot delete {0} because {1} {2} record(s) are linked. Disable or archive instead."
+					).format(frappe.bold(self.name), count, doctype)
 				)

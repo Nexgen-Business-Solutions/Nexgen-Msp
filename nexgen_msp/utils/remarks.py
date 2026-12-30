@@ -99,10 +99,7 @@ def on_assignment(assignment, action, note):
 	if not host:
 		return False
 
-	service = (
-		frappe.db.get_value("Item", assignment.service_item, "item_name")
-		or assignment.service_item
-	)
+	service = frappe.db.get_value("Item", assignment.service_item, "item_name") or assignment.service_item
 
 	doc = frappe.get_doc(host_type, host)
 	# the service is named so the note can be read years later, but the words are the ones

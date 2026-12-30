@@ -20,7 +20,11 @@ class MSPDepartment(Document):
 
 	def before_rename(self, old, new, merge=False):
 		if merge:
-			frappe.throw(_("Departments cannot be merged. Reassign current records, then disable the unused department."))
+			frappe.throw(
+				_(
+					"Departments cannot be merged. Reassign current records, then disable the unused department."
+				)
+			)
 		new = " ".join((new or "").split())
 		if not new:
 			frappe.throw(_("A department name is required."))

@@ -25,7 +25,10 @@ def execute():
 			continue
 
 		frappe.db.set_value(
-			"MSP Billing Run Line", row.name, "billable_months", flt(row.amount / divisor, 2),
+			"MSP Billing Run Line",
+			row.name,
+			"billable_months",
+			flt(row.amount / divisor, 2),
 			update_modified=False,
 		)
 

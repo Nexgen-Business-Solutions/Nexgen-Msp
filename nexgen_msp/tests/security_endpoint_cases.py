@@ -2,11 +2,11 @@
 
 # Explicitly reviewed business mutations, including optional apply/dry-run calls.
 MUTATIONS = {
-    "auth": "pre_login complete_login request_password_reset",
-    "two_factor": "start_two_factor_setup verify_two_factor_setup verify_two_factor reset_own_two_factor reset_two_factor",
-    "core": "",
-    "portal": "approve_request reject_request post_request_comment create_request update_request save_request_draft discard_request_draft dispute_invoice",
-    "internal": """post_request_comment run_request_action set_request_line_status
+	"auth": "pre_login complete_login request_password_reset",
+	"two_factor": "start_two_factor_setup verify_two_factor_setup verify_two_factor reset_own_two_factor reset_two_factor",
+	"core": "",
+	"portal": "approve_request reject_request post_request_comment create_request update_request save_request_draft discard_request_draft dispute_invoice",
+	"internal": """post_request_comment run_request_action set_request_line_status
         set_request_line_statuses build_request_execution_plan execute_device_operation
         execute_service_action execute_service_actions save_requested_client_user
         resolve_requested_client_user cancel_requested_client_user save_requested_device
@@ -33,4 +33,3 @@ MUTATIONS = {
         resolve_notification_dispatch""",
 }
 MUTATIONS = {area: set(names.split()) for area, names in MUTATIONS.items()}
-

@@ -25,114 +25,112 @@ WAIT = 30
 
 
 class TwoWorkerCase(CommentCase):
-    """A worker is a thread with a connection of its own, as a background job would be."""
+	"""A worker is a thread with a connection of its own, as a background job would be."""
 
-    def worker(self, label, work, outcome):
-        site = frappe.local.site
+	def worker(self, label, work, outcome):
+		site = frappe.local.site
 
-        def run():
-            frappe.init(site=site)
-            frappe.connect()
-            try:
-                outcome[label] = work()
-            except Exception as error:  # recorded rather than swallowed into a dead thread
-                outcome[label] = error
-            finally:
-                frappe.db.commit()
-                frappe.destroy()
+		def run():
+			frappe.init(site=site)
+			frappe.connect()
+			try:
+				outcome[label] = work()
+			except Exception as error:  # recorded rather than swallowed into a dead thread
+				outcome[label] = error
+			finally:
+				frappe.db.commit()
+				frappe.destroy()
 
-        thread = threading.Thread(target=run, name=label, daemon=True)
-        thread.start()
+		thread = threading.Thread(target=run, name=label, daemon=True)
+		thread.start()
 
-        return thread
+		return thread
 
 
 class TestTwoWorkersOnOneComment(TwoWorkerCase):
-    def test_the_second_waits_and_queues_nothing_more(self):
-        name = self.approved(self.awaiting())
+	def test_the_second_waits_and_queues_nothing_more(self):
+		name = self.approved(self.awaiting())
 
-        with patch.object(notifications, "send", return_value=False):
-            written = self.post(self.tech, name, "Said once, to both of them.")
+		with patch.object(notifications, "send", return_value=False):
+			written = self.post(self.tech, name, "Said once, to both of them.")
 
-        frappe.db.commit()
-        holding = threading.Event()
-        carry_on = threading.Event()
-        calls = []
-        outcome = {}
+		frappe.db.commit()
+		holding = threading.Event()
+		carry_on = threading.Event()
+		calls = []
+		outcome = {}
 
-        def sending(*args, **kwargs):
-            calls.append(threading.current_thread().name)
+		def sending(*args, **kwargs):
+			calls.append(threading.current_thread().name)
 
-            if threading.current_thread().name == "first":
-                holding.set()
-                carry_on.wait(WAIT)
+			if threading.current_thread().name == "first":
+				holding.set()
+				carry_on.wait(WAIT)
 
-            return True
+			return True
 
-        def deliver():
-            return RequestCommentService._deliver(
-                frappe.get_doc(REQUEST, name), frappe.get_doc(COMMENT, written["name"])
-            )
+		def deliver():
+			return RequestCommentService._deliver(
+				frappe.get_doc(REQUEST, name), frappe.get_doc(COMMENT, written["name"])
+			)
 
-        with patch.object(notifications, "send", side_effect=sending):
-            first = self.worker("first", deliver, outcome)
+		with patch.object(notifications, "send", side_effect=sending):
+			first = self.worker("first", deliver, outcome)
 
-            self.assertTrue(holding.wait(WAIT), "the first worker took the row and is sending")
+			self.assertTrue(holding.wait(WAIT), "the first worker took the row and is sending")
 
-            second = self.worker("second", deliver, outcome)
-            second.join(timeout=2)
+			second = self.worker("second", deliver, outcome)
+			second.join(timeout=2)
 
-            self.assertTrue(second.is_alive(), "the second worker waits on the row it cannot have")
+			self.assertTrue(second.is_alive(), "the second worker waits on the row it cannot have")
 
-            carry_on.set()
-            first.join(timeout=WAIT)
-            second.join(timeout=WAIT)
+			carry_on.set()
+			first.join(timeout=WAIT)
+			second.join(timeout=WAIT)
 
-        # this connection has a snapshot of its own, opened before the workers wrote: what
-        # they committed is read by starting a transaction after them, not before
-        frappe.db.commit()
+		# this connection has a snapshot of its own, opened before the workers wrote: what
+		# they committed is read by starting a transaction after them, not before
+		frappe.db.commit()
 
-        self.assertFalse(first.is_alive(), "no deadlock")
-        self.assertFalse(second.is_alive(), "no deadlock")
-        self.assertEqual(calls, ["first"], "one message, one send")
-        self.assertEqual(outcome, {"first": True, "second": True})
-        self.assertEqual(frappe.db.get_value(COMMENT, written["name"], "notified"), 1)
+		self.assertFalse(first.is_alive(), "no deadlock")
+		self.assertFalse(second.is_alive(), "no deadlock")
+		self.assertEqual(calls, ["first"], "one message, one send")
+		self.assertEqual(outcome, {"first": True, "second": True})
+		self.assertEqual(frappe.db.get_value(COMMENT, written["name"], "notified"), 1)
 
-    def test_what_one_of_them_queued_the_other_does_not_queue_again(self):
-        """The partial failure: the first hands one address over and then falls over."""
-        from nexgen_msp.api.internal.services.notification_dispatch_service import (
-            NotificationDispatchService,
-        )
+	def test_what_one_of_them_queued_the_other_does_not_queue_again(self):
+		"""The partial failure: the first hands one address over and then falls over."""
+		from nexgen_msp.api.internal.services.notification_dispatch_service import (
+			NotificationDispatchService,
+		)
 
-        name = self.approved(self.awaiting())
+		name = self.approved(self.awaiting())
 
-        with patch.object(notifications, "send", return_value=False):
-            written = self.post(self.tech, name, "Half of it went out.")
+		with patch.object(notifications, "send", return_value=False):
+			written = self.post(self.tech, name, "Half of it went out.")
 
-        NotificationDispatchService.record_event(
-            rule_key="request_comment_for_customer",
-            revision=1,
-            recipient=self.asker,
-            channel="To",
-            template_name="MSP Request Comment For Customer",
-            subject="[MSP Request] New comment",
-            occurrence=f"event:comment:{written['name']}",
-            queue_id=None,
-            business_doctype=REQUEST,
-            business_name=name,
-        )
-        frappe.db.commit()
-        before = self.queued_to(self.asker)
-        outcome = {}
+		NotificationDispatchService.record_event(
+			rule_key="request_comment_for_customer",
+			revision=1,
+			recipient=self.asker,
+			channel="To",
+			template_name="MSP Request Comment For Customer",
+			subject="[MSP Request] New comment",
+			occurrence=f"event:comment:{written['name']}",
+			queue_id=None,
+			business_doctype=REQUEST,
+			business_name=name,
+		)
+		frappe.db.commit()
+		before = self.queued_to(self.asker)
+		outcome = {}
 
-        worker = self.worker(
-            "sweep", lambda: RequestCommentService.deliver_owed(), outcome
-        )
-        worker.join(timeout=WAIT)
-        frappe.db.commit()
+		worker = self.worker("sweep", lambda: RequestCommentService.deliver_owed(), outcome)
+		worker.join(timeout=WAIT)
+		frappe.db.commit()
 
-        self.assertFalse(worker.is_alive(), "no deadlock")
-        self.assertEqual(
-            self.queued_to(self.asker), before, "an address already handed over is not written again"
-        )
-        self.assertEqual(frappe.db.get_value(COMMENT, written["name"], "notified"), 1)
+		self.assertFalse(worker.is_alive(), "no deadlock")
+		self.assertEqual(
+			self.queued_to(self.asker), before, "an address already handed over is not written again"
+		)
+		self.assertEqual(frappe.db.get_value(COMMENT, written["name"], "notified"), 1)

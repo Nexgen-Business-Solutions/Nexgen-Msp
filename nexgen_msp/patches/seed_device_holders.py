@@ -19,9 +19,7 @@ def execute():
 	seeded = 0
 
 	for row in rows:
-		if frappe.db.exists(
-			"MSP Device Holder", {"parent": row.name, "parenttype": "MSP Managed Device"}
-		):
+		if frappe.db.exists("MSP Device Holder", {"parent": row.name, "parenttype": "MSP Managed Device"}):
 			continue
 
 		doc = frappe.get_doc("MSP Managed Device", row.name)
@@ -29,9 +27,7 @@ def execute():
 			"holder_log",
 			{
 				"client_user": row.assigned_client_user,
-				"full_name": frappe.db.get_value(
-					"MSP Client User", row.assigned_client_user, "full_name"
-				),
+				"full_name": frappe.db.get_value("MSP Client User", row.assigned_client_user, "full_name"),
 				"from_date": row.assigned_date,
 			},
 		)

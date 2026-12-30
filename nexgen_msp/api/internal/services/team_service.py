@@ -23,16 +23,11 @@ def _classify(email, held):
 	return permissions.ROLE_LABELS.get(role, "No role")
 
 
-
 def _drop_contact_links(user, wanted):
 	"""Leave the contact saying exactly what the administrator settled on."""
 	for contact in frappe.get_all("Contact", filters={"user": user}, pluck="name"):
 		doc = frappe.get_doc("Contact", contact)
-		keep = [
-			link
-			for link in doc.links
-			if link.link_doctype != "Customer" or link.link_name in wanted
-		]
+		keep = [link for link in doc.links if link.link_doctype != "Customer" or link.link_name in wanted]
 
 		if len(keep) == len(doc.links):
 			continue
@@ -103,7 +98,11 @@ class TeamService:
 
 		if kind:
 			# "Customer" alone means either customer kind: the portal card counts them together
-			rows = [r for r in rows if r["kind"] == kind or (kind == "Customer" and r["kind"].startswith("Customer"))]
+			rows = [
+				r
+				for r in rows
+				if r["kind"] == kind or (kind == "Customer" and r["kind"].startswith("Customer"))
+			]
 
 		if status == "active":
 			rows = [r for r in rows if r.enabled]
@@ -198,7 +197,8 @@ class TeamService:
 
 		may_edit_profile = (
 			all(may("edit_customer_profile", customer=name) for name in companies)
-			if companies else may("edit_customer_profile", customer=company)
+			if companies
+			else may("edit_customer_profile", customer=company)
 		)
 		requests = [
 			{
@@ -245,12 +245,16 @@ class TeamService:
 				item
 				for customer in companies
 				for item in (
-					{"label": f"Raise requests for {customer}",
-					 "allowed": bool(rights_by_company[customer].get("can_submit")),
-					 "detail": "Rights are explicitly assigned in this company's authority matrix"},
-					{"label": f"Approve requests for {customer}",
-					 "allowed": bool(rights_by_company[customer].get("can_approve")),
-					 "detail": "Rights are explicitly assigned in this company's authority matrix"},
+					{
+						"label": f"Raise requests for {customer}",
+						"allowed": bool(rights_by_company[customer].get("can_submit")),
+						"detail": "Rights are explicitly assigned in this company's authority matrix",
+					},
+					{
+						"label": f"Approve requests for {customer}",
+						"allowed": bool(rights_by_company[customer].get("can_approve")),
+						"detail": "Rights are explicitly assigned in this company's authority matrix",
+					},
 				)
 			] + requests
 
@@ -272,13 +276,15 @@ class TeamService:
 							else "Read linked companies' people, machines, services and requests"
 							if len(companies) > 1
 							else "Read this company's people, machines, services and requests",
-							"allowed": all(may("view_customer_operations", customer=name) for name in companies)
-							if companies else may("view_customer_operations", customer=company),
+							"allowed": all(
+								may("view_customer_operations", customer=name) for name in companies
+							)
+							if companies
+							else may("view_customer_operations", customer=company),
 						},
 						{
 							"label": "Reach the Frappe desk",
-							"allowed": frappe.db.get_value("User", email, "user_type")
-							== "System User",
+							"allowed": frappe.db.get_value("User", email, "user_type") == "System User",
 						},
 					],
 				},
@@ -304,9 +310,7 @@ class TeamService:
 						{"label": "Manage pricing", "allowed": may("manage_pricing")},
 						{
 							"label": "Draw and issue billing runs",
-							"allowed": bool(
-								frappe.has_permission("MSP Billing Run", "create", user=email)
-							),
+							"allowed": bool(frappe.has_permission("MSP Billing Run", "create", user=email)),
 						},
 						{
 							"label": "Read invoices",
@@ -471,17 +475,13 @@ class TeamService:
 		allowed = INTERNAL_CHOICES if kind == "internal" else CUSTOMER_CHOICES
 
 		if role not in allowed:
-			raise ValidationError(
-				f"'{role}' is not a role a {kind} account can hold.", "VALIDATION_ERROR"
-			)
+			raise ValidationError(f"'{role}' is not a role a {kind} account can hold.", "VALIDATION_ERROR")
 
 		customer = (customer or "").strip() or None
 
 		if kind == "customer":
 			if not customer:
-				raise ValidationError(
-					"Choose the customer this account belongs to.", "VALIDATION_ERROR"
-				)
+				raise ValidationError("Choose the customer this account belongs to.", "VALIDATION_ERROR")
 			if not frappe.db.exists("Customer", customer):
 				raise NotFoundError(f"Customer {customer} not found.", "NOT_FOUND")
 		else:
@@ -520,7 +520,9 @@ class TeamService:
 				frappe.db.rollback()
 
 				raise ValidationError(
-					permissions.STATUS_TEXT.get(health["status"], "Customer access could not be established."),
+					permissions.STATUS_TEXT.get(
+						health["status"], "Customer access could not be established."
+					),
 					health["status"],
 				)
 
@@ -612,9 +614,7 @@ class TeamService:
 			raise NotFoundError(f"User {email} not found.", "NOT_FOUND")
 
 		if email == frappe.session.user:
-			raise ValidationError(
-				"You cannot disable your own account.", "VALIDATION_ERROR"
-			)
+			raise ValidationError("You cannot disable your own account.", "VALIDATION_ERROR")
 
 		frappe.db.set_value("User", email, "enabled", frappe.utils.cint(enabled))
 		frappe.db.commit()

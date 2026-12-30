@@ -15,9 +15,9 @@ from nexgen_msp.utils import access
 
 
 def can_show_msp_app(user=None):
-    """Called by Frappe with no argument, for the account asking for the apps screen.
+	"""Called by Frappe with no argument, for the account asking for the apps screen.
 
-    The builtin Administrator is included outright. It runs the site, and the entry policy
-    already says so in the same words rather than through a role.
-    """
-    return access.is_administrator(user) or bool(access.entry(user).get("ok"))
+	The builtin Administrator is included outright. It runs the site, and the entry policy
+	already says so in the same words rather than through a role.
+	"""
+	return access.is_administrator(user) or bool(access.entry(user).get("ok"))

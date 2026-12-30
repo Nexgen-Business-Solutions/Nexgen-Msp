@@ -144,9 +144,7 @@ LEGACY_WORK_ACTIONS = {
 
 # what a Work Order used to call the work it carries, for the machine operations that had one
 WORK_ACTION_OF = {
-	code: action
-	for action, code in LEGACY_WORK_ACTIONS.items()
-	if code.startswith(f"{DEVICE}.")
+	code: action for action, code in LEGACY_WORK_ACTIONS.items() if code.startswith(f"{DEVICE}.")
 }
 
 # which operations a Device in this state can actually take
@@ -287,9 +285,10 @@ def request_type_of(rows, asked=None):
 	if domains != {SERVICE}:
 		return "Mixed"
 
-	families = {REQUEST_TYPE_OF_FAMILY.get(
-		REGISTRY[code]["legacy_action"], REGISTRY[code]["legacy_action"]
-	) for code in codes}
+	families = {
+		REQUEST_TYPE_OF_FAMILY.get(REGISTRY[code]["legacy_action"], REGISTRY[code]["legacy_action"])
+		for code in codes
+	}
 
 	return families.pop() if len(families) == 1 else "Mixed"
 

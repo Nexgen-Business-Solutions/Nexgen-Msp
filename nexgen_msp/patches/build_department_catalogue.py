@@ -161,9 +161,7 @@ def _existing_department(normalized_key):
 
 
 def _create_department(canonical_name):
-	doc = frappe.get_doc(
-		{"doctype": "MSP Department", "department_name": canonical_name, "enabled": 1}
-	)
+	doc = frappe.get_doc({"doctype": "MSP Department", "department_name": canonical_name, "enabled": 1})
 
 	# Never manufacture a mapping for a record that failed to persist.
 	doc.insert(ignore_permissions=True)
@@ -247,9 +245,7 @@ def _looks_like_an_alias(a, b):
 	initials_a = _initials(a)
 	initials_b = _initials(b)
 
-	return (initials_a is not None and initials_a == nb) or (
-		initials_b is not None and initials_b == na
-	)
+	return (initials_a is not None and initials_a == nb) or (initials_b is not None and initials_b == na)
 
 
 def _flag_potential_aliases(canonical_names):

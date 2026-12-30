@@ -50,107 +50,97 @@ QUANTITY_IS_THE_ASK = ("service.change",)
 
 
 def code_of(row):
-    """The operation a line asks for, as its code.
+	"""The operation a line asks for, as its code.
 
-    `operation_of` answers with the operation's definition, which is what nearly every
-    caller wants. This answers with its name. The two are one step apart and the step
-    matters: a definition is never equal to a code, so a guard written against the wrong
-    one of them is a guard that silently never fires.
-    """
-    from nexgen_msp.utils import operations
+	`operation_of` answers with the operation's definition, which is what nearly every
+	caller wants. This answers with its name. The two are one step apart and the step
+	matters: a definition is never equal to a code, so a guard written against the wrong
+	one of them is a guard that silently never fires.
+	"""
+	from nexgen_msp.utils import operations
 
-    return (row.get("operation_code") or "").strip() or operations.from_legacy_action(
-        row.get("action")
-    )
+	return (row.get("operation_code") or "").strip() or operations.from_legacy_action(row.get("action"))
 
 
 def asked_quantity(code, asked):
-    """The quantity a line carries, or nothing when the act does not turn on one.
+	"""The quantity a line carries, or nothing when the act does not turn on one.
 
-    A target is one person or one machine, so a line that names no quantity means one of
-    it and is worth defaulting. Asking for a different quantity is the opposite: the
-    number *is* the request, and standing in a 1 for a number nobody gave would send a
-    company from five terabytes to one without anybody having asked for it.
-    """
-    if code in QUANTITY_IS_THE_ASK:
-        # a child row's Float holds 0 for a quantity nobody named, so 0 and absent are the
-        # same answer here. Returning the 0 instead would hand it to the lifecycle, which
-        # refuses it — and a change of *what* is provided legitimately names no quantity
-        return frappe.utils.flt(asked) or None
+	A target is one person or one machine, so a line that names no quantity means one of
+	it and is worth defaulting. Asking for a different quantity is the opposite: the
+	number *is* the request, and standing in a 1 for a number nobody gave would send a
+	company from five terabytes to one without anybody having asked for it.
+	"""
+	if code in QUANTITY_IS_THE_ASK:
+		# a child row's Float holds 0 for a quantity nobody named, so 0 and absent are the
+		# same answer here. Returning the 0 instead would hand it to the lifecycle, which
+		# refuses it — and a change of *what* is provided legitimately names no quantity
+		return frappe.utils.flt(asked) or None
 
-    return asked or 1
+	return asked or 1
 
 
 def validate_quantity_change(doc, row):
-    """A change asked for the quantity has to name a quantity, and a different one.
+	"""A change asked for the quantity has to name a quantity, and a different one.
 
-    Not every change is about a quantity. The same act also puts a running period onto
-    another service, and that one names no quantity at all — which is why the requirement
-    reads "the quantity differs from the current quantity *when quantity is the only
-    requested change*". So what is being asked is read off the line before anything is
-    demanded of it.
+	Not every change is about a quantity. The same act also puts a running period onto
+	another service, and that one names no quantity at all — which is why the requirement
+	reads "the quantity differs from the current quantity *when quantity is the only
+	requested change*". So what is being asked is read off the line before anything is
+	demanded of it.
 
-    The current quantity comes from the assignment rather than from what the browser said
-    it was: it is the company's own record, and a request built against a screen opened an
-    hour ago must not be stored as a change to a number that has since moved.
-    """
-    if code_of(row) not in QUANTITY_IS_THE_ASK:
-        return
+	The current quantity comes from the assignment rather than from what the browser said
+	it was: it is the company's own record, and a request built against a screen opened an
+	hour ago must not be stored as a change to a number that has since moved.
+	"""
+	if code_of(row) not in QUANTITY_IS_THE_ASK:
+		return
 
-    if not row.source_service_assignment:
-        frappe.throw(
-            _("Row {0}: a change is asked of a service already running.").format(row.idx)
-        )
+	if not row.source_service_assignment:
+		frappe.throw(_("Row {0}: a change is asked of a service already running.").format(row.idx))
 
-    held = (
-        frappe.db.get_value(
-            ASSIGNMENT,
-            row.source_service_assignment,
-            ["service_item", "quantity", "assignment_scope"],
-            as_dict=True,
-        )
-        or {}
-    )
+	held = (
+		frappe.db.get_value(
+			ASSIGNMENT,
+			row.source_service_assignment,
+			["service_item", "quantity", "assignment_scope"],
+			as_dict=True,
+		)
+		or {}
+	)
 
-    if row.requested_service and row.requested_service != held.get("service_item"):
-        # the period is being moved onto another service, which is a change of what is
-        # provided and not of how much of it
-        return
+	if row.requested_service and row.requested_service != held.get("service_item"):
+		# the period is being moved onto another service, which is a change of what is
+		# provided and not of how much of it
+		return
 
-    if held.get("assignment_scope") != COMPANY_SCOPE:
-        # a service held per person or per machine is one of it each: there is no quantity
-        # to ask for. The builder offers this act on the company's own services only, and
-        # that has to hold for a payload that never came from the builder
-        frappe.throw(
-            _("Row {0}: only a service the company itself holds is counted by the unit.").format(
-                row.idx
-            )
-        )
+	if held.get("assignment_scope") != COMPANY_SCOPE:
+		# a service held per person or per machine is one of it each: there is no quantity
+		# to ask for. The builder offers this act on the company's own services only, and
+		# that has to hold for a payload that never came from the builder
+		frappe.throw(
+			_("Row {0}: only a service the company itself holds is counted by the unit.").format(row.idx)
+		)
 
-    asked = row.requested_quantity
+	asked = row.requested_quantity
 
-    if asked in (None, "") or frappe.utils.flt(asked) <= 0:
-        frappe.throw(
-            _("Row {0}: say how much of this service is wanted.").format(row.idx)
-        )
+	if asked in (None, "") or frappe.utils.flt(asked) <= 0:
+		frappe.throw(_("Row {0}: say how much of this service is wanted.").format(row.idx))
 
-    running = frappe.utils.flt(held.get("quantity"))
+	running = frappe.utils.flt(held.get("quantity"))
 
-    if running and frappe.utils.flt(asked) == running:
-        frappe.throw(
-            _("Row {0}: this service already runs at {1}. Ask for a different quantity.").format(
-                row.idx, running
-            )
-        )
+	if running and frappe.utils.flt(asked) == running:
+		frappe.throw(
+			_("Row {0}: this service already runs at {1}. Ask for a different quantity.").format(
+				row.idx, running
+			)
+		)
 
 
 def operation_of(row):
 	"""The operation a line asks for, whether it was written as a code or as an old action."""
 	from nexgen_msp.utils import operations
 
-	code = (row.get("operation_code") or "").strip() or operations.from_legacy_action(
-		row.get("action")
-	)
+	code = (row.get("operation_code") or "").strip() or operations.from_legacy_action(row.get("action"))
 
 	return operations.get(code)
 
@@ -251,10 +241,18 @@ def open_assignment_for(customer, service_item, scope, target):
 
 	from nexgen_msp.utils import assignments
 
-	conditions = ["sa.customer = %(customer)s", "sa.service_item = %(service_item)s",
-	              "sa.assignment_scope = %(scope)s", f"{assignments.status_sql()} in %(open)s"]
-	params = {"customer": customer, "service_item": service_item, "scope": scope,
-	          "open": assignments.OPEN_ASSIGNMENT_STATUSES}
+	conditions = [
+		"sa.customer = %(customer)s",
+		"sa.service_item = %(service_item)s",
+		"sa.assignment_scope = %(scope)s",
+		f"{assignments.status_sql()} in %(open)s",
+	]
+	params = {
+		"customer": customer,
+		"service_item": service_item,
+		"scope": scope,
+		"open": assignments.OPEN_ASSIGNMENT_STATUSES,
+	}
 	if scope in TARGET_FIELD:
 		conditions.append(f"sa.{TARGET_FIELD[scope]} = %(target)s")
 		params["target"] = target
@@ -382,9 +380,7 @@ def validate_subject(doc, row):
 	"""Who the line is for: named, ours, and consistent with the target it carries."""
 	if requested_subject_of(row):
 		if row.get("requested_for_user") or row.get("client_user"):
-			frappe.throw(
-				_("Row {0}: a new person cannot also be an existing one.").format(row.idx)
-			)
+			frappe.throw(_("Row {0}: a new person cannot also be an existing one.").format(row.idx))
 		return
 
 	person = row.get("requested_for_user")
@@ -427,9 +423,7 @@ def validate_subject(doc, row):
 						frappe.db.get_value("MSP Managed Device", row.managed_device, "hostname")
 						or row.managed_device
 					),
-					frappe.bold(
-						frappe.db.get_value("MSP Client User", person, "full_name") or person
-					),
+					frappe.bold(frappe.db.get_value("MSP Client User", person, "full_name") or person),
 				)
 			)
 
@@ -446,15 +440,22 @@ def validate_action_against_state(doc, row):
 
 	if action in ACTS_ON_EXISTING:
 		if not assignment:
-			frappe.throw(
-				_("Row {0}: say which service is to be {1}.").format(row.idx, _(action.lower()))
-			)
+			frappe.throw(_("Row {0}: say which service is to be {1}.").format(row.idx, _(action.lower())))
 
 		current = frappe.db.get_value(
 			ASSIGNMENT,
 			assignment,
-			["customer", "assignment_scope", "client_user", "managed_device", "operational_status", "service_item",
-             "effective_start_date", "effective_end_date", "billing_status"],
+			[
+				"customer",
+				"assignment_scope",
+				"client_user",
+				"managed_device",
+				"operational_status",
+				"service_item",
+				"effective_start_date",
+				"effective_end_date",
+				"billing_status",
+			],
 			as_dict=True,
 		)
 
@@ -512,7 +513,9 @@ def validate_action_against_state(doc, row):
 		state = assignments.current_state(current, pauses.get(assignment))
 		if state["dated_change"]:
 			frappe.throw(
-				_("Row {0}: this service already has a scheduled change. Wait until it takes effect before asking for another operation.").format(row.idx)
+				_(
+					"Row {0}: this service already has a scheduled change. Wait until it takes effect before asking for another operation."
+				).format(row.idx)
 			)
 		permitted = allowed_actions(state["operational_status"])
 
@@ -530,9 +533,7 @@ def validate_action_against_state(doc, row):
 
 	if action in ACTS_ON_NOTHING:
 		if assignment:
-			frappe.throw(
-				_("Row {0}: adding a service does not act on one already there.").format(row.idx)
-			)
+			frappe.throw(_("Row {0}: adding a service does not act on one already there.").format(row.idx))
 
 		field = TARGET_FIELD.get(row.target_scope)
 		target = row.get(field) if field else None
@@ -647,7 +648,9 @@ def subject_key(row):
 def device_requirement_key(row):
 	"""Which machine a line needs: the key of its Requested Device, or its Managed Device record."""
 	if row.get("requested_device"):
-		return frappe.db.get_value("MSP Requested Device", row.get("requested_device"), "device_requirement_key")
+		return frappe.db.get_value(
+			"MSP Requested Device", row.get("requested_device"), "device_requirement_key"
+		)
 
 	device = row.get("managed_device")
 

@@ -21,18 +21,18 @@ from nexgen_msp.utils.auth_constants import ALLOW_NATIVE_LOGIN_KEY
 
 
 def block_native_login(login_manager=None):
-    """Refuse `cmd=login` and `/api/method/login`, whatever the credentials.
+	"""Refuse `cmd=login` and `/api/method/login`, whatever the credentials.
 
-    Refusing ahead of `authenticate()` also means the answer is identical for a
-    right and a wrong password, so this leaves no oracle behind.
+	Refusing ahead of `authenticate()` also means the answer is identical for a
+	right and a wrong password, so this leaves no oracle behind.
 
-    Deliberately silent: the endpoint is unauthenticated, and a row per hit would
-    hand an anonymous caller a way to grow the database at will.
-    """
-    if frappe.conf.get(ALLOW_NATIVE_LOGIN_KEY):
-        # Recovery valve, and it means editing site_config.json on the server —
-        # not a door anyone can open from the network. It does drop the second
-        # factor for every account, so it must stay off outside recovery.
-        return
+	Deliberately silent: the endpoint is unauthenticated, and a row per hit would
+	hand an anonymous caller a way to grow the database at will.
+	"""
+	if frappe.conf.get(ALLOW_NATIVE_LOGIN_KEY):
+		# Recovery valve, and it means editing site_config.json on the server —
+		# not a door anyone can open from the network. It does drop the second
+		# factor for every account, so it must stay off outside recovery.
+		return
 
-    frappe.throw(_("Please sign in through the Nexgen application."), frappe.AuthenticationError)
+	frappe.throw(_("Please sign in through the Nexgen application."), frappe.AuthenticationError)

@@ -65,9 +65,7 @@ def _in_scope():
 	for field in ("msp_service_scope", "msp_invoice_label", "msp_service_enabled"):
 		if frappe.db.has_column(ITEM, field):
 			names.update(
-				frappe.db.sql_list(
-					f"select name from `tabItem` where ifnull(`{field}`, '') not in ('', '0')"
-				)
+				frappe.db.sql_list(f"select name from `tabItem` where ifnull(`{field}`, '') not in ('', '0')")
 			)
 
 	names.update(
@@ -311,8 +309,12 @@ def _group(row, restorable):
 	if row["disabled"] or (row["has_month_uom"] and row["month_conversion_factor"] not in (1, 1.0)):
 		return REVIEW
 
-	if row["stock_uom"] == MONTH and not row["msp_service_scope"] and not any(
-		(row["open_msp_assignments"], row["historical_msp_assignments"], row["msp_contract_references"])
+	if (
+		row["stock_uom"] == MONTH
+		and not row["msp_service_scope"]
+		and not any(
+			(row["open_msp_assignments"], row["historical_msp_assignments"], row["msp_contract_references"])
+		)
 	):
 		return REVIEW
 
@@ -365,8 +367,7 @@ def _restore_one(selection):
 			# the audit says what it saw; an Item that moved since is not ours to rewrite
 			if seen is not None and str(current) != str(seen):
 				raise ValidationError(
-					"This Item changed after the audit was generated. "
-					"Refresh the audit before restoring it.",
+					"This Item changed after the audit was generated. Refresh the audit before restoring it.",
 					"ITEM_CHANGED_SINCE_AUDIT",
 				)
 
@@ -379,8 +380,7 @@ def _restore_one(selection):
 
 			if str(current) != str(proven[field]["current"]):
 				raise ValidationError(
-					"This Item changed after the audit was generated. "
-					"Refresh the audit before restoring it.",
+					"This Item changed after the audit was generated. Refresh the audit before restoring it.",
 					"ITEM_CHANGED_SINCE_AUDIT",
 				)
 

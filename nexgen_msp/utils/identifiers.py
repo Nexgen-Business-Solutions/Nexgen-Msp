@@ -11,77 +11,77 @@ from nexgen_msp.utils.errors import ValidationError
 
 
 def record_serial(device, serial, overwrite=False):
-    """Put a serial on a machine. Returns whether anything was written."""
-    serial = (serial or "").strip()
+	"""Put a serial on a machine. Returns whether anything was written."""
+	serial = (serial or "").strip()
 
-    if not serial or not device:
-        return False
+	if not serial or not device:
+		return False
 
-    doc = frappe.get_doc("MSP Managed Device", device)
+	doc = frappe.get_doc("MSP Managed Device", device)
 
-    # a value already on file was put there by someone who had the machine in their
-    # hands, and is not overwritten from a form
-    if (doc.serial_number or "").strip() and not overwrite:
-        return False
+	# a value already on file was put there by someone who had the machine in their
+	# hands, and is not overwritten from a form
+	if (doc.serial_number or "").strip() and not overwrite:
+		return False
 
-    doc.serial_number = serial
-    _ask(doc.validate_unique_serial)
-    doc.db_set("serial_number", doc.serial_number)
+	doc.serial_number = serial
+	_ask(doc.validate_unique_serial)
+	doc.db_set("serial_number", doc.serial_number)
 
-    return True
+	return True
 
 
 def record_username(client_user, username, overwrite=False):
-    """Put an account name on a person. Returns whether anything was written."""
-    username = (username or "").strip()
+	"""Put an account name on a person. Returns whether anything was written."""
+	username = (username or "").strip()
 
-    if not username or not client_user:
-        return False
+	if not username or not client_user:
+		return False
 
-    doc = frappe.get_doc("MSP Client User", client_user)
+	doc = frappe.get_doc("MSP Client User", client_user)
 
-    if (doc.username or "").strip() and not overwrite:
-        return False
+	if (doc.username or "").strip() and not overwrite:
+		return False
 
-    doc.username = username
-    _ask(doc.validate_unique_username)
-    doc.db_set("username", doc.username)
+	doc.username = username
+	_ask(doc.validate_unique_username)
+	doc.db_set("username", doc.username)
 
-    return True
+	return True
 
 
 def require_username(client_user, username=None):
-    """A personal service is issued against the username the person uses on it."""
-    held = (frappe.db.get_value("MSP Client User", client_user, "username") or "").strip()
-    given = (username or "").strip()
+	"""A personal service is issued against the username the person uses on it."""
+	held = (frappe.db.get_value("MSP Client User", client_user, "username") or "").strip()
+	given = (username or "").strip()
 
-    if not held and not given:
-        raise ValidationError(
-            "This service needs the username the person uses on it, and none is recorded yet.",
-            "VALIDATION_ERROR",
-        )
+	if not held and not given:
+		raise ValidationError(
+			"This service needs the username the person uses on it, and none is recorded yet.",
+			"VALIDATION_ERROR",
+		)
 
-    if given and given != held:
-        record_username(client_user, given, overwrite=True)
+	if given and given != held:
+		record_username(client_user, given, overwrite=True)
 
 
 def require_serial(device, serial_number=None):
-    """A machine service is issued against the serial engraved on the machine."""
-    held = (frappe.db.get_value("MSP Managed Device", device, "serial_number") or "").strip()
-    given = (serial_number or "").strip()
+	"""A machine service is issued against the serial engraved on the machine."""
+	held = (frappe.db.get_value("MSP Managed Device", device, "serial_number") or "").strip()
+	given = (serial_number or "").strip()
 
-    if not held and not given:
-        raise ValidationError(
-            "This service runs on a machine, and this one has no serial number yet.",
-            "VALIDATION_ERROR",
-        )
+	if not held and not given:
+		raise ValidationError(
+			"This service runs on a machine, and this one has no serial number yet.",
+			"VALIDATION_ERROR",
+		)
 
-    if given and given != held:
-        record_serial(device, given, overwrite=True)
+	if given and given != held:
+		record_serial(device, given, overwrite=True)
 
 
 def _ask(rule):
-    try:
-        rule()
-    except frappe.ValidationError as exc:
-        raise ValidationError(frappe.utils.strip_html(str(exc)), "VALIDATION_ERROR") from exc
+	try:
+		rule()
+	except frappe.ValidationError as exc:
+		raise ValidationError(frappe.utils.strip_html(str(exc)), "VALIDATION_ERROR") from exc

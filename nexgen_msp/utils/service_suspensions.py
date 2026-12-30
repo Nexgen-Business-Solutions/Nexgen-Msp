@@ -79,9 +79,7 @@ def _validate_sequence(doc):
 				frappe.throw(_("Row {0}: the open suspension must be the last one.").format(previous.idx))
 
 			if frappe.utils.getdate(row.suspended_on) < frappe.utils.getdate(previous.resumed_on):
-				frappe.throw(
-					_("Row {0}: the service was still suspended on that day.").format(row.idx)
-				)
+				frappe.throw(_("Row {0}: the service was still suspended on that day.").format(row.idx))
 
 		previous = row
 
@@ -105,14 +103,10 @@ def _validate_bounds(doc):
 			frappe.throw(_("Row {0}: a suspension cannot start in the future.").format(row.idx))
 
 		if start and suspended_on < start:
-			frappe.throw(
-				_("Row {0}: a suspension cannot start before the service did.").format(row.idx)
-			)
+			frappe.throw(_("Row {0}: a suspension cannot start before the service did.").format(row.idx))
 
 		if end and suspended_on > end:
-			frappe.throw(
-				_("Row {0}: a suspension cannot start after the service ended.").format(row.idx)
-			)
+			frappe.throw(_("Row {0}: a suspension cannot start after the service ended.").format(row.idx))
 
 
 def _validate_status_agrees(doc):
@@ -122,6 +116,4 @@ def _validate_status_agrees(doc):
 		frappe.throw(_("A suspended service must have exactly one open suspension."))
 
 	if doc.operational_status in PROVIDING_STATUSES and open_rows:
-		frappe.throw(
-			_("{0} service cannot have an open suspension.").format(_(doc.operational_status))
-		)
+		frappe.throw(_("{0} service cannot have an open suspension.").format(_(doc.operational_status)))

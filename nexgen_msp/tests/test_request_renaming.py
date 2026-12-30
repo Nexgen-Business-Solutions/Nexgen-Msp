@@ -38,7 +38,9 @@ def request_state(request):
 			"MSP Work Order": orders,
 		},
 		"versions": frappe.db.count("Version", {"ref_doctype": "MSP Request", "docname": request}),
-		"comments": frappe.db.count("Comment", {"reference_doctype": "MSP Request", "reference_name": request}),
+		"comments": frappe.db.count(
+			"Comment", {"reference_doctype": "MSP Request", "reference_name": request}
+		),
 		"renamed": frappe.db.count(
 			"Comment", {"reference_doctype": "DocType", "reference_name": ("in", NEW_NAMES)}
 		),
@@ -86,15 +88,18 @@ def owned_request(case):
 			"status": "Open",
 		}
 	).insert(ignore_permissions=True)
-	RequestedClientUserService.create_or_update_draft(doc.name, "new:renamed", {"full_name": f"{PREFIX} Renamed New"})
-	RequestedDeviceService.create_or_update_draft(doc.name, "new-device:renamed", {"display_label": "Renamed laptop"})
+	RequestedClientUserService.create_or_update_draft(
+		doc.name, "new:renamed", {"full_name": f"{PREFIX} Renamed New"}
+	)
+	RequestedDeviceService.create_or_update_draft(
+		doc.name, "new-device:renamed", {"display_label": "Renamed laptop"}
+	)
 	frappe.db.commit()
 
 	return doc.name
 
 
 class TestRequestDoctypeRename(MSPTestCase):
-
 	def test_rename_changes_nothing_once_the_new_names_are_in_place(self):
 		request = owned_request(self)
 		before = request_state(request)
@@ -105,7 +110,9 @@ class TestRequestDoctypeRename(MSPTestCase):
 		self.assertEqual(before["comments"], 1)
 		self.assertEqual(before["line parents"], (("MSP Request", 2),))
 
-		self.assertEqual(before["doctypes"], {**dict.fromkeys(OLD_NAMES, False), **dict.fromkeys(NEW_NAMES, True)})
+		self.assertEqual(
+			before["doctypes"], {**dict.fromkeys(OLD_NAMES, False), **dict.fromkeys(NEW_NAMES, True)}
+		)
 
 		output, _ = printed(rename_request_doctypes.execute)
 
@@ -126,7 +133,9 @@ class TestRequestDoctypeRename(MSPTestCase):
 		output, _ = printed(rename_request_doctypes.execute)
 
 		self.assertIn("0 request doctype(s) renamed, 1 stored name(s) moved", output)
-		self.assertEqual(frappe.db.get_value("Deleted Document", record.name, "deleted_doctype"), "MSP Work Order")
+		self.assertEqual(
+			frappe.db.get_value("Deleted Document", record.name, "deleted_doctype"), "MSP Work Order"
+		)
 
 	def forget_record(self, name):
 		frappe.db.delete("Deleted Document", {"name": name})
@@ -183,7 +192,9 @@ class TestRequestFieldRename(MSPTestCase):
 
 	def seed_old_column(self):
 		frappe.db.sql_ddl(f"alter table `{CARRIER_TABLE}` add column `service_request` varchar(140)")
-		frappe.db.sql_ddl(f"alter table `{CARRIER_TABLE}` add index `carrier_request` (`service_request`, `note`)")
+		frappe.db.sql_ddl(
+			f"alter table `{CARRIER_TABLE}` add index `carrier_request` (`service_request`, `note`)"
+		)
 
 		for note, value in (("a", "SR-ZZTEST-1"), ("b", "SR-ZZTEST-2"), ("c", None)):
 			frappe.db.sql(

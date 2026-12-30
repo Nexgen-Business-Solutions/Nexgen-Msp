@@ -31,10 +31,20 @@ RESOURCE_PREFIXES = (
 
 # Frappe's generic readers/writers and controller calls name their target in these
 # fields. A field's free text is not an application target merely because it says MSP.
-DOCTYPE_KEYS = frozenset({
-	"doctype", "dt", "parenttype", "parent_doctype", "reference_doctype", "ref_doctype",
-	"attached_to_doctype", "target_doctype", "source_doctype", "document_type",
-})
+DOCTYPE_KEYS = frozenset(
+	{
+		"doctype",
+		"dt",
+		"parenttype",
+		"parent_doctype",
+		"reference_doctype",
+		"ref_doctype",
+		"attached_to_doctype",
+		"target_doctype",
+		"source_doctype",
+		"document_type",
+	}
+)
 JSON_ARGUMENT_KEYS = frozenset({"doc", "docs", "document", "args", "kwargs", "data"})
 GENERIC_METHOD_ALIASES = frozenset({"run_doc_method", "upload_file"})
 
@@ -96,7 +106,7 @@ def _rpc_method(path, params=None):
 		return cmd
 	for prefix in METHOD_PREFIXES:
 		if path.startswith(prefix):
-			return unquote(path[len(prefix):].rstrip("/"))
+			return unquote(path[len(prefix) :].rstrip("/"))
 	return None
 
 
@@ -148,12 +158,10 @@ def _is_protected_api(path):
 			# V2 can resolve a controller by DocType rather than a dotted module name.
 			if "/" in method and _owned_doctype(method.split("/", 1)[0]):
 				return True
-		return (
-			method.startswith("frappe.") or method in GENERIC_METHOD_ALIASES
-		) and _has_msp_target(params)
+		return (method.startswith("frappe.") or method in GENERIC_METHOD_ALIASES) and _has_msp_target(params)
 	for prefix in RESOURCE_PREFIXES:
 		if path.startswith(prefix + "/"):
-			doctype = unquote(path[len(prefix) + 1:].split("/", 1)[0])
+			doctype = unquote(path[len(prefix) + 1 :].split("/", 1)[0])
 			return _owned_doctype(doctype)
 	return False
 
@@ -195,29 +203,29 @@ def require_two_factor(*args, **kwargs):
 def guard(*args, **kwargs):
 	"""Send somebody who lands on the desk without a door to it back to their own home.
 
-	It used to send every Website User to the site's front door. That was the right answer
-	while this was the only application here, and the wrong one as soon as it was not:
-	somebody else's portal account was pushed off their own pages onto a login screen. Now
-	each account goes where its own rule says it belongs, and only an account the rules give
-	no home at all falls back to the front door.
+		It used to send every Website User to the site's front door. That was the right answer
+		while this was the only application here, and the wrong one as soon as it was not:
+		somebody else's portal account was pushed off their own pages onto a login screen. Now
+		each account goes where its own rule says it belongs, and only an account the rules give
+		no home at all falls back to the front door.
 
-Whether an account can get in at all is one question, asked in one place, so that the
-	screen offering the door and the request shutting it cannot disagree. It is both halves
-	at once: the rule has to open the door, and Frappe has to be willing to let them through
-	it — our own technicians are Website Users on purpose, and being shown Frappe's refusal
-	page is worse for them than being taken home.
+	Whether an account can get in at all is one question, asked in one place, so that the
+		screen offering the door and the request shutting it cannot disagree. It is both halves
+		at once: the rule has to open the door, and Frappe has to be willing to let them through
+		it — our own technicians are Website Users on purpose, and being shown Frappe's refusal
+		page is worse for them than being taken home.
 
-	While the routing switch is off, so is all of this: the guard goes back to turning away
-	whoever has no desk seat, which is what it did before there were rules. A switch that
-	left the desk decided by rules would not be a way back from a bad one.
+		While the routing switch is off, so is all of this: the guard goes back to turning away
+		whoever has no desk seat, which is what it did before there were rules. A switch that
+		left the desk decided by rules would not be a way back from a bad one.
 
-	The builtin Administrator always passes. It is the account that has to be able to reach
-	the desk and correct a rule that shut everybody out, including itself.
+		The builtin Administrator always passes. It is the account that has to be able to reach
+		the desk and correct a rule that shut everybody out, including itself.
 
-	Nobody is ever moved between hostnames. Frappe writes its session cookie without a
-	Domain, so it belongs to the host that issued it: carrying someone across to the portal
-	address would hand them a host their session was never given to, and drop them on the
-	login screen. The portal address is therefore used only in the links we email out.
+		Nobody is ever moved between hostnames. Frappe writes its session cookie without a
+		Domain, so it belongs to the host that issued it: carrying someone across to the portal
+		address would hand them a host their session was never given to, and drop them on the
+		login screen. The portal address is therefore used only in the links we email out.
 	"""
 	request = getattr(frappe.local, "request", None)
 

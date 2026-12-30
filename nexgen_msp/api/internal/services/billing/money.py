@@ -14,21 +14,21 @@ from frappe.utils import flt
 
 
 def signed(amount, credit=False):
-    """The amount as it should be read: a credit deducts, anything else stands as recorded."""
-    value = flt(amount)
+	"""The amount as it should be read: a credit deducts, anything else stands as recorded."""
+	value = flt(amount)
 
-    return -abs(value) if credit else value
+	return -abs(value) if credit else value
 
 
 def totals_by_currency(rows):
-    """Signed totals, one per currency, because two currencies are never one number."""
-    totals = {}
+	"""Signed totals, one per currency, because two currencies are never one number."""
+	totals = {}
 
-    for currency, amount in rows:
-        key = currency or ""
-        totals[key] = flt(totals.get(key, 0) + flt(amount), 2)
+	for currency, amount in rows:
+		key = currency or ""
+		totals[key] = flt(totals.get(key, 0) + flt(amount), 2)
 
-    return [
-        {"currency": currency, "amount": amount}
-        for currency, amount in sorted(totals.items(), key=lambda pair: -abs(pair[1]))
-    ]
+	return [
+		{"currency": currency, "amount": amount}
+		for currency, amount in sorted(totals.items(), key=lambda pair: -abs(pair[1]))
+	]

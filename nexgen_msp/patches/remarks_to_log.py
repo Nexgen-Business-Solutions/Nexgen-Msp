@@ -28,9 +28,7 @@ def execute():
 		for row in rows:
 			# a record already carrying a log has been through this, or has been written
 			# to since: never stack a second copy of the same note on it
-			if frappe.db.exists(
-				"MSP Remark", {"parent": row.name, "parenttype": doctype}
-			):
+			if frappe.db.exists("MSP Remark", {"parent": row.name, "parenttype": doctype}):
 				continue
 
 			doc = frappe.get_doc(doctype, row.name)

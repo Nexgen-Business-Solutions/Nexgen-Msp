@@ -33,9 +33,7 @@ class MSPContract(Document):
 		for row in self.services:
 			if row.service_item in seen:
 				frappe.throw(
-					_("Row {0}: {1} is listed twice on this contract.").format(
-						row.idx, row.service_item
-					)
+					_("Row {0}: {1} is listed twice on this contract.").format(row.idx, row.service_item)
 				)
 			seen.add(row.service_item)
 

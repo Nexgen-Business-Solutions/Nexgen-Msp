@@ -22,9 +22,7 @@ class MSPNotificationRule(Document):
 		declared = registry.rule(self.rule_key)
 
 		if not declared:
-			frappe.throw(
-				_("{0} is not a notification this application owns.").format(self.rule_key)
-			)
+			frappe.throw(_("{0} is not a notification this application owns.").format(self.rule_key))
 
 		if self.kind != declared["kind"]:
 			frappe.throw(
@@ -34,9 +32,7 @@ class MSPNotificationRule(Document):
 			)
 
 		if self.trigger_key != declared["trigger_key"]:
-			frappe.throw(
-				_("The trigger of {0} is fixed by the application.").format(self.rule_key)
-			)
+			frappe.throw(_("The trigger of {0} is fixed by the application.").format(self.rule_key))
 
 		# the registry owns protection, not the payload: a rule cannot be unprotected by
 		# sending protected=0, and a protected one cannot be switched off at all
@@ -47,15 +43,11 @@ class MSPNotificationRule(Document):
 
 		if self.template_name not in declared["templates"]:
 			frappe.throw(
-				_("{0} cannot be sent with the template {1}.").format(
-					self.rule_key, self.template_name
-				)
+				_("{0} cannot be sent with the template {1}.").format(self.rule_key, self.template_name)
 			)
 
 		if self.audience_key not in declared["audiences"]:
-			frappe.throw(
-				_("{0} cannot be addressed to {1}.").format(self.rule_key, self.audience_key)
-			)
+			frappe.throw(_("{0} cannot be addressed to {1}.").format(self.rule_key, self.audience_key))
 
 	def hold_the_shape(self):
 		if self.kind == registry.EVENT:
@@ -76,16 +68,11 @@ class MSPNotificationRule(Document):
 
 			return
 
-		if self.condition_key and self.condition_key not in registry.allowed_conditions(
-			self.rule_key
-		):
+		if self.condition_key and self.condition_key not in registry.allowed_conditions(self.rule_key):
 			frappe.throw(_("{0} cannot watch {1}.").format(self.rule_key, self.condition_key))
 
 		adapter = (
-			registry.condition(
-				registry.effective_condition_key(self.rule_key, self.condition_key)
-			)
-			or {}
+			registry.condition(registry.effective_condition_key(self.rule_key, self.condition_key)) or {}
 		)
 
 		if frappe.utils.cint(self.initial_delay_value) < 0:
@@ -98,9 +85,7 @@ class MSPNotificationRule(Document):
 			frappe.throw(_("A reminder needs a maximum number of sends."))
 
 		if self.stop_condition_key not in adapter.get("stop_conditions", ()):
-			frappe.throw(
-				_("{0} is not a way this reminder can stop.").format(self.stop_condition_key)
-			)
+			frappe.throw(_("{0} is not a way this reminder can stop.").format(self.stop_condition_key))
 
 		self.hold_the_timezone()
 		self.hold_the_quiet_hours()
@@ -140,9 +125,7 @@ class MSPNotificationRule(Document):
 
 		if self.escalation_audience_key not in registry.AUDIENCES:
 			frappe.throw(
-				_("{0} is not an audience this application resolves.").format(
-					self.escalation_audience_key
-				)
+				_("{0} is not an audience this application resolves.").format(self.escalation_audience_key)
 			)
 
 		# "after reminder N" means the ones that follow it, so an escalation after the last

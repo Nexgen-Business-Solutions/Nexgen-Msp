@@ -96,9 +96,7 @@ class NexgenLoginRule(Document):
 
 		for row in self.applicable_roles:
 			if row.role in seen:
-				frappe.throw(
-					_("{0} appears twice. One line per role.").format(frappe.bold(row.role))
-				)
+				frappe.throw(_("{0} appears twice. One line per role.").format(frappe.bold(row.role)))
 
 			seen.add(row.role)
 

@@ -125,20 +125,23 @@ def validate_holder_log(doc):
 		if holder_customer != doc.customer:
 			frappe.throw(
 				_("Row {0}: {1} belongs to customer {2}, not {3}.").format(
-					row.idx, frappe.bold(row.client_user), frappe.bold(holder_customer), frappe.bold(doc.customer)
+					row.idx,
+					frappe.bold(row.client_user),
+					frappe.bold(holder_customer),
+					frappe.bold(doc.customer),
 				)
 			)
 
 		if previous:
 			if frappe.utils.getdate(row.from_date) < frappe.utils.getdate(previous.from_date):
 				frappe.throw(
-					_("Row {0}: a holder period cannot start before the one recorded above it.").format(row.idx)
+					_("Row {0}: a holder period cannot start before the one recorded above it.").format(
+						row.idx
+					)
 				)
 
 			if not previous.to_date:
-				frappe.throw(
-					_("Row {0}: the open holder period must be the last one.").format(previous.idx)
-				)
+				frappe.throw(_("Row {0}: the open holder period must be the last one.").format(previous.idx))
 
 			if frappe.utils.getdate(row.from_date) < frappe.utils.getdate(previous.to_date):
 				frappe.throw(
