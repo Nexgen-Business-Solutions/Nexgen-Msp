@@ -91,24 +91,35 @@ export default function NewServiceRequest() {
     } finally { setLeavingSave(false); }
   };
 
-  // staff serve every customer, so they must say who they are acting for; a contact has
-  // only their own and never sees this
+  // Staff choose here; customer accounts choose among their memberships in the workspace.
   const { data: session } = useSession();
   const onBehalf = !isPortalOnly(session?.roles);
   const customer = usePortalFilters((state) => state.customer);
   const setCustomer = usePortalFilters((state) => state.setCustomer);
   const options = useUserFilterOptions(onBehalf);
 
-  // a draft reopened by staff is worked on for the company it was written for, and only
-  // for that one: the selector put it back under that company anyway, after everything
-  // picked for it had already been cleared as a switch
+  // A reopened request belongs to its saved company, including for a contact with more
+  // than one membership. Restoring its context must preserve the request's chosen people.
   const writtenFor = onBehalf ? builder.sourceCustomer : null;
 
   useEffect(() => {
-    if (onBehalf && builder.sourceCustomer && builder.sourceCustomer !== customer) {
+    if (!onBehalf && builder.sourceCustomer && params.has('company') && params.get('company') !== builder.sourceCustomer) {
+      // A deep link may carry a previous company choice. The saved request is the
+      // authority for its company; keep the URL and workspace in agreement.
+      allowNavigation.current = true;
+      try {
+        setParams((current) => {
+          const next = new URLSearchParams(current);
+          next.set('company', builder.sourceCustomer as string);
+          return next;
+        }, { replace: true });
+      } finally { allowNavigation.current = false; }
+      return;
+    }
+    if (builder.sourceCustomer && builder.sourceCustomer !== customer) {
       setCustomer(builder.sourceCustomer);
     }
-  }, [onBehalf, builder.sourceCustomer, customer, setCustomer]);
+  }, [onBehalf, builder.sourceCustomer, customer, setCustomer, params, setParams]);
 
   // staff must say who they are acting for before any of the People actions can open: the
   // dialogs list that company's people, and a subject saved without one belongs to nobody

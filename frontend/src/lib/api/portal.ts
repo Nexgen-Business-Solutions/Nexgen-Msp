@@ -187,8 +187,8 @@ export type ApprovalRights = {
   awaiting: number;
 };
 
-export const getMyApprovalRights = (signal?: AbortSignal) =>
-  get<ApprovalRights>(`${BASE}.get_my_approval_rights`, undefined, signal);
+export const getMyApprovalRights = (customer?: string, signal?: AbortSignal) =>
+  get<ApprovalRights>(`${BASE}.get_my_approval_rights`, { customer }, signal);
 
 export const approveRequest = (name: string, reason?: string) =>
   post<ServiceRequestDetail>(`${BASE}.approve_request`, { name, reason });
@@ -234,10 +234,9 @@ export const listClientUsers = (params: ListParams = {}, signal?: AbortSignal) =
 
 export type DepartmentOption = { value: string; label: string };
 
-/** The one global department catalogue. No Customer context: it is the same list for
- * everyone. */
-export const listDepartments = (signal?: AbortSignal) =>
-  get<DepartmentOption[]>(`${BASE}.list_departments`, undefined, signal);
+/** Shared departments plus the selected company's private entries. */
+export const listDepartments = (customer?: string, signal?: AbortSignal) =>
+  get<DepartmentOption[]>(`${BASE}.list_departments`, { customer }, signal);
 
 export const listDevices = (params: ListParams = {}, signal?: AbortSignal) =>
   get<Paginated<ManagedDevice>>(`${BASE}.list_devices`, params, signal);

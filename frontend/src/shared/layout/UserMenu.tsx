@@ -6,6 +6,8 @@ import { logout } from '@/lib/api/client';
 import MyTwoFactorModal from '@/features/auth/components/MyTwoFactorModal';
 import { useSession } from '@/shared/hooks/useSession';
 import ConfirmModal from '@/shared/components/ConfirmModal';
+import { usePortalFilters } from '@/features/portal/store/usePortalFilters';
+import { isPortalOnly } from './navigation';
 
 const getInitials = (fullName?: string | null, email?: string | null) => {
   const source = (fullName || '').trim();
@@ -23,6 +25,7 @@ const UserMenu: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: session } = useSession();
+  const customer = usePortalFilters((state) => state.customer);
 
   const [open, setOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -60,13 +63,14 @@ const UserMenu: React.FC = () => {
       await logout();
     } finally {
       queryClient.clear();
+      usePortalFilters.getState().setCustomer(null);
       navigate('/msp/login', { replace: true });
     }
   };
 
   const details = [
     { icon: Mail, value: email },
-    { icon: Building2, value: session?.customer },
+    { icon: Building2, value: isPortalOnly(session?.roles) ? customer : session?.customer },
   ].filter((item) => Boolean(item.value));
 
   return (

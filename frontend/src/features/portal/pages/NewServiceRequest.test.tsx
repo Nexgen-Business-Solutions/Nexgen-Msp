@@ -7,6 +7,9 @@ import { FrappeError } from '@/lib/api/client';
 import * as presentationApi from '@/lib/api/requestPresentation';
 import { presentationFixture } from '@/shared/request/presentation.fixture';
 import NewServiceRequest from './NewServiceRequest';
+import PortalCompanyWorkspace from '@/shared/layout/PortalCompanyWorkspace';
+import { usePortalFilters } from '../store/usePortalFilters';
+import type { SessionContext } from '@/lib/api/session';
 
 const pageOf = <T,>(rows: T[]) => ({ rows, total: rows.length, truncated: false });
 
@@ -15,6 +18,7 @@ vi.mock('@/lib/api/portal', async (importOriginal) => {
   return {
     ...actual,
     getMyApprovalRights: vi.fn(),
+    getSummary: vi.fn(),
     searchRequestUsers: vi.fn(),
     getNewPersonContext: vi.fn(),
     getRequestSubmissionContext: vi.fn(),
@@ -29,6 +33,7 @@ vi.mock('@/lib/api/portal', async (importOriginal) => {
     listSelectableClientUsers: vi.fn(),
     listSelectableDevices: vi.fn(),
     getPortalFilterOptions: vi.fn(),
+    listSubscribedServices: vi.fn(),
   };
 });
 
@@ -271,6 +276,8 @@ const selectable = (person: typeof alice, extra: Partial<portal.SelectableClient
 });
 
 const setUp = () => {
+  vi.mocked(portal.getSummary).mockResolvedValue({ customer: 'ACI' } as portal.PortalSummary);
+  vi.mocked(portal.listSubscribedServices).mockResolvedValue({ services: [], count: 0 });
   vi.mocked(portal.getMyApprovalRights).mockResolvedValue({
     customer: 'ACI',
     has_authority: true,
@@ -317,6 +324,7 @@ const pickScope = async (name: string) => {
 
 beforeEach(() => {
   window.localStorage.clear();
+  usePortalFilters.getState().setCustomer(null);
 });
 
 const addAlice = async () => {
@@ -1571,6 +1579,7 @@ const sentRequest = (overrides: Partial<portal.PortalRequestDetail> = {}): porta
 
 const sentPayload = {
   name: 'SR-9',
+  customer: 'ACI',
   priority: 'High',
   details: 'Before Friday.',
   requested_date: '2026-10-02',
@@ -2834,5 +2843,70 @@ describe('saving before navigation', () => {
     const after = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(after);
     expect(after.defaultPrevented).toBe(false);
+  });
+});
+
+
+describe('changing a portal company while writing a request', () => {
+  const session: SessionContext = {
+    authenticated: true, user: 'manager@example.invalid', roles: ['MSP Customer Manager'], customers: ['ACI', 'KAKIVU'],
+  };
+  const home = () => <h2>Company home</h2>;
+  const showCompany = (entry = '/msp/requests/new') => render(
+    <QueryClientProvider client={client()}><RouterProvider router={createMemoryRouter([
+      { path: '/msp', element: <PortalCompanyWorkspace session={session} />, children: [
+        { index: true, Component: home },
+        { path: 'requests/new', element: <NewServiceRequest /> },
+      ] },
+    ], { initialEntries: [entry] })} /></QueryClientProvider>
+  );
+  afterEach(() => { cleanup(); vi.clearAllMocks(); usePortalFilters.getState().setCustomer(null); });
+
+  it('keeps the draft company through Stay and Save and leave before opening the next workspace', async () => {
+    setUp();
+    usePortalFilters.getState().setCustomer('ACI');
+    let finish: (value: portal.PortalRequestDetail) => void = () => undefined;
+    vi.mocked(portal.saveRequestDraft).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    showCompany();
+    await addAlice();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Company workspace' }), { target: { value: 'KAKIVU' } });
+    expect(usePortalFilters.getState().customer).toBe('ACI');
+    fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(screen.getByText('Alice Ndom')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Company workspace' })).toHaveValue('ACI');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Company workspace' }), { target: { value: 'KAKIVU' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and leave' }));
+    await waitFor(() => expect(portal.saveRequestDraft).toHaveBeenCalledOnce());
+    expect(vi.mocked(portal.saveRequestDraft).mock.calls[0][0]).toMatchObject({ customer: 'ACI', subjects: [expect.objectContaining({ client_user: 'CU-001' })] });
+    expect(usePortalFilters.getState().customer).toBe('ACI');
+    expect(screen.queryByRole('heading', { name: 'Company home' })).not.toBeInTheDocument();
+    await act(async () => finish(savedDraft({ alice: 'Existing', brice: 'Existing' })));
+    await screen.findByRole('heading', { name: 'Company home' });
+    expect(screen.getByRole('combobox', { name: 'Company workspace' })).toHaveValue('KAKIVU');
+    expect(usePortalFilters.getState().customer).toBe('KAKIVU');
+  });
+
+  it('changes companies only after an explicit discard', async () => {
+    setUp();
+    usePortalFilters.getState().setCustomer('ACI');
+    showCompany();
+    await addAlice();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Company workspace' }), { target: { value: 'KAKIVU' } });
+    expect(usePortalFilters.getState().customer).toBe('ACI');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await screen.findByRole('heading', { name: 'Company home' });
+    expect(usePortalFilters.getState().customer).toBe('KAKIVU');
+    expect(portal.saveRequestDraft).not.toHaveBeenCalled();
+  });
+
+  it.each(['/msp/requests/new?draft=SR-D', '/msp/requests/new?draft=SR-D&company=KAKIVU'])('restores an authorized reopened draft to its own company without dropping its people: %s', async (entry) => {
+    setUp();
+    usePortalFilters.getState().setCustomer('KAKIVU');
+    vi.mocked(portal.getRequest).mockResolvedValue(savedDraft({ alice: 'Existing', brice: 'Existing' }));
+    showCompany(entry);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Company workspace' })).toHaveValue('ACI'));
+    await screen.findByText('Alice Ndom');
+    expect(usePortalFilters.getState().customer).toBe('ACI');
+    expect(screen.getByRole('status')).not.toHaveTextContent('Unsaved changes');
   });
 });
