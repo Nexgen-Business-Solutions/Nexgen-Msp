@@ -3123,7 +3123,7 @@ describe('closing a request after work was performed', () => {
     vi.mocked(internal.runRequestAction).mockResolvedValue(request({ status: 'Rejected' }));
     await renderPage(request(), work);
     await waitFor(() => expect(internal.getRequestExecutionPlan).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: 'Reject', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Reason' }), { target: { value: 'Vendor action unavailable' } });
     expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled();

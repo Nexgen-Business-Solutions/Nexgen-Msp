@@ -17,6 +17,8 @@ NON_COLUMN_FIELDS = frozenset({
     "Section Break", "Column Break", "Tab Break", "HTML", "Button", "Table",
     "Table MultiSelect", "Fold", "Heading", "Attachment Gallery", "Image", "Vue Component",
 })
+# Added by a versioned patch; it has not yet been exported in custom_field.json.
+CODE_MANAGED_FIELDS = {"Customer": {"msp_billing_contact"}}
 
 
 def _column(field):
@@ -42,6 +44,8 @@ def required_schema():
     for row in json.loads(fixture.read_text()):
         if _column(row):
             tables.setdefault(row["dt"], {"name"}).add(row["fieldname"])
+    for doctype, fields in CODE_MANAGED_FIELDS.items():
+        tables.setdefault(doctype, {"name"}).update(fields)
     return {
         "tables": {name: sorted(fields) for name, fields in sorted(tables.items())},
         "single_fields": dict(sorted(singles.items())),

@@ -5,7 +5,11 @@ permission integration. The Server CI job supplies the real database checks.
 """
 
 import importlib
+import hashlib
+import json
+from pathlib import Path
 import sys
+import tempfile
 import types
 import unittest
 from unittest.mock import Mock, patch
@@ -55,6 +59,66 @@ class ReleaseGuardTests(unittest.TestCase):
         self.frappe.db.get_table_columns.return_value = ["name", "required_by", "extra_custom_field"]
         with patch.object(self.schema, "required_schema", return_value=manifest):
             self.assertTrue(self.schema.check_schema()["ready"])
+
+    def test_code_managed_billing_contact_is_part_of_required_schema(self):
+        self.assertIn('msp_billing_contact', self.schema.required_schema()['tables']['Customer'])
+
+    def _release_fixture(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        build = root / 'nexgen_msp' / 'public' / 'frontend'
+        build.mkdir(parents=True)
+        (build / 'assets').mkdir()
+        template = root / 'nexgen_msp' / 'www' / 'msp.html'
+        template.parent.mkdir()
+        html = b'<script type="module" src="/assets/nexgen_msp/frontend/assets/index-test.js"></script>'
+        (build / 'index.html').write_bytes(html)
+        (build / 'assets' / 'index-test.js').write_bytes(b'window.test = true;')
+        template.write_bytes(html)
+        manifest = {
+            'manifest_version': 1, 'git_sha': 'candidate-sha', 'dirty': False,
+            'artifacts': {name: hashlib.sha256((build / name).read_bytes()).hexdigest()
+                          for name in ('index.html', 'assets/index-test.js')},
+        }
+        (build / 'release.json').write_text(json.dumps(manifest))
+        release = importlib.import_module('nexgen_msp.utils.release_info')
+        self.enterContext(patch.object(release, 'ROOT', root))
+        self.enterContext(patch.object(release, '_git', side_effect=lambda *args: 'candidate-sha' if args[0] == 'rev-parse' else ''))
+        self.enterContext(patch.object(release, 'check_schema', return_value={'ready': True}))
+        return release, build, template, manifest
+
+    def test_release_requires_the_served_template_and_matching_artifacts(self):
+        release, _, _, _ = self._release_fixture()
+        self.assertTrue(release.release_info()['ready'])
+
+    def test_matching_sha_manifest_alone_is_not_a_usable_release(self):
+        release, build, template, _ = self._release_fixture()
+        (build / 'index.html').unlink()
+        (build / 'assets' / 'index-test.js').unlink()
+        template.unlink()
+        self.assertFalse(release.release_info()['ready'])
+
+    def test_missing_javascript_is_not_a_usable_release(self):
+        release, build, _, _ = self._release_fixture()
+        (build / 'assets' / 'index-test.js').unlink()
+        self.assertFalse(release.release_info()['ready'])
+
+    def test_changed_bundle_is_not_a_usable_release(self):
+        release, build, _, _ = self._release_fixture()
+        (build / 'assets' / 'index-test.js').write_text('old or incomplete bundle')
+        self.assertFalse(release.release_info()['ready'])
+
+    def test_stale_served_template_is_not_a_usable_release(self):
+        release, _, template, _ = self._release_fixture()
+        template.write_text('<script src="old.js"></script>')
+        self.assertFalse(release.release_info()['ready'])
+
+    def test_unversioned_artifact_manifest_is_not_accepted(self):
+        release, build, _, manifest = self._release_fixture()
+        manifest.pop('artifacts')
+        (build / 'release.json').write_text(json.dumps(manifest))
+        self.assertFalse(release.release_info()['ready'])
 
     def test_unexpected_error_is_sanitized_and_has_log_reference(self):
         wrapper = importlib.import_module("nexgen_msp.utils.wrapper_error_decorator")
