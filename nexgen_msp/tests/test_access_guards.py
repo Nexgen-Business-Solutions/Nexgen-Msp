@@ -1,5 +1,6 @@
 """Security boundaries which must hold below the React route guards."""
 
+import json
 from unittest.mock import patch
 
 import frappe
@@ -38,6 +39,8 @@ class RequestContextMixin:
         super().setUp()
         self._had_request = hasattr(frappe.local, "request")
         self._kept_request = getattr(frappe.local, "request", None)
+        self._had_form_dict = hasattr(frappe.local, "form_dict")
+        self._kept_form_dict = getattr(frappe.local, "form_dict", None)
 
     def tearDown(self):
         if self._had_request:
@@ -45,12 +48,20 @@ class RequestContextMixin:
         elif hasattr(frappe.local, "request"):
             del frappe.local.request
 
+        if self._had_form_dict:
+            frappe.local.form_dict = self._kept_form_dict
+        elif hasattr(frappe.local, "form_dict"):
+            del frappe.local.form_dict
+
         super().tearDown()
 
-    def at(self, path, method="GET"):
+    def at(self, path, method="GET", params=None):
+        from frappe.app import make_form_dict
+
         frappe.local.request = Request(
-            EnvironBuilder(path=path, method=method).get_environ()
+            EnvironBuilder(path=path, method=method, json=params).get_environ()
         )
+        make_form_dict(frappe.local.request)
 
 
 class TestTwoFactorApiGate(RequestContextMixin, MSPTestCase):
@@ -98,6 +109,58 @@ class TestTwoFactorApiGate(RequestContextMixin, MSPTestCase):
         ):
             with self.assertRaises(frappe.PermissionError):
                 gatekeeper.require_two_factor()
+
+    def test_generic_framework_reads_writes_and_aliases_require_the_msp_gate(self):
+        self.as_staff()
+        with patch(
+            "nexgen_msp.api.two_factor.services.two_factor_service.TwoFactorService.gate_passed",
+            return_value=False,
+        ):
+            for prefix in ("/api/method/", "/api/v1/method/", "/api/v2/method/"):
+                for method in ("frappe.client.get", "frappe.client.get_list", "frappe.client.set_value"):
+                    self.at(prefix + method, method="POST", params={"doctype": "MSP Department", "name": "test"})
+                    with self.subTest(prefix=prefix, method=method), self.assertRaises(frappe.PermissionError):
+                        gatekeeper.require_two_factor()
+            for path in ("/api/v2/method/MSP%20Contract/get_status", "/api/v2/doctype/MSP%20Request/count"):
+                self.at(path)
+                with self.subTest(path=path), self.assertRaises(frappe.PermissionError):
+                    gatekeeper.require_two_factor()
+
+    def test_json_doc_bulk_and_legacy_cmd_requests_use_the_actual_target(self):
+        self.as_staff()
+        cases = (
+            ("/api/method/frappe.client.save", {"doc": json.dumps({"doctype": "MSP Contract"})}),
+            ("/api/v2/method/frappe.client.insert_many", {"docs": json.dumps([{"doctype": "Customer"}, {"doctype": "MSP Department"}])}),
+            ("/api/v2/method/run_doc_method", {"document": {"doctype": "MSP Request"}, "method": "get_status"}),
+            ("/", {"cmd": "frappe.client.get", "doctype": "MSP Department"}),
+            ("/api/method/nexgen_msp.api.core.endpoints.v1.get_session_context", {"cmd": "frappe.client.set_value", "doctype": "MSP Department"}),
+        )
+        with patch(
+            "nexgen_msp.api.two_factor.services.two_factor_service.TwoFactorService.gate_passed",
+            return_value=False,
+        ):
+            for path, params in cases:
+                self.at(path, method="POST", params=params)
+                with self.subTest(path=path), self.assertRaises(frappe.PermissionError):
+                    gatekeeper.require_two_factor()
+
+    def test_generic_erp_calls_keep_their_policy_and_verified_msp_calls_pass(self):
+        self.as_staff()
+        with patch(
+            "nexgen_msp.api.two_factor.services.two_factor_service.TwoFactorService.gate_passed",
+            return_value=False,
+        ) as gate:
+            for method in ("frappe.client.get", "frappe.client.set_value", "frappe.desk.reportview.get"):
+                self.at("/api/method/" + method, method="POST", params={"doctype": "Sales Invoice"})
+                gatekeeper.require_two_factor()
+            gate.assert_not_called()
+        with patch(
+            "nexgen_msp.api.two_factor.services.two_factor_service.TwoFactorService.gate_passed",
+            return_value=True,
+        ) as gate:
+            self.at("/api/v2/method/frappe.client.get", method="POST", params={"doctype": "MSP Contract"})
+            gatekeeper.require_two_factor()
+            gate.assert_called_once_with(self.staff)
 
     def test_a_session_that_passed_may_call_both_protected_surfaces(self):
         self.as_staff()

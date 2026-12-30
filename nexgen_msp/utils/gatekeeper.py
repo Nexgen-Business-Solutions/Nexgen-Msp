@@ -1,3 +1,5 @@
+import json
+from collections.abc import Mapping
 from urllib.parse import unquote
 
 import frappe
@@ -14,17 +16,27 @@ MACHINE_PREFIXES = ("/api/", "/assets/", "/files/", "/private/", "/socket.io", "
 # the front door, for an account the rules give no home of its own
 HOME = "/"
 
-APP_METHOD_PREFIXES = (
-	"/api/method/nexgen_msp.",
-	"/api/v1/method/nexgen_msp.",
-	"/api/v2/method/nexgen_msp.",
+METHOD_PREFIXES = (
+	"/api/method/",
+	"/api/v1/method/",
+	"/api/v2/method/",
 )
 
 RESOURCE_PREFIXES = (
 	"/api/resource",
 	"/api/v1/resource",
 	"/api/v2/document",
+	"/api/v2/doctype",
 )
+
+# Frappe's generic readers/writers and controller calls name their target in these
+# fields. A field's free text is not an application target merely because it says MSP.
+DOCTYPE_KEYS = frozenset({
+	"doctype", "dt", "parenttype", "parent_doctype", "reference_doctype", "ref_doctype",
+	"attached_to_doctype", "target_doctype", "source_doctype", "document_type",
+})
+JSON_ARGUMENT_KEYS = frozenset({"doc", "docs", "document", "args", "kwargs", "data"})
+GENERIC_METHOD_ALIASES = frozenset({"run_doc_method", "upload_file"})
 
 # These are the only application calls needed to establish or inspect a session before its
 # second factor is complete. Everything else under nexgen_msp is application data.
@@ -40,14 +52,7 @@ TWO_FACTOR_EXEMPT_METHODS = frozenset(
 	}
 )
 
-SESSION_EXEMPT_PATHS = frozenset(
-	{
-		"/api/method/logout",
-		"/api/method/frappe.auth.get_logged_user",
-		"/api/v2/method/logout",
-		"/api/v2/method/frappe.auth.get_logged_user",
-	}
-)
+SESSION_EXEMPT_METHODS = frozenset({"logout", "frappe.auth.get_logged_user"})
 
 
 class SeeOther(RequestRedirect):
@@ -78,21 +83,78 @@ def portal_origin():
 	return (origin or "").strip().rstrip("/") or None
 
 
-def _app_method(path):
-	for prefix in APP_METHOD_PREFIXES:
-		if path.startswith(prefix):
-			return f"nexgen_msp.{path[len(prefix):].rstrip('/')}"
+def _arguments():
+	return getattr(frappe, "form_dict", None) or getattr(frappe.local, "form_dict", None) or {}
 
+
+def _rpc_method(path, params=None):
+	params = _arguments() if params is None else params
+	# Frappe dispatches cmd before looking at the URL, including legacy RPC at '/'.
+	# An exempt URL must not exempt a different command supplied in its request body.
+	cmd = params.get("cmd")
+	if isinstance(cmd, str) and cmd:
+		return cmd
+	for prefix in METHOD_PREFIXES:
+		if path.startswith(prefix):
+			return unquote(path[len(prefix):].rstrip("/"))
 	return None
 
 
+def _app_method(path):
+	method = _rpc_method(path)
+	return method if method and method.startswith("nexgen_msp.") else None
+
+
+def _owned_doctype(value):
+	return isinstance(value, str) and value.startswith(("MSP ", "Nexgen Login "))
+
+
+def _has_msp_target(params):
+	"""Inspect the parsed arguments without reading documents or changing the request.
+
+	Frappe accepts JSON-encoded doc/docs/document and controller arguments, alongside
+	ordinary form/query doctype fields. Child records and linked-file/comment targets
+	are data targets too. Arbitrary text and scalar filter values are not.
+	"""
+	pending = [params]
+	while pending:
+		value = pending.pop()
+		if isinstance(value, Mapping):
+			if any(_owned_doctype(value.get(key)) for key in DOCTYPE_KEYS):
+				return True
+			for key, child in value.items():
+				if isinstance(child, (Mapping, list, tuple)):
+					pending.append(child)
+				elif key in JSON_ARGUMENT_KEYS and isinstance(child, str):
+					try:
+						decoded = json.loads(child)
+					except (TypeError, ValueError):
+						# Invalid input is still rejected by the actual framework method.
+						continue
+					if isinstance(decoded, (dict, list)):
+						pending.append(decoded)
+		elif isinstance(value, (list, tuple)):
+			pending.extend(value)
+	return False
+
+
 def _is_protected_api(path):
-	if _app_method(path) is not None:
-		return True
+	params = _arguments()
+	method = _rpc_method(path, params)
+	if method:
+		if method.startswith("nexgen_msp."):
+			return True
+		if not params.get("cmd") and path.startswith("/api/v2/method/"):
+			# V2 can resolve a controller by DocType rather than a dotted module name.
+			if "/" in method and _owned_doctype(method.split("/", 1)[0]):
+				return True
+		return (
+			method.startswith("frappe.") or method in GENERIC_METHOD_ALIASES
+		) and _has_msp_target(params)
 	for prefix in RESOURCE_PREFIXES:
 		if path.startswith(prefix + "/"):
 			doctype = unquote(path[len(prefix) + 1:].split("/", 1)[0])
-			return doctype.startswith(("MSP ", "Nexgen Login "))
+			return _owned_doctype(doctype)
 	return False
 
 
@@ -101,7 +163,8 @@ def require_two_factor(*args, **kwargs):
 
 	The browser route guards are useful guidance, not a security boundary. This hook runs
 	after Frappe resumes the session and before it dispatches the whitelisted method or the
-	generic MSP document API. ERPNext document integrations retain their own authentication
+	generic MSP document API, including framework methods targeting MSP documents.
+	ERPNext document integrations retain their own authentication
 	policy; an MSP session gate is not a global requirement for other applications.
 	"""
 	request = getattr(frappe.local, "request", None)
@@ -114,9 +177,9 @@ def require_two_factor(*args, **kwargs):
 	if not user or user == "Guest":
 		return
 
-	method = _app_method(request.path)
+	method = _rpc_method(request.path)
 
-	if request.path.rstrip("/") in SESSION_EXEMPT_PATHS or method in TWO_FACTOR_EXEMPT_METHODS:
+	if method in SESSION_EXEMPT_METHODS or method in TWO_FACTOR_EXEMPT_METHODS:
 		return
 
 	from nexgen_msp.api.two_factor.services.two_factor_service import TwoFactorService

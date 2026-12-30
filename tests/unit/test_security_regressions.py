@@ -329,5 +329,90 @@ class TestMfaScope(ProductionBoundaryCase):
         self.assertTrue(gatekeeper._is_protected_api("/api/v1/method/nexgen_msp.api.internal.endpoints.v1.list_requests"))
 
 
+class TestGenericMfaTargets(ProductionBoundaryCase):
+    def run_gate(self, path, params=None, passed=False):
+        gatekeeper = importlib.import_module("nexgen_msp.utils.gatekeeper")
+        self.frappe.form_dict = DictRecord(params or {})
+        self.frappe.local.form_dict = self.frappe.form_dict
+        self.frappe.local.request = DictRecord(path=path, method="POST")
+        service = types.ModuleType("nexgen_msp.api.two_factor.services.two_factor_service")
+        check = Mock(return_value=passed)
+        service.TwoFactorService = types.SimpleNamespace(gate_passed=check)
+        with patch.dict(sys.modules, {service.__name__: service}):
+            gatekeeper.require_two_factor()
+        return check
+
+    def test_generic_read_and_write_methods_refuse_pending_msp_sessions(self):
+        methods = (
+            "frappe.client.get", "frappe.client.get_list", "frappe.client.get_count",
+            "frappe.client.get_value", "frappe.client.get_single_value", "frappe.client.set_value",
+            "frappe.client.cancel", "frappe.client.delete", "frappe.client.rename_doc",
+            "frappe.client.attach_file", "frappe.desk.form.load.getdoc",
+            "frappe.desk.reportview.get", "frappe.desk.reportview.export_query",
+            "frappe.desk.search.search_link", "frappe.utils.print_format.download_pdf",
+        )
+        for prefix in ("/api/method/", "/api/v1/method/", "/api/v2/method/"):
+            for method in methods:
+                with self.subTest(prefix=prefix, method=method), self.assertRaises(PermissionError):
+                    self.run_gate(prefix + method, {"doctype": "MSP Department", "name": "test"})
+
+    def test_json_documents_bulk_writes_and_controller_calls_are_scoped_to_their_targets(self):
+        cases = (
+            ("frappe.client.save", {"doc": json.dumps({"doctype": "MSP Contract", "name": "test"})}),
+            ("frappe.client.insert", {"doc": {"doctype": "MSP Department", "department_name": "test"}}),
+            ("frappe.client.submit", {"doc": json.dumps({"doctype": "MSP Billing Run", "name": "test"})}),
+            ("frappe.client.insert_many", {"docs": json.dumps([{"doctype": "Customer"}, {"doctype": "MSP Department"}])}),
+            ("frappe.client.bulk_update", {"docs": [{"doctype": "MSP Contract", "docname": "test"}]}),
+            ("frappe.desk.form.save.savedocs", {"doc": json.dumps({"doctype": "MSP Request"})}),
+            ("run_doc_method", {"dt": "MSP Service Assignment", "dn": "test", "method": "get_status"}),
+            ("run_doc_method", {"docs": json.dumps({"doctype": "MSP Request"}), "method": "get_status"}),
+            ("run_doc_method", {"document": json.dumps({"doctype": "MSP Request"}), "method": "get_status"}),
+        )
+        for prefix in ("/api/method/", "/api/v1/method/", "/api/v2/method/"):
+            for method, params in cases:
+                with self.subTest(prefix=prefix, method=method, params=params), self.assertRaises(PermissionError):
+                    self.run_gate(prefix + method, params)
+
+    def test_child_and_linked_targets_are_protected_without_matching_free_text(self):
+        for params in (
+            {"doctype": "File", "attached_to_doctype": "MSP Request"},
+            {"doctype": "Comment", "reference_doctype": "MSP Request"},
+            {"doc": {"doctype": "Customer", "children": [{"doctype": "MSP Service Eligibility"}]}},
+            {"args": json.dumps({"doctype": "MSP Contract"})},
+        ):
+            with self.subTest(params=params), self.assertRaises(PermissionError):
+                self.run_gate("/api/method/frappe.client.save", params)
+        check = self.run_gate("/api/method/frappe.client.save", {
+            "doc": json.dumps({"doctype": "Customer", "description": "MSP Contract"}),
+        })
+        check.assert_not_called()
+
+    def test_legacy_cmd_dispatch_and_actual_method_exemptions_cannot_be_bypassed(self):
+        for path, params in (
+            ("/", {"cmd": "frappe.client.get", "doctype": "MSP Contract"}),
+            ("/", {"cmd": "nexgen_msp.api.internal.endpoints.v1.list_requests"}),
+            ("/api/method/nexgen_msp.api.core.endpoints.v1.get_session_context", {
+                "cmd": "frappe.client.set_value", "doctype": "MSP Department"}),
+        ):
+            with self.subTest(path=path), self.assertRaises(PermissionError):
+                self.run_gate(path, params)
+        self.run_gate("/", {"cmd": "nexgen_msp.api.core.endpoints.v1.get_session_context"}).assert_not_called()
+
+    def test_v2_controller_and_doctype_count_routes_stay_gated(self):
+        for path in ("/api/v2/method/MSP%20Contract/get_status", "/api/v2/doctype/MSP%20Request/count"):
+            with self.subTest(path=path), self.assertRaises(PermissionError):
+                self.run_gate(path)
+        self.run_gate("/api/v2/doctype/Sales%20Invoice/count").assert_not_called()
+
+    def test_verified_sessions_and_unrelated_erp_methods_keep_working(self):
+        self.run_gate("/api/v2/method/frappe.client.get", {"doctype": "MSP Contract"}, passed=True).assert_called_once()
+        for doctype in ("Customer", "Sales Invoice", "Item"):
+            for method in ("frappe.client.get", "frappe.client.set_value", "frappe.desk.reportview.get"):
+                with self.subTest(doctype=doctype, method=method):
+                    self.run_gate("/api/method/" + method, {"doctype": doctype}).assert_not_called()
+        self.run_gate("/", {"cmd": "frappe.client.get", "doctype": "Sales Invoice"}).assert_not_called()
+        self.run_gate("/api/method/frappe.client.save", {"doc": "malformed JSON"}).assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
