@@ -113,13 +113,14 @@ class BillingBoundary(unittest.TestCase):
         self.bridge = Row(submit=Mock(side_effect=lambda invoice: invoice.update(docstatus=1)))
         self.accounting = Row(mark_posted=Mock())
         self.dimensions = Row(catalogue=Mock(return_value=[{'fieldname': 'project'}]), resolve=lambda value: value)
+        self.coverage = Row(CHARGED_STATUSES=('Invoiced',), RESERVED_STATUSES=('Approved',))
         values = dict(frappe=self.frappe, flt=flt, getdate=date, add_days=self.utils.add_days,
                       calendar=calendar, datetime=datetime, hashlib=hashlib, json=json, html=html, math=math,
                       coverage_intervals=self.intervals, ValidationError=Refused, NotFoundError=Refused,
                       ContractService=Row(_guard_admin=lambda: None), AccountingDimensionService=self.dimensions,
                       ServiceDefinitionService=Row(label_of=lambda item: item), erpnext_bridge=self.bridge,
                       accounting=self.accounting, money=Row(), BILLING_UOM='Month',
-                      coverage_resolver=Row(CHARGED_STATUSES=('Invoiced',), RESERVED_STATUSES=('Approved',)))
+                      coverage_resolver=self.coverage, billing_marks=Row(BILLED_TO='NULL'))
         self.B = load_class('nexgen_msp/api/internal/services/billing_service.py', 'BillingService', values)
         self.B._guard_admin = lambda: None
         self.E = load_class('nexgen_msp/api/internal/services/invoice_email_service.py', 'InvoiceEmailService',
@@ -283,6 +284,160 @@ class BillingBoundary(unittest.TestCase):
                     total += q
                 with self.subTest(month=first, method=method):
                     self.assertAlmostEqual(total, 1, places=6)
+
+    def test_build_lines_mixed_rates_match_successive_reserved_runs(self):
+        assignment = self.line(name='SA-1', service_name='Service', user_name='Person',
+                               effective_start_date='2026-09-01', effective_end_date=None)
+        self.frappe.db.sql.return_value = [assignment]
+        self.B.imported_mark = lambda _: None
+        self.B._holder_contexts = lambda *a: {}
+        self.B._invoiced_in = lambda *a: {}
+        self.B._prepaid_before = lambda *a: ([], [], [])
+        self.coverage.states = lambda _: {'spoken_for': False}
+        self.coverage.unconfirmed_baseline = lambda *a, **kw: []
+        stretches = [('2026-09-01', '2026-09-04', 100), ('2026-09-05', '2026-09-08', 200),
+                     ('2026-09-09', '2026-09-12', 100), ('2026-09-13', '2026-09-30', 200)]
+        self.B._rate_periods = lambda customer, row, terms, start, end: [
+            (max(date(first), date(start)), min(date(last), date(end)), rate, 'Contract', None, None, 0)
+            for first, last, rate in stretches if date(first) <= date(end) and date(last) >= date(start)]
+        for method in ('30-Day Convention', 'Daily Actual Days', 'None'):
+            with self.subTest(method=method):
+                self.B._terms = lambda *a: dict(customer='Customer A', services=['Service'],
+                                                proration_method=method, billing_frequency='Monthly',
+                                                billing_timing='In Arrears')
+                held, history = [], []
+                self.coverage.coverage_of = lambda *a, **kw: {'SA-1': {'reserved': list(held)}}
+                self.B._quantity_history = lambda *a: list(history)
+                together, _ = self.B.build_lines('CON-1', '2026-09-01', '2026-09-30')
+                separately = []
+                for first, last, _rate in stretches:
+                    rows, _ = self.B.build_lines('CON-1', first, last)
+                    separately.extend(rows)
+                    history.extend(rows)
+                    for row in rows:
+                        held.extend(self.B._billed_stretches(row))
+                self.assertEqual([row['billable_months'] for row in together],
+                                 [row['billable_months'] for row in separately])
+                self.assertEqual(flt(sum(row['billable_months'] for row in together), 6), 1)
+                self.assertEqual(sum(row['amount'] for row in together), sum(row['amount'] for row in separately))
+
+    def credit_source(self, **kwargs):
+        source = self.line(line='LINE-1', service_name='Service', user_name='Person', client_user='U-1',
+                           remaining_months=1, remaining_amount=100, billable_days=30, period_days=30)
+        source.update(kwargs)
+        self.B.creditable_lines = lambda name: dict(name=name, run=name, customer='Customer A',
+            contract='CON-1', invoice=None, reconstructed=True, invoice_submitted=False,
+            period_start='2026-09-01', period_end='2026-09-30', currency='USD',
+            proration_method='30-Day Convention', lines=[source], period_label='September')
+        return source
+
+    def test_six_credit_pieces_share_one_original_monetary_balance_in_preview_and_save(self):
+        self.credit_source()
+        selected = [{'service_assignment': 'SA-1', 'line': 'LINE-1',
+                     'months': .166667 if index < 5 else .166665,
+                     'segments': [{'from': f'2026-09-{index * 5 + 1:02d}',
+                                   'to': f'2026-09-{index * 5 + 5:02d}'}]} for index in range(6)]
+        preview = self.B.create_credit_note('RUN-1', lines=selected, dry_run=True, only_unserved=False)
+        self.assertEqual(preview['total'], -100)
+        self.assertEqual(flt(sum(row['months'] for row in preview['lines']), 6), -1)
+        saved = []
+        run = self.run_doc()
+        def get_doc(payload, *args, **kwargs):
+            if not isinstance(payload, dict):
+                return run
+            note = Row(payload, name='CREDIT-1', save=Mock())
+            note.insert = Mock(return_value=note)
+            saved.append(note)
+            return note
+        self.frappe.get_doc.side_effect = get_doc
+        self.B._issue_credit_note = Mock()
+        self.B.get_run = lambda _: {}
+        self.B.create_credit_note('RUN-1', lines=selected, only_unserved=False)
+        self.assertEqual([row['amount'] for row in saved[0].lines], [row['amount'] for row in preview['lines']])
+        self.assertEqual(flt(sum(row['amount'] for row in saved[0].lines), 2), -100)
+
+    def test_split_final_credit_uses_only_remaining_money_after_prior_rounding(self):
+        self.credit_source(remaining_months=.333334, remaining_amount=33.34)
+        selected = [{'service_assignment': 'SA-1', 'line': 'LINE-1', 'months': months,
+                     'segments': [{'from': f'2026-09-{21 + index * 3:02d}',
+                                   'to': f'2026-09-{23 + index * 3:02d}'}]}
+                    for index, months in enumerate((.111111, .111111, .111112))]
+        preview = self.B.create_credit_note('RUN-1', lines=selected, dry_run=True, only_unserved=False)
+        self.assertEqual(preview['total'], -33.34)
+        self.assertEqual(flt(sum(row['months'] for row in preview['lines']), 6), -.333334)
+
+    def test_credit_allocation_keeps_both_dated_and_undated_selected_pieces(self):
+        self.credit_source()
+        selected = [
+            {'service_assignment': 'SA-1', 'line': 'LINE-1', 'months': .5},
+            {'service_assignment': 'SA-1', 'line': 'LINE-1', 'months': .5,
+             'segments': [{'from': '2026-09-16', 'to': '2026-09-30'}]},
+        ]
+        preview = self.B.create_credit_note('RUN-1', lines=selected, dry_run=True, only_unserved=False)
+        self.assertEqual(preview['total'], -100)
+        self.assertEqual([row['months'] for row in preview['lines']], [-.5, -.5])
+
+    def test_final_fractional_native_return_keeps_source_and_original_caps(self):
+        original = Row(name='INV-1', company='Nexgen', conversion_rate=1, net_total=100,
+            items=[Row(name='SII-1', item_code='Service', rate=100, discount_percentage=0,
+                       qty=1, amount=100, net_amount=100, income_account='Original Revenue')], taxes=[])
+        self.frappe.get_doc.return_value = original
+        inherited = self.B._accounting_of('INV-1')
+        item = self.B._credited_item('Service', 100, 0, {'months': -.333334, 'amount': -33.34},
+                                     'September', 'Current Revenue')
+        item['sales_invoice_item'] = 'SII-1'
+        self.frappe.db.sql.side_effect = [[Row(sales_invoice_item='SII-1', item_code='Service',
+                                               quantity=.666666, amount=66.66)], [(66.66,)], []]
+        rows, _ = self.B._return_against('INV-1', [item], inherited)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([row['qty'] for row in rows], [0, -.333334])
+        self.assertEqual([row['rate'] for row in rows], [.01, 100])
+        self.assertEqual(flt(sum(self.B._return_item_amount(row) for row in rows), 2), -33.34)
+        self.assertIn('currency rounding', rows[0]['description'])
+        for row in rows:
+            self.assertEqual(row['sales_invoice_item'], 'SII-1')
+            self.assertEqual(row['income_account'], 'Original Revenue')
+            self.assertFalse(any(key.startswith('_msp_') for key in row))
+        for amount in (-33.35,):
+            too_much = self.B._credited_item('Service', 100, 0, {'months': -.333334, 'amount': amount},
+                                             'September', 'Current Revenue')
+            too_much['sales_invoice_item'] = 'SII-1'
+            self.frappe.db.sql.side_effect = [[Row(sales_invoice_item='SII-1', item_code='Service',
+                                                   quantity=.666666, amount=66.66)]]
+            with self.assertRaisesRegex(Refused, 'exceeds the remaining'):
+                self.B._return_against('INV-1', [too_much], inherited)
+        for changed in ({'rate': 101}, {'item_code': 'Different service'}):
+            self.frappe.db.sql.side_effect = [[]]
+            with self.assertRaisesRegex(Refused, 'pricing changed'):
+                self.B._return_against('INV-1', [{**rows[1], **changed}], inherited)
+        inflated = self.B._credited_item('Service', 100, 0, {'months': -.5, 'amount': -75},
+                                          'September', 'Current Revenue')
+        inflated['sales_invoice_item'] = 'SII-1'
+        self.frappe.db.sql.side_effect = [[]]
+        with self.assertRaisesRegex(Refused, 'more than a currency rounding residue'):
+            self.B._return_against('INV-1', [inflated], inherited)
+
+    def test_native_row_caps_include_all_selected_groups(self):
+        original = Row(name='INV-1', company='Nexgen', conversion_rate=1, net_total=100,
+            items=[Row(name='SII-1', item_code='Service', rate=100, discount_percentage=0,
+                       qty=1, amount=100, net_amount=100, income_account='Revenue')], taxes=[])
+        self.frappe.get_doc.return_value = original
+        inherited = self.B._accounting_of('INV-1')
+        self.frappe.db.sql.side_effect = [[]]
+        with self.assertRaisesRegex(Refused, 'exceeds the remaining'):
+            self.B._return_against('INV-1', [
+                {'item_code': 'Service', 'sales_invoice_item': 'SII-1', 'rate': 100, 'qty': -.6},
+                {'item_code': 'Service', 'sales_invoice_item': 'SII-1', 'rate': 100, 'qty': -.6},
+            ], inherited)
+
+    def test_return_comparison_preserves_fractional_quantity_and_rounding_amount(self):
+        run = self.run_doc(credit_note_of='ORIGINAL', standalone_credit=False)
+        run.lines = [self.line(billable_months=-.333334, amount=-33.34)]
+        self.frappe.get_all.return_value = [
+            Row(item_code='Service', qty=0, amount=-.01, uom='Month'),
+            Row(item_code='Service', qty=-.333334, amount=-33.33, uom='Month'),
+        ]
+        self.assertEqual(self.B._item_differences(run), [])
 
     def test_suspensions_and_credited_quantity_do_not_break_month_cap(self):
         assignment = Row(name='SA-1', effective_start_date='2026-09-01', effective_end_date=None)

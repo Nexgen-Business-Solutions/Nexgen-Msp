@@ -2069,6 +2069,12 @@ class BillingService:
 
                 if not exception_code:
                     history.append(lines[-1])
+                    # Later price/quantity pieces must see the same reservation they
+                    # would see if this piece had been saved in an earlier run. Quantity
+                    # history alone only matches the same pricing basis.
+                    blocked = coverage_intervals.merge(
+                        blocked + BillingService._billed_stretches(lines[-1])
+                    )
 
         return lines, terms
 
@@ -3721,11 +3727,11 @@ class BillingService:
             doc
         ).items():
             net = flt(flt(rate, 2) * (1 - flt(discount) / 100.0), 2)
-            months = flt(bucket["months"], 3)
+            months = flt(bucket["months"], 6)
             months = abs(months) if credit else months
             ours = expected.setdefault(service_item, {"qty": 0.0, "amount": 0.0})
             ours["qty"] += months
-            ours["amount"] += flt(months * net, 2)
+            ours["amount"] += abs(flt(bucket["amount"])) if credit else flt(months * net, 2)
 
         carried = {}
         # the period every line of this run was drawn for, written into the line itself.
@@ -3770,7 +3776,7 @@ class BillingService:
 
             if (
                 (apart is None or abs(apart) <= 0.005)
-                and abs(flt(theirs["qty"] - ours["qty"], 3)) <= 0.0005
+                and abs(flt(theirs["qty"] - ours["qty"], 6)) <= 0.0000001
                 and not moved
             ):
                 continue
@@ -3779,8 +3785,8 @@ class BillingService:
                 {
                     "service_item": service_item,
                     "item_name": ServiceDefinitionService.label_of(service_item),
-                    "run_qty": flt(ours["qty"], 3),
-                    "invoice_qty": flt(theirs["qty"], 3),
+                    "run_qty": flt(ours["qty"], 6),
+                    "invoice_qty": flt(theirs["qty"], 6),
                     "run_amount": flt(ours["amount"], 2),
                     "invoice_amount": flt(theirs["amount"], 2),
                     # nothing is subtracted between two currencies
@@ -5133,13 +5139,19 @@ class BillingService:
                     )
 
                 key = months_of[0].get("line") or row["service_assignment"]
-                wanted[key] = flt(wanted.get(key) or 0) + flt(row.get("months"))
+                requested_months = flt(row.get("months"))
+                if not math.isfinite(requested_months) or requested_months < 0:
+                    raise ValidationError("Credit months must be positive and finite.", "VALIDATION_ERROR")
+                wanted[key] = flt(wanted.get(key) or 0) + requested_months
 
                 # asked for in months because the money is a part of what those days cost,
                 # not all of it — but the days themselves still belong on the credit. Without
                 # them nothing downstream can tell which coverage was returned, and the next
                 # run would read the whole of it as still paid for
+                mine, window = [], (None, None)
                 if row.get("segments"):
+                    if requested_months <= 0:
+                        raise ValidationError("Every dated credit piece must have positive months.", "VALIDATION_ERROR")
                     held = coverage_intervals.merge(
                         [
                             (getdate(part["from"]), getdate(part["to"]))
@@ -5153,11 +5165,12 @@ class BillingService:
                     )
                     segments[key] = mine
                     windows[key] = window
-                    # and kept as a piece of its own, so the days it covers carry the money
-                    # it is worth rather than a share of everything credited on this line
+                # Keep undated pieces too: a selection containing both kinds must not
+                # silently discard the undated part when the dated pieces are written.
+                if requested_months > 0:
                     parts.setdefault(key, []).append(
                         {
-                            "months": flt(row.get("months")),
+                            "months": requested_months,
                             "window": window,
                             "segments": mine,
                         }
@@ -5217,6 +5230,8 @@ class BillingService:
 
             if pieces:
                 for piece in pieces:
+                    if not math.isfinite(flt(piece["months"])) or flt(piece["months"]) <= 0:
+                        raise ValidationError("Every credit piece must have positive, finite months.", "VALIDATION_ERROR")
                     chosen.append(
                         (line, flt(piece["months"]), key, piece["window"], piece["segments"])
                     )
@@ -5228,13 +5243,29 @@ class BillingService:
         if not chosen:
             raise ValidationError("Nothing left to credit on these lines.", "VALIDATION_ERROR")
 
-        def amount_of(line, months):
-            remaining = flt(line.get("remaining_amount", abs(flt(line.get("amount")))))
-            if abs(months - flt(line["remaining_months"])) < 0.0000001:
-                return -remaining
+        # Allocate once against each original line, including amounts returned on
+        # earlier notes. Rounding every selected piece separately can overpay a full
+        # return or lose its final cent. Preview and persisted rows use this same list.
+        allocated = []
+        taken = {}
+        for line, months, key, window, mine in chosen:
             original = abs(flt(line.get("amount")))
-            share = original * months / flt(line["billable_months"]) if flt(line["billable_months"]) else 0
-            return -min(flt(share, 2), remaining)
+            original_months = flt(line["billable_months"])
+            remaining = flt(line.get("remaining_amount", original))
+            remaining_months = flt(line["remaining_months"])
+            previous_months, previous_amount = taken.get(key, (0.0, 0.0))
+            selected_months = flt(previous_months + months, 6)
+            if abs(selected_months - remaining_months) < 0.0000001:
+                target = remaining
+            else:
+                returned_months = max(original_months - remaining_months, 0)
+                returned_amount = max(original - remaining, 0)
+                cumulative = (original * (returned_months + selected_months) / original_months
+                              if original_months else 0)
+                target = min(max(flt(cumulative, 2) - returned_amount, 0), remaining)
+            amount = flt(min(max(target - previous_amount, 0), max(remaining - previous_amount, 0)), 2)
+            taken[key] = (selected_months, flt(previous_amount + amount, 2))
+            allocated.append((line, months, key, window, mine, -amount))
 
         # what the credit comes to, read the same way whether it is shown or written: a
         # preview that computes it differently is a preview of something else
@@ -5255,12 +5286,12 @@ class BillingService:
                         "months": flt(-months, 6),
                         "unit_rate": line["unit_rate"],
                         "discount_percent": flt(line.get("discount_percent")),
-                        "amount": amount_of(line, months),
+                        "amount": amount,
                     }
-                    for line, months, key, window, mine in chosen
+                    for line, months, key, window, mine, amount in allocated
                 ],
                 "total": flt(
-                    sum(amount_of(line, months) for line, months, _key, _w, _m in chosen), 2
+                    sum(amount for _line, _months, _key, _w, _m, amount in allocated), 2
                 ),
             }
 
@@ -5333,10 +5364,10 @@ class BillingService:
                         ),
                         "discount_percent": flt(line.get("discount_percent")),
                         "discount_source": line.get("discount_source"),
-                        "amount": amount_of(line, months),
+                        "amount": amount,
                         "line_comment": reason,
                     }
-                    for line, months, key, window, mine in chosen
+                    for line, months, key, window, mine, amount in allocated
                 ],
             }
         ).insert(ignore_permissions=True)
@@ -5673,6 +5704,13 @@ class BillingService:
             carried = flt(wanted / item["qty"], rate_precision)
             if flt(item["qty"] * carried, money_precision) != wanted:
                 raise ValidationError("This credit cannot preserve the original amount at the configured precision. Review it in ERPNext.", "VALIDATION_ERROR")
+            # Internal provenance, removed before creating the native document. A
+            # currency residue changes the effective rate, not the original row's
+            # identity or the price against which the return must be checked.
+            item["_msp_rounding"] = {
+                "rate": item["rate"], "amount": wanted,
+                "price_list_rate": item.get("price_list_rate"),
+            }
             item["rate"] = carried
             if discount and discount < 100:
                 item["price_list_rate"] = flt(carried / (1 - flt(discount) / 100), rate_precision)
@@ -5749,8 +5787,11 @@ class BillingService:
             frappe.db.sql("select name from `tabSales Invoice` where name = %(invoice)s for update",
                           {"invoice": original})
             items, taxes = BillingService._return_against(original, items, inherited)
+        else:
+            for item in items:
+                item.pop("_msp_rounding", None)
         planned = [(item["item_code"], flt(item["qty"], 6),
-                    flt(item["qty"] * item["rate"], frappe.get_precision("Sales Invoice Item", "amount") or 2))
+                    BillingService._return_item_amount(item))
                    for item in items]
         note = frappe.get_doc({
             "doctype": "Sales Invoice", "company": company, "customer": doc.customer,
@@ -6631,6 +6672,13 @@ class BillingService:
         }
 
     @staticmethod
+    def _return_item_amount(item):
+        """ERPNext's amount rule for normal and zero-quantity return adjustments."""
+        qty, rate = flt(item["qty"]), flt(item["rate"])
+        return flt(qty * rate if qty else -rate,
+                   frappe.get_precision("Sales Invoice Item", "amount") or 2)
+
+    @staticmethod
     def _return_against(original, items, inherited):
         """Bound each native ERPNext return row by its original quantity and amount.
 
@@ -6651,27 +6699,58 @@ class BillingService:
         )
         by_name = {row.name: row for row in invoice.items}
         requested_net = 0.0
+        requested = {}
+        rounding_rows = []
+        money_precision = frappe.get_precision("Sales Invoice Item", "amount") or 2
         for item in items:
-            key = (item["item_code"], flt(item["rate"], 2), flt(item.get("discount_percentage"), 2))
+            rounding = item.pop("_msp_rounding", None)
+            source_rate = flt(rounding["rate"] if rounding else item["rate"], 2)
+            key = (item["item_code"], source_rate, flt(item.get("discount_percentage"), 2))
             source = (inherited["rows"].get(item["sales_invoice_item"]) if item.get("sales_invoice_item")
                       else inherited["item"].get(key))
             if not source:
                 raise ValidationError(f"The original row for {item['item_code']} is ambiguous or its rate changed. Review the original invoice before creating this credit.", "VALIDATION_ERROR")
             original_row = by_name[source["sales_invoice_item"]]
             if (original_row.item_code != item["item_code"] or
-                    flt(original_row.rate, 2) != flt(item["rate"], 2)):
+                    flt(original_row.rate, 2) != source_rate or
+                    flt(original_row.discount_percentage, 2) != flt(item.get("discount_percentage"), 2) or
+                    (rounding and BillingService._return_item_amount(item) != flt(rounding["amount"], money_precision))):
                 raise ValidationError("The invoice row's pricing changed. Reconcile it before creating the credit.", "VALIDATION_ERROR")
             if not source.get("income_account"):
                 raise ValidationError("The original invoice row has no revenue account.", "VALIDATION_ERROR")
             used = [row for row in returned if row.sales_invoice_item == original_row.name or
                     (not row.sales_invoice_item and row.item_code == original_row.item_code)]
-            left_qty = max(flt(original_row.qty) - sum(flt(row.quantity) for row in used), 0)
-            left_amount = max(abs(flt(original_row.amount)) - sum(flt(row.amount) for row in used), 0)
-            asked_amount = abs(flt(item["qty"] * item["rate"], frappe.get_precision("Sales Invoice Item", "amount") or 2))
+            planned_qty, planned_amount = requested.get(original_row.name, (0.0, 0.0))
+            left_qty = max(flt(original_row.qty) - sum(flt(row.quantity) for row in used) - planned_qty, 0)
+            left_amount = max(abs(flt(original_row.amount)) - sum(flt(row.amount) for row in used) - planned_amount, 0)
+            asked_amount = abs(BillingService._return_item_amount(item))
             if abs(item["qty"]) > left_qty + 0.0000001 or asked_amount > left_amount + 0.0000001:
                 raise ValidationError(f"The credit exceeds the remaining original quantity or amount for {item['item_code']}. Reconcile prior ERPNext returns first.", "VALIDATION_ERROR")
+            requested[original_row.name] = (planned_qty + abs(item["qty"]), planned_amount + asked_amount)
             item.update(source)
-            requested_net += abs(flt(original_row.net_amount or original_row.amount)) * abs(item["qty"]) / flt(original_row.qty)
+            if rounding:
+                at_original_rate = abs(flt(item["qty"] * source_rate, money_precision))
+                residue = flt(asked_amount - at_original_rate, money_precision)
+                if residue > 0:
+                    # A native zero-quantity return row adjusts money without adding
+                    # units. Keep it within a currency rounding unit or the actual
+                    # residue left by previous returns; it cannot correct an arbitrary
+                    # price difference. FIFO's original-rate validator still applies.
+                    residual_balance = flt(left_amount - left_qty * source_rate, money_precision)
+                    limit = max(10 ** -money_precision, residual_balance)
+                    if residue > limit + 0.0000001 or residue > source_rate:
+                        raise ValidationError("This return needs more than a currency rounding residue. Reconcile its original price and prior returns in ERPNext.", "VALIDATION_ERROR")
+                    rounding_rows.append({
+                        **source, "item_code": item["item_code"],
+                        "description": f"{item['description']} — currency rounding adjustment",
+                        "qty": 0, "uom": item["uom"], "conversion_factor": item["conversion_factor"],
+                        "rate": residue, "price_list_rate": residue, "discount_percentage": 0,
+                    })
+                    item["rate"] = source_rate
+                    if rounding.get("price_list_rate") is not None:
+                        item["price_list_rate"] = rounding["price_list_rate"]
+            if flt(original_row.amount):
+                requested_net += abs(flt(original_row.net_amount or original_row.amount)) * asked_amount / abs(flt(original_row.amount))
         prior_net = flt(frappe.db.sql(
             """select coalesce(sum(abs(net_total)), 0) from `tabSales Invoice`
                where return_against = %(invoice)s and is_return = 1 and docstatus < 2 for update""",
@@ -6699,7 +6778,9 @@ class BillingService:
                 # row dependency, inclusivity and accounting dimensions.
                 tax.pop("tax_amount", None)
             taxes.append(tax)
-        return items, taxes
+        # ERPNext rejects a zero-quantity adjustment after the final quantity row has
+        # exhausted the source. The adjustment must precede those quantity rows.
+        return rounding_rows + items, taxes
 
     @staticmethod
     def _fixed_tax_credit(original_tax, original_net, prior_net, requested_net, prior_tax, precision=2):

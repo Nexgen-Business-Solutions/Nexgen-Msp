@@ -4,19 +4,37 @@ Run only on an isolated ERPNext test site. These tests create and tear down synt
 accounting documents. They are intentionally separate from the offline boundary tests.
 """
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from threading import Event, Lock
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import add_days, flt
+from frappe.utils import add_days, flt, getdate
 
 from nexgen_msp.api.internal.services.billing_service import BillingService
 from nexgen_msp.utils import notifications
+from nexgen_msp.utils.errors import ValidationError as ServiceRefused
 from .test_billing_history import BillingHistoryCase
 from .test_billing_operations import CreditCase
 
 
 class TestCumulativeBillingQuantities(BillingHistoryCase):
+    def test_one_run_with_four_price_pieces_has_one_month_of_entitlement(self):
+        start, end = next(self.month(back=back) for back in range(1, 13)
+                          if getdate(self.month(back=back)[1]).day == 30)
+        service = self.offering('RATES', rate=100, valid_from=start, valid_upto=str(add_days(start, 3)))
+        self.price(service, 200, valid_from=str(add_days(start, 4)), valid_upto=str(add_days(start, 7)))
+        self.price(service, 100, valid_from=str(add_days(start, 8)), valid_upto=str(add_days(start, 11)))
+        self.price(service, 200, valid_from=str(add_days(start, 12)), valid_upto=end)
+        self.running(service, client_user=self.john)
+        frappe.db.set_value('MSP Contract', self.contract, 'proration_method', '30-Day Convention')
+        frappe.db.commit()
+        run = self.drawn(start=start, end=end)
+        rows = self.lines_of(run)
+        self.assertEqual([row.billable_months for row in rows], [.167, .166, .166, .501])
+        self.assertEqual(flt(sum(row.billable_months for row in rows), 6), 1)
+        self.assertEqual(flt(sum(row.amount for row in rows), 2), 166.70)
+
     def test_reserved_partitions_cannot_charge_more_than_a_full_month(self):
         service = self.offering('CUM', rate=300)
         self.running(service, client_user=self.john)
@@ -193,3 +211,172 @@ class TestAccountingCorrectionIntegration(CreditCase):
                 where voucher_no in %(invoices)s and account=%(account)s and is_cancelled=0''',
                 {'invoices': tuple([invoice_name] + returns), 'account': account})[0][0]
             self.assertEqual(flt(balance, 2), 0, account)
+
+
+class TestExactCreditRounding(CreditCase):
+    RATE = 100.0
+
+    @contextmanager
+    def native_quantity_precision(self, precision):
+        """A disposable-site fixture, never an application schema migration."""
+        from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+        name = frappe.db.get_value('Property Setter', {
+            'doc_type': 'Sales Invoice Item', 'field_name': 'qty', 'property': 'precision'}, 'name')
+        previous = frappe.get_doc('Property Setter', name) if name else None
+        old_value = previous.value if previous else None
+        setter = previous or make_property_setter('Sales Invoice Item', 'qty', 'precision', str(precision), 'Int')
+        if previous:
+            setter.value = str(precision)
+            setter.save(ignore_permissions=True)
+        frappe.clear_cache(doctype='Sales Invoice Item')
+        frappe.db.commit()
+        try:
+            yield
+        finally:
+            frappe.db.rollback()
+            if previous:
+                setter.reload()
+                setter.value = old_value
+                setter.save(ignore_permissions=True)
+            else:
+                frappe.delete_doc('Property Setter', setter.name, ignore_permissions=True)
+            frappe.clear_cache(doctype='Sales Invoice Item')
+            frappe.db.commit()
+
+    def posted_month(self):
+        self.billed_ahead()
+        # FIFO exercises ERPNext's original-rate ceiling; Moving Average would conceal
+        # an invalid attempt to return the last cent by raising the service row's rate.
+        frappe.db.set_value('Item', self.service, 'valuation_method', 'FIFO')
+        frappe.clear_document_cache('Item', self.service)
+        start, end = next(self.month(back=back) for back in range(1, 13)
+                          if getdate(self.month(back=back)[1]).day == 30)
+        run = self.drawn(start=start, end=end)
+        BillingService.approve(run)
+        BillingService.create_invoice(run)
+        invoice = frappe.get_doc('Sales Invoice', frappe.db.get_value('MSP Billing Run', run, 'sales_invoice'))
+        self.assertEqual(invoice.items[0].qty, 1)
+        self.assertEqual(invoice.items[0].rate, 100)
+        self.assertEqual(invoice.items[0].amount, 100)
+        parent = frappe.db.get_value('Account', invoice.debit_to, 'parent_account')
+        tax_account = frappe.get_doc({'doctype': 'Account', 'account_name': f'ZZTEST Rounding tax {self.tag}',
+            'company': invoice.company, 'parent_account': parent, 'is_group': 0, 'account_type': 'Tax'})
+        tax_account.insert(ignore_permissions=True)
+        self.track('Account', tax_account.name)
+        invoice.set('taxes', [{'charge_type': 'Actual', 'account_head': tax_account.name,
+            'description': 'Fixed tax', 'tax_amount': 10, 'cost_center': invoice.items[0].cost_center}])
+        invoice.save(ignore_permissions=True)
+        BillingService.submit_invoice(run, notify=0)
+        return run, invoice, tax_account.name
+
+    def assert_reconciled(self, run, original, returns, tax):
+        source = BillingService.creditable_lines(run)['lines'][0]
+        self.assertEqual(source['remaining_months'], 0)
+        self.assertEqual(source['remaining_amount'], 0)
+        for account in (original.items[0].income_account, tax):
+            balance = frappe.db.sql('''select coalesce(sum(debit-credit),0) from `tabGL Entry`
+                where voucher_no in %(invoices)s and account=%(account)s and is_cancelled=0''',
+                {'invoices': tuple([original.name] + returns), 'account': account})[0][0]
+            self.assertEqual(flt(balance, 2), 0, account)
+
+    def test_six_selected_pieces_return_exactly_the_original_money(self):
+        run, original, tax = self.posted_month()
+        source = BillingService.creditable_lines(run)['lines'][0]
+        start = frappe.db.get_value('MSP Billing Run', run, 'billing_period_start')
+        selected = [{'service_assignment': source['service_assignment'], 'line': source['line'],
+            'months': .166667 if index < 5 else .166665,
+            'segments': [{'from': str(add_days(start, index * 5)), 'to': str(add_days(start, index * 5 + 4))}]}
+            for index in range(6)]
+        preview = BillingService.create_credit_note(run, lines=selected, only_unserved=False, dry_run=True)
+        self.assertEqual(preview['total'], -100)
+        credited = BillingService.create_credit_note(run, lines=selected, only_unserved=False,
+                                                     reason='ZZTEST six-piece monetary allocation')
+        self.track('MSP Billing Run', credited['name'])
+        note = frappe.get_doc('Sales Invoice', credited['sales_invoice'])
+        self.assertEqual(flt(sum(row.qty for row in note.items), 6), -1)
+        self.assertEqual(flt(sum(row.amount for row in note.items), 2), -100)
+        self.assertTrue(all(row.sales_invoice_item == original.items[0].name for row in note.items))
+        BillingService.submit_invoice(credited['name'], notify=0)
+        self.assert_reconciled(run, original, [note.name], tax)
+
+    def test_fifo_final_fractional_return_reconciles_quantity_money_and_gl(self):
+        # Six decimal places are an explicit native configuration prerequisite for
+        # this quantity, not a global change MSP is allowed to impose on ERP billing.
+        with self.native_quantity_precision(6):
+            self.check_fifo_fractional_remainder()
+
+    def test_default_native_precision_supports_an_exact_partial_credit(self):
+        run, original, _tax = self.posted_month()
+        source = BillingService.creditable_lines(run)['lines'][0]
+        credited = BillingService.create_credit_note(run, only_unserved=False,
+            reason='ZZTEST default native precision',
+            lines=[{'service_assignment': source['service_assignment'], 'line': source['line'], 'months': .25}])
+        self.track('MSP Billing Run', credited['name'])
+        note = frappe.get_doc('Sales Invoice', credited['sales_invoice'])
+        self.assertEqual(note.items[0].qty, -.25)
+        self.assertEqual(note.items[0].amount, -25)
+        self.assertEqual(note.items[0].sales_invoice_item, original.items[0].name)
+        BillingService.submit_invoice(credited['name'], notify=0)
+        remaining = BillingService.creditable_lines(run)['lines'][0]
+        self.assertEqual(remaining['remaining_months'], .75)
+        self.assertEqual(remaining['remaining_amount'], 75)
+
+    def test_unrepresentable_native_quantity_refuses_and_rolls_back(self):
+        with self.native_quantity_precision(3):
+            run, original, _tax = self.posted_month()
+            source = BillingService.creditable_lines(run)['lines'][0]
+            before = frappe.db.count('Sales Invoice', {'customer': self.customer})
+            with self.assertRaisesRegex(ServiceRefused, 'ERPNext changed the return quantity or amount'):
+                BillingService.create_credit_note(run, only_unserved=False,
+                    reason='ZZTEST unrepresentable quantity',
+                    lines=[{'service_assignment': source['service_assignment'], 'line': source['line'], 'months': .333334}])
+            # The same rollback is applied to a failed service call at the HTTP boundary.
+            frappe.db.rollback()
+            self.assertEqual(frappe.db.count('Sales Invoice', {'customer': self.customer}), before)
+            self.assertEqual(frappe.db.count('MSP Billing Run', {'credit_note_of': run}), 0)
+            self.assertEqual(frappe.get_doc('Sales Invoice', original.name).docstatus, 1)
+
+    def check_fifo_fractional_remainder(self):
+        run, original, tax = self.posted_month()
+        source = BillingService.creditable_lines(run)['lines'][0]
+        original_run = frappe.get_doc('MSP Billing Run', run)
+        # Seed an old, independently rounded return without editing financial history:
+        # 0.666666 months and 66.66 money were returned, leaving 0.333334 / 33.34.
+        frozen = original_run.lines[0].as_dict()
+        for field in ('name', 'parent', 'parenttype', 'parentfield', 'idx', 'docstatus',
+                      'creation', 'modified', 'modified_by', 'owner'):
+            frozen.pop(field, None)
+        frozen.update(billable_months=-.666666, amount=-66.66, gross_amount=-66.66,
+                      covered_from=None, covered_to=None,
+                      billable_segments_json=frappe.as_json(BillingService._credit_segments(source, .666666, [])))
+        prior = frappe.get_doc({'doctype': 'MSP Billing Run', 'customer': original_run.customer,
+            'contract': original_run.contract, 'currency': original_run.currency,
+            'billing_period_start': original_run.billing_period_start,
+            'billing_period_end': original_run.billing_period_end,
+            'status': 'Validating', 'credit_note_of': run,
+            'credit_note_reason': 'ZZTEST legacy rounded return', 'lines': [frozen]}).insert(ignore_permissions=True)
+        self.track('MSP Billing Run', prior.name)
+        prior.submit()
+        BillingService._issue_credit_note(prior)
+        BillingService.submit_invoice(prior.name, notify=0)
+        remaining = BillingService.creditable_lines(run)['lines'][0]
+        self.assertEqual(remaining['remaining_months'], .333334)
+        self.assertEqual(remaining['remaining_amount'], 33.34)
+
+        credited = BillingService.create_credit_note(run, only_unserved=False,
+            reason='ZZTEST exact final fractional return',
+            lines=[{'service_assignment': source['service_assignment'], 'line': source['line'], 'months': .333334}])
+        self.track('MSP Billing Run', credited['name'])
+        note = frappe.get_doc('Sales Invoice', credited['sales_invoice'])
+        self.assertEqual([row.qty for row in note.items], [0, -.333334])
+        self.assertEqual([row.rate for row in note.items], [.01, 100])
+        self.assertEqual(flt(sum(row.amount for row in note.items), 2), -33.34)
+        self.assertIn('currency rounding', note.items[0].description)
+        for row in note.items:
+            self.assertEqual(row.sales_invoice_item, original.items[0].name)
+            self.assertEqual(row.income_account, original.items[0].income_account)
+            self.assertEqual(row.cost_center, original.items[0].cost_center)
+        self.assertEqual(BillingService._item_differences(frappe.get_doc('MSP Billing Run', credited['name'])), [])
+        BillingService.submit_invoice(credited['name'], notify=0)
+        self.assert_reconciled(run, original, [prior.sales_invoice, note.name], tax)
