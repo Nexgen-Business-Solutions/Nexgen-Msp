@@ -85,3 +85,21 @@ and real-browser acceptance remain required. Short probes and a successful
 dependency comparison are not substitutes. In particular, rerun dirty-navigation
 blockers, company switching, deep links, role redirects, overlays and rich-text
 selection after the router and jsdom changes.
+
+## Complete-suite follow-up
+
+The first complete run on the upgraded dependencies finished **901 passed /
+6 failed**, across 88 files and 907 cases. All six failures were investigated:
+
+- Account-invitation setup now awaits the visible loaded account identity before
+  its existing accessible-button query. Delivery assertions and timeouts remain.
+- Select links its visible label and value with `aria-labelledby`, preserving the
+  explicit `ariaLabel` override and avoiding CSS-dependent word spacing.
+- Overlay focus candidates are collected in document order and then filtered for
+  disabled controls, negative tab indices and hidden ancestors. Existing forward
+  Tab, Escape and navigation checks remain; reverse Tab and exclusions are covered.
+
+All three previously failing files subsequently passed together: **24 tests**,
+including four added accessibility regressions. The customer exemption test is
+unchanged. Full exact-candidate frontend CI remains required; a targeted rerun is
+not reported as a later complete-suite pass.

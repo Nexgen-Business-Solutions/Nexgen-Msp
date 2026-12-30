@@ -223,3 +223,10 @@ stopping at the first assertion. It must establish the correction's runtime
 result. The earlier 227-test run is not evidence that the full accounting,
 notification, permission or concurrency suites passed. Use the [PR checks](https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/pull/54/checks)
 and the [acceptance ledger](msp-ai-acceptance.json) when making release decisions.
+
+## Detailed security-rule dispositions
+
+The [117-segment security review](security-scan-review.md) retains per-call
+provenance, the eight bounded corrective findings and individual dispositions
+for SQL, guest, session-user, file, template and User-override rules. It does not
+clear the other 897 full-scan matches or establish native database acceptance.
