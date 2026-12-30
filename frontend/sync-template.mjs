@@ -52,7 +52,7 @@ const git = (...args) => {
 const identity = {
   manifest_version: 1,
   git_sha: git('rev-parse', 'HEAD'),
-  dirty: git('status', '--porcelain', '--untracked-files=no', '--', '.',
+  dirty: git('status', '--porcelain', '--untracked-files=normal', '--', '.',
     ':(exclude)nexgen_msp/public/frontend', ':(exclude)nexgen_msp/www/msp.html') !== '',
   built_at: new Date().toISOString(),
   artifacts,

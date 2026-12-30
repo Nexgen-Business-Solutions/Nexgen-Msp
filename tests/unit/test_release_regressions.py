@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import types
 import unittest
@@ -96,6 +97,24 @@ class ReleaseGuardTests(unittest.TestCase):
     def test_release_requires_the_served_template_and_matching_artifacts(self):
         release, _, _, _ = self._release_fixture()
         self.assertTrue(release.release_info()['ready'])
+
+    def test_untracked_source_prevents_clean_release_identity(self):
+        release, build, _, manifest = self._release_fixture()
+        root = build.parents[2]
+        subprocess.run(['git', 'init', '-q', str(root)], check=True)
+        (root / '.gitignore').write_text('nexgen_msp/public/frontend/\nnexgen_msp/www/msp.html\n')
+        subprocess.run(['git', '-C', str(root), 'add', '.gitignore'], check=True)
+        subprocess.run(['git', '-C', str(root), '-c', 'user.name=MSP test', '-c', 'user.email=msp-test@example.invalid', 'commit', '-qm', 'Fixture'], check=True)
+        manifest['git_sha'] = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
+        (build / 'release.json').write_text(json.dumps(manifest))
+        def actual_git(*args):
+            return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
+        with patch.object(release, '_git', side_effect=actual_git):
+            self.assertTrue(release.release_info()['ready'])
+            (root / 'untracked_application.py').write_text('VALUE = 1\n')
+            result = release.release_info()
+            self.assertTrue(result['backend']['dirty'])
+            self.assertFalse(result['ready'])
 
     def test_matching_sha_manifest_alone_is_not_a_usable_release(self):
         release, build, template, _ = self._release_fixture()

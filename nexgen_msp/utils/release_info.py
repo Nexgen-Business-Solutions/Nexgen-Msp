@@ -92,7 +92,7 @@ def _git(*args):
 
 def release_info():
     revision = _git("rev-parse", "HEAD")
-    changes = _git("status", "--porcelain", "--untracked-files=no", "--", ".", *GENERATED)
+    changes = _git("status", "--porcelain", "--untracked-files=normal", "--", ".", *GENERATED)
     manifest = ROOT / "nexgen_msp" / "public" / "frontend" / "release.json"
     try:
         frontend = json.loads(manifest.read_text())
