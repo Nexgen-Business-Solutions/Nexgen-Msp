@@ -424,6 +424,67 @@ class ServiceStateReadModelTests(unittest.TestCase):
 			).fetchone()[0]
 			self.assertEqual(active, sum(status == "Active" for status in values.values()))
 
+	def test_contract_counts_use_the_site_day_when_the_database_day_differs(self):
+		db = sqlite3.connect(":memory:")
+		self.addCleanup(db.close)
+		db.row_factory = sqlite3.Row
+		db.create_function("curdate", 0, lambda: "2026-12-29")
+		db.executescript(
+			"""
+            create table "tabCustomer" (name text, msp_free_of_charge integer, msp_last_billed_on text);
+            create table "tabMSP Contract" (name text, customer text, title text, status text,
+                start_date text, end_date text, billing_frequency text, currency text);
+            create table "tabMSP Service Assignment" (name text, customer text, service_item text,
+                operational_status text, effective_start_date text, effective_end_date text);
+            create table "tabMSP Service Suspension" (parent text, parenttype text,
+                suspended_on text, resumed_on text);
+            create table "tabItem Price" (item_code text, customer text, selling integer,
+                price_list_rate real, valid_from text, valid_upto text);
+            insert into "tabCustomer" values ('customer', 0, null), ('free-customer', 1, null);
+            insert into "tabMSP Service Assignment" values
+                ('new', 'customer', 'service-1', 'Active', '2026-12-30', null),
+                ('closing', 'customer', 'service-2', 'Ended', '2026-12-30', '2027-01-04'),
+                ('paused', 'customer', 'service-3', 'Active', '2026-12-01', null),
+                ('future', 'customer', 'service-4', 'Active', '2027-01-04', null),
+                ('free', 'free-customer', 'service-1', 'Active', '2026-12-30', null);
+            insert into "tabMSP Service Suspension" values
+                ('paused', 'MSP Service Assignment', '2026-12-30', '2027-01-04');
+            """
+		)
+
+		class Row(dict):
+			__getattr__ = dict.get
+
+		def sql(query, params, as_dict=False):
+			bound = {}
+			for key, values in params.items():
+				markers = []
+				for index, value in enumerate(values):
+					marker = f"{key}_{index}"
+					bound[marker] = value
+					markers.append(f":{marker}")
+				query = query.replace(f"%({key})s", "(" + ",".join(markers) + ")")
+			rows = db.execute(query, bound).fetchall()
+			return [Row(row) for row in rows] if as_dict else [tuple(row) for row in rows]
+
+		self.frappe.db = types.SimpleNamespace(sql=sql)
+		service = self.production_methods(
+			"nexgen_msp/api/internal/services/contract_service.py",
+			"ContractService",
+			{"list_contracts"},
+			OPEN_ASSIGNMENT_STATUSES=self.assignments.OPEN_ASSIGNMENT_STATUSES,
+			LIVE_CONTRACT_STATUSES=("Active", "Suspended"),
+		)
+		service._guard_admin = Mock()
+		billing = types.ModuleType("nexgen_msp.api.internal.services.billing_service")
+		billing.BillingService = types.SimpleNamespace(net_covered=Mock(return_value={}))
+		with patch.dict(sys.modules, {billing.__name__: billing}):
+			rows = {row.customer: row for row in service.list_contracts()}
+		self.assertEqual(rows["customer"]["active_services"], 2)
+		self.assertEqual(rows["customer"]["billable_assignments"], 2)
+		self.assertEqual(rows["free-customer"]["active_services"], 1)
+		self.assertEqual(rows["free-customer"]["billable_assignments"], 0)
+
 
 if __name__ == "__main__":
 	unittest.main()

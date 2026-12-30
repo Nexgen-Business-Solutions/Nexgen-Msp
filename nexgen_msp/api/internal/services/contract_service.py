@@ -367,15 +367,7 @@ class ContractService:
                 -- dated ahead has not happened yet, and one in force is not being provided
                 (select count(*) from `tabMSP Service Assignment` sa
                     where sa.customer = c.name
-                      and {assignments.status_sql()} in ('Active', 'Suspended')
-                      and (sa.effective_start_date is null or sa.effective_start_date <= curdate())
-                      and not exists (
-                        select 1 from `tabMSP Service Suspension` sus
-                        where sus.parenttype = 'MSP Service Assignment'
-                          and sus.parent = sa.name
-                          and sus.suspended_on <= curdate()
-                          and (sus.resumed_on is null or sus.resumed_on > curdate())
-                      )) as active_services
+                      and {assignments.status_sql()} = 'Active') as active_services
             from `tabCustomer` c
             left join `tabMSP Contract` live
                 on live.name = (
