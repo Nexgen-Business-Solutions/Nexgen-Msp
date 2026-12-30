@@ -150,7 +150,10 @@ def refresh_live_sessions():
 		)
 		cached = frappe.cache.hget("session", row.sid)
 		if cached:
-			cached["data"]["session_expiry"] = period
+			# Current Frappe stores the session data directly; older releases wrapped
+			# it in a data envelope. Keep either record's shape and its idle timestamp.
+			payload = cached["data"] if isinstance(cached.get("data"), dict) else cached
+			payload["session_expiry"] = period
 			frappe.cache.hset("session", row.sid, cached)
 		touched += 1
 

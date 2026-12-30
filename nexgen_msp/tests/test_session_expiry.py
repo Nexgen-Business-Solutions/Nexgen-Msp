@@ -9,6 +9,7 @@ import json
 from unittest.mock import patch
 
 import frappe
+from frappe.sessions import hash_sid
 from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
 
@@ -62,11 +63,12 @@ class TestASessionReadBackFromTheTable(MSPTestCase):
 		frappe.local.login_manager = LoginManager()
 		frappe.local.login_manager.login_as(self.account)
 		sid = frappe.session.sid
+		stored_key = hash_sid(sid)
 		frappe.set_user("Administrator")
 		frappe.db.commit()
 
 		data = frappe.parse_json(
-			frappe.db.sql("select sessiondata from `tabSessions` where sid = %s", sid)[0][0]
+			frappe.db.sql("select sessiondata from `tabSessions` where sid = %s", stored_key)[0][0]
 		)
 		idle_since = frappe.utils.add_to_date(frappe.utils.now_datetime(), hours=-idle_hours)
 		data["session_expiry"] = limit
@@ -74,15 +76,15 @@ class TestASessionReadBackFromTheTable(MSPTestCase):
 
 		frappe.db.sql(
 			"update `tabSessions` set sessiondata = %s, lastupdate = %s where sid = %s",
-			(json.dumps(data), idle_since, sid),
+			(json.dumps(data), idle_since, stored_key),
 		)
 		frappe.db.commit()
-		frappe.cache.hdel("session", sid)
+		frappe.cache.hdel("session", stored_key)
 
 		return sid
 
 	def alive(self, sid):
-		return bool(frappe.db.sql("select 1 from `tabSessions` where sid = %s", sid))
+		return bool(frappe.db.sql("select 1 from `tabSessions` where sid = %s", hash_sid(sid)))
 
 	def call_with(self, sid):
 		client = get_test_client(use_cookies=False)

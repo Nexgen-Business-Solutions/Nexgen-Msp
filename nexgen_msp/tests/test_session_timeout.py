@@ -8,7 +8,7 @@ import json
 
 import frappe
 import frappe.auth
-from frappe.sessions import Session, delete_session, get_expiry_in_seconds, get_expiry_period
+from frappe.sessions import Session, delete_session, get_expiry_in_seconds, get_expiry_period, hash_sid
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
@@ -62,9 +62,10 @@ class SessionCase(MSPTestCase):
 		try:
 			session_timeout.on_session_creation()
 			sid = frappe.session.sid
-			stored = frappe.cache.hget("session", sid)["data"]["session_expiry"]
+			stored_key = hash_sid(sid)
+			stored = frappe.cache.hget("session", stored_key)["session_expiry"]
 			# tabSessions is Frappe's own table, without the usual creation column
-			row = frappe.db.sql("select sessiondata from `tabSessions` where sid = %s", sid)
+			row = frappe.db.sql("select sessiondata from `tabSessions` where sid = %s", stored_key)
 			in_db = frappe.parse_json(row[0][0])["session_expiry"]
 			return stored, in_db
 		finally:
@@ -156,17 +157,18 @@ class TestTheLimitIsEnforced(SessionCase):
 		try:
 			session_timeout.on_session_creation()
 			sid = frappe.session.sid
+			stored_key = hash_sid(sid)
 
 			# the session sat idle: what Frappe compares against is last_updated, in Redis
 			# and in the table — read fresh, never from this process's own copy
 			stale = str(frappe.utils.add_to_date(frappe.utils.now_datetime(), minutes=-minutes))
 			frappe.local.cache.clear()
-			data = frappe.cache.hget("session", sid)
-			data["data"]["last_updated"] = stale
-			frappe.cache.hset("session", sid, data)
+			data = frappe.cache.hget("session", stored_key)
+			data["last_updated"] = stale
+			frappe.cache.hset("session", stored_key, data)
 			frappe.db.sql(
 				"update `tabSessions` set sessiondata = %s, lastupdate = %s where sid = %s",
-				(json.dumps(data["data"], default=str), stale, sid),
+				(json.dumps(data, default=str), stale, stored_key),
 			)
 			frappe.db.commit()
 			frappe.local.cache.clear()
@@ -179,7 +181,7 @@ class TestTheLimitIsEnforced(SessionCase):
 			)
 			resumed = Session(user=None, resume=True)
 
-			return resumed.user, bool(frappe.db.sql("select 1 from `tabSessions` where sid = %s", sid))
+			return resumed.user, bool(frappe.db.sql("select 1 from `tabSessions` where sid = %s", stored_key))
 		finally:
 			delete_session(frappe.session.sid)
 			self.restore()
@@ -238,7 +240,7 @@ class TestSessionsAlreadyOpen(SessionCase):
 			self.assertEqual(self.stored(opened[self.staff]), get_expiry_period())
 			frappe.local.cache.clear()
 			self.assertEqual(
-				frappe.cache.hget("session", opened[self.client])["data"]["session_expiry"], "08:00:00"
+				frappe.cache.hget("session", hash_sid(opened[self.client]))["session_expiry"], "08:00:00"
 			)
 		finally:
 			for sid in opened.values():
@@ -247,7 +249,7 @@ class TestSessionsAlreadyOpen(SessionCase):
 				del frappe.local.request
 
 	def stored(self, sid):
-		row = frappe.db.sql("select sessiondata from `tabSessions` where sid = %s", sid)
+		row = frappe.db.sql("select sessiondata from `tabSessions` where sid = %s", hash_sid(sid))
 		return frappe.parse_json(row[0][0])["session_expiry"]
 
 	def test_saving_the_setting_reaches_a_session_already_open(self):
@@ -278,7 +280,7 @@ class TestSessionsAlreadyOpen(SessionCase):
 
 			self.assertEqual(self.stored(sid), "01:00:00")
 			frappe.local.cache.clear()
-			self.assertEqual(frappe.cache.hget("session", sid)["data"]["session_expiry"], "01:00:00")
+			self.assertEqual(frappe.cache.hget("session", hash_sid(sid))["session_expiry"], "01:00:00")
 		finally:
 			delete_session(sid)
 			if hasattr(frappe.local, "request"):
