@@ -45,7 +45,7 @@ export default function CustomerProfileModal({ details, onClose }: { details: Cu
       <button type="button" className="rounded-lg border px-4 py-2" disabled={save.isLoading} onClick={close}>Cancel</button>
       <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50" disabled={!dirty || Boolean(invalid) || save.isLoading} onClick={submit}>{save.isLoading ? 'Saving…' : 'Save profile'}</button>
     </div>}>
-      <div className="space-y-5">
+      <fieldset disabled={save.isLoading} className="min-w-0 space-y-5 border-0 p-0">
         <label className="block text-sm">Website<input aria-label="Website" className={inputClass} value={website} onChange={(event) => setWebsite(event.target.value)} /></label>
         <fieldset disabled={details.shared.address} className="space-y-3">
           <legend className="text-sm font-semibold">Address</legend>
@@ -61,7 +61,7 @@ export default function CustomerProfileModal({ details, onClose }: { details: Cu
         </fieldset>
         {invalid && <p role="alert" className="text-sm text-amber-800">An address needs its first line and country. A contact needs a first name.</p>}
         {save.error instanceof Error && <p role="alert" className="text-sm text-red-700">{save.error.message} Your changes are still here; correct the problem and save again.</p>}
-      </div>
+      </fieldset>
     </Modal>
     <ConfirmModal open={discard} title="Discard unsaved changes?" confirmLabel="Discard changes" cancelLabel="Keep editing" onCancel={() => setDiscard(false)} onConfirm={onClose} />
   </>;

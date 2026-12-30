@@ -134,7 +134,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
         </div>
       }
     >
-      <div className="space-y-6">
+      <fieldset disabled={save.isLoading} className="min-w-0 space-y-6 border-0 p-0">
         <div>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
             Identity
@@ -364,7 +364,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
             <span className="text-sm font-medium text-red-700">{save.error.message}</span>
           </div>
         )}
-      </div>
+      </fieldset>
     </Modal>
     <ConfirmModal open={open && confirmDiscard} title="Discard unsaved changes?"
       description="The customer details you entered have not been saved."

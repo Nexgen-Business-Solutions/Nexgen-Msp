@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as internal from '@/lib/api/internal';
 import CustomerModal from './CustomerModal';
@@ -82,4 +82,21 @@ it('keeps a dirty customer form until discarding is explicitly chosen', () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).getByRole('button', { name: 'Discard changes' }));
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+it('locks customer fields during an in-flight create and keeps values after failure', async () => {
+  let fail: (error: Error) => void = () => undefined;
+  vi.mocked(internal.getCustomerOptions).mockResolvedValue({ customer_types: ['Company'] } as internal.CustomerOptions);
+  vi.mocked(internal.createCustomer).mockImplementation(() => new Promise((_resolve, reject) => { fail = reject; }));
+  const dialog = open();
+  fireEvent.change(nameField(dialog), { target: { value: 'Pending company' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create customer' }));
+  await waitFor(() => expect(internal.createCustomer).toHaveBeenCalledOnce());
+  expect(nameField(dialog)).toBeDisabled();
+  expect(within(dialog).getByLabelText('Website')).toBeDisabled();
+  expect(within(dialog).getByRole('button', { name: 'Type: Company' })).toBeDisabled();
+  await act(async () => fail(new Error('Please retry')));
+  expect(await within(dialog).findByText('Please retry')).toBeInTheDocument();
+  expect(nameField(dialog)).toBeEnabled();
+  expect(nameField(dialog)).toHaveValue('Pending company');
 });

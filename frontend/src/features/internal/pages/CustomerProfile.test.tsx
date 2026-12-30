@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as internal from '@/lib/api/internal';
@@ -64,4 +64,20 @@ it('preserves values and offers a retry after the server refuses a profile save'
   expect(await screen.findByRole('alert')).toHaveTextContent('Profile could not be saved');
   expect(screen.getByLabelText('Website')).toHaveValue('https://retry.example');
   expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled();
+});
+
+it('locks every mutable profile field during a pending save and restores editing on failure', async () => {
+  let fail: (error: Error) => void = () => undefined;
+  vi.mocked(internal.saveCustomerDetails).mockImplementation(() => new Promise((_resolve, reject) => { fail = reject; }));
+  await show();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit company profile' }));
+  fireEvent.change(screen.getByLabelText('Website'), { target: { value: 'https://pending.example' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  await waitFor(() => expect(internal.saveCustomerDetails).toHaveBeenCalledOnce());
+  for (const label of ['Website', 'Address line 1', 'First name', 'Contact email']) expect(screen.getByLabelText(label)).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Country: France' })).toBeDisabled();
+  await act(async () => fail(new Error('Retry this save')));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Retry this save');
+  expect(screen.getByLabelText('Website')).toBeEnabled();
+  expect(screen.getByLabelText('Website')).toHaveValue('https://pending.example');
 });
