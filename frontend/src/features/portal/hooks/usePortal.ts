@@ -170,7 +170,10 @@ export const useSaveRequestDraft = () => {
 
   return useMutation({
     mutationFn: (payload: Omit<portal.RequestPayload, 'customer'>) => portal.saveRequestDraft({ ...payload, customer: customer || undefined }),
-    onSuccess: () => forgetRequests(queryClient, customer),
+    onSuccess: (stored) => {
+      forgetRequests(queryClient, customer);
+      queryClient.setQueryData(portalKeys.request(stored.name), stored);
+    },
   });
 };
 

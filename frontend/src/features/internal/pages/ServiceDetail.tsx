@@ -1,3 +1,4 @@
+import BusinessText from '@/shared/components/BusinessText';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, CircleCheck, FileText, Package } from 'lucide-react';
@@ -196,7 +197,7 @@ export default function ServiceDetail() {
       <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center gap-2.5">
           <Package size={18} className="text-slate-400" />
-          <h1 className="text-lg font-bold text-slate-900">{service.item_name}</h1>
+          <h1 className="text-lg font-bold text-slate-900"><BusinessText>{service.item_name}</BusinessText></h1>
           <span
             className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
               STATUS_TONE[service.compatibility_status] ?? 'bg-slate-100 text-slate-600'

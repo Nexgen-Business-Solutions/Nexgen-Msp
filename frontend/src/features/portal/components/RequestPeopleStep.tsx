@@ -367,6 +367,8 @@ const AddDepartment: React.FC<{ builder: Builder; onClose: () => void }> = ({
         <div>
           <FieldLabel required>Department</FieldLabel>
           <Select
+            protect
+            ariaLabel="Department"
             searchable
             className="w-full"
             value={department}

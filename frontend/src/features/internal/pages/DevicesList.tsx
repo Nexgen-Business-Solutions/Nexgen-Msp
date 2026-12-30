@@ -1,3 +1,5 @@
+import BusinessText from '@/shared/components/BusinessText';
+import { useListDetailLink } from '@/shared/hooks/useListReturn';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as internal from '@/lib/api/internal';
@@ -60,6 +62,7 @@ export default function DevicesList() {
   // what this person chose to see, kept in their browser
   const [shown, setShown] = useState(() => loadChoice(INTERNAL_DEVICE_LIST).columns);
   const navigate = useNavigate();
+  const detailLink = useListDetailLink();
   const { filters, patch, clear } = useDeviceFilters();
   const options = useDeviceFilterOptions();
   // the cards describe the whole population; a filter narrows the list below, never them
@@ -93,13 +96,13 @@ export default function DevicesList() {
           <td key={key} className="whitespace-nowrap px-4 py-3">
             <button
               type="button"
-              onClick={() => navigate(`/msp/devices/${row.name}`)}
+              onClick={() => navigate(detailLink(`/msp/devices/${encodeURIComponent(row.name)}`))}
               className="text-sm font-semibold text-slate-900 transition-colors hover:text-blue-700"
             >
-              {row.hostname}
+              <BusinessText>{row.hostname}</BusinessText>
             </button>
             {row.serial_number ? (
-              <p className="mt-0.5 font-mono text-xs text-slate-500">{row.serial_number}</p>
+              <p className="mt-0.5 font-mono text-xs text-slate-500"><BusinessText>{row.serial_number}</BusinessText></p>
             ) : (
               <p className="mt-0.5 text-xs text-slate-300">No serial</p>
             )}
@@ -114,7 +117,7 @@ export default function DevicesList() {
                 onClick={() => navigate(`/msp/users/${row.assigned_client_user}`)}
                 className="text-sm text-blue-600 transition-colors hover:text-blue-800 hover:underline"
               >
-                {row.user_name}
+                <BusinessText>{row.user_name}</BusinessText>
               </button>
             ) : (
               <span className="text-sm text-slate-400">Unassigned</span>
@@ -147,7 +150,7 @@ export default function DevicesList() {
                         {INTERFACE_LABEL[item.interface_type] ?? item.interface_type}
                       </span>
                       <span className="font-mono text-xs tracking-tight text-slate-800">
-                        {item.mac_address}
+                        <BusinessText>{item.mac_address}</BusinessText>
                       </span>
                     </div>
                   ))}
@@ -346,7 +349,7 @@ export default function DevicesList() {
                               {
                                 label: 'View device',
                                 icon: Eye,
-                                onClick: () => navigate(`/msp/devices/${row.name}`),
+                                onClick: () => navigate(detailLink(`/msp/devices/${encodeURIComponent(row.name)}`)),
                               },
                               {
                                 label: 'Add service',

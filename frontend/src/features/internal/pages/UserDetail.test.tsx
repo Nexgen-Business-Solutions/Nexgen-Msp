@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as internal from '@/lib/api/internal';
 import * as portalApi from '@/lib/api/portal';
@@ -155,7 +155,9 @@ const detail = (overrides: Partial<UserDetailData> = {}): UserDetailData => ({
   ...overrides,
 });
 
-const renderPage = async (data: UserDetailData) => {
+const Address = () => { const location = useLocation(); return <output data-testid="address">{location.pathname + location.search}</output>; };
+
+const renderPage = async (data: UserDetailData, query = '') => {
   vi.mocked(internal.getUser).mockResolvedValue(data);
   vi.mocked(internal.listCustomerRequests).mockResolvedValue([]);
   vi.mocked(internal.getDeviceFilterOptions).mockResolvedValue({
@@ -189,9 +191,11 @@ const renderPage = async (data: UserDetailData) => {
 
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/msp/users/CU-001']}>
+      <MemoryRouter initialEntries={[`/msp/users/CU-001${query}`]}>
+        <Address />
         <Routes>
           <Route path="/msp/users/:name" element={<UserDetail />} />
+          <Route path="/msp/users" element={<div>Returned to list</div>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
@@ -657,4 +661,11 @@ describe('the row menus are the shared builders, item for item', () => {
     expect(await openedShape(machineRow())).toEqual(expectedShape(deviceMenu(false)));
     expect(expectedShape(deviceMenu(false))).toEqual(['Open device']);
   });
+});
+
+it('returns to the originating customer, search and page context', async () => {
+  const origin = '/msp/users?customer=ACME&q=laptop&start=40&rows=20';
+  await renderPage(detail(), `?returnTo=${encodeURIComponent(origin)}`);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to users' }));
+  expect(screen.getByTestId('address')).toHaveTextContent(origin);
 });

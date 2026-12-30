@@ -59,6 +59,8 @@ export const useSaveCustomerDetails = () => {
     onSuccess: (detail) => {
       queryClient.setQueryData(customerKeys.detail(detail.name), detail);
       queryClient.invalidateQueries({ queryKey: ['internal', 'contracts'] });
+      queryClient.invalidateQueries({ queryKey: [...customerKeys.all, 'directory'] });
+      queryClient.invalidateQueries({ queryKey: ['internal', 'billing'] });
     },
   });
 };
@@ -83,7 +85,13 @@ export const useCreateCustomer = () => {
 
   return useMutation({
     mutationFn: internal.createCustomer,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.all }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: customerKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ['internal', 'contracts'] }),
+        queryClient.invalidateQueries({ queryKey: ['internal', 'users', 'options'] }),
+      ]);
+    },
   });
 };
 

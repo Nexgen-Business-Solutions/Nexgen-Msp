@@ -1,3 +1,4 @@
+import BusinessText from '@/shared/components/BusinessText';
 import React from 'react';
 import RecordLink from '@/shared/components/RecordLink';
 import type { RequestSubjectRow } from '@/lib/api/portal';
@@ -26,7 +27,7 @@ const RequestDeviceSummary: React.FC<{ device: RequestSubjectRow }> = ({ device 
         <Fact
           label="Serial number"
           value={
-            machine?.serial_number ||
+            machine?.serial_number ? <BusinessText>{machine.serial_number}</BusinessText> :
             (device.managed_device ? SERIAL_NOT_RECORDED : SERIAL_NOT_ASSIGNED)
           }
         />
@@ -50,7 +51,7 @@ const RequestDeviceSummary: React.FC<{ device: RequestSubjectRow }> = ({ device 
           Current services
         </p>
         <p className="mt-0.5 text-xs text-slate-700">
-          {device.current_services.map((service) => service.label).join(', ') || 'None.'}
+          {device.current_services.length ? <BusinessText>{device.current_services.map((service) => service.label).join(', ')}</BusinessText> : 'None.'}
         </p>
       </div>
     </section>

@@ -1,3 +1,4 @@
+import BusinessText from '@/shared/components/BusinessText';
 import { Fragment, useState, type ReactNode } from 'react';
 import type { RequestSubjectPresentation } from './types';
 import RecordLink from '@/shared/components/RecordLink';
@@ -56,10 +57,10 @@ export default function RequestPeopleSummary({ subjects, total, renderPersonDeta
                           onClick={() => setOpen(open === subject.subject_key ? null : subject.subject_key)}
                           className="py-0.5 text-left font-semibold text-slate-900 hover:text-blue-700 hover:underline"
                         >
-                          {subject.full_name}
+                          <BusinessText>{subject.full_name}</BusinessText>
                         </button>
                       ) : (
-                        subject.full_name
+                        <BusinessText>{subject.full_name}</BusinessText>
                       )}
                       {subject.type === 'device' ? (
                         <RecordLink name={subject.managed_device} kind="device" />

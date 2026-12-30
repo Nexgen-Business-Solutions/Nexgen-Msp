@@ -1,6 +1,9 @@
+import BusinessText from '@/shared/components/BusinessText';
+import { useListDetailLink } from '@/shared/hooks/useListReturn';
 import { useScopedWorkspace } from '@/shared/layout/useScopedWorkspace';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { usePortalListContext } from '../hooks/usePortalListContext';
+import { useNavigate } from 'react-router-dom';
 import { Eye, FilePlus2, UserCheck, UserX, Users } from 'lucide-react';
 import DataTable from '@/shared/components/DataTable';
 import FilterBar, { type FilterState } from '@/shared/components/FilterBar';
@@ -27,14 +30,8 @@ export default function PortalUsers() {
   const rights = useMyApprovalRights();
   const canSubmit = !scoped && rights.data?.can_submit !== false;
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [filters, setFilters] = useState<FilterState>({
-    ...EMPTY,
-    service: params.get('service') ?? '',
-  });
-  const [search, setSearch] = useState('');
-  const [start, setStart] = useState(0);
-  const [pageLength, setPageLength] = useState(20);
+  const detailLink = useListDetailLink();
+  const { filters, setFilters, search, setSearch, start, setStart, pageLength, setPageLength } = usePortalListContext(EMPTY);
 
   const summary = usePortalSummary();
   const services = useSubscribedServices();
@@ -59,13 +56,13 @@ export default function PortalUsers() {
           <td key={key} className="whitespace-nowrap px-4 py-3">
             <button
               type="button"
-              onClick={() => navigate(`/msp/users/${row.name}`)}
+              onClick={() => navigate(detailLink(`/msp/users/${encodeURIComponent(row.name)}`))}
               className="text-sm font-semibold text-slate-900 transition-colors hover:text-blue-700"
             >
-              {row.full_name}
+              <BusinessText>{row.full_name}</BusinessText>
             </button>
-            {row.username && <p className="text-xs text-slate-500">{row.username}</p>}
-            {row.email && <p className="text-xs text-slate-400">{row.email}</p>}
+            {row.username && <p className="text-xs text-slate-500"><BusinessText>{row.username}</BusinessText></p>}
+            {row.email && <p className="text-xs text-slate-400"><BusinessText>{row.email}</BusinessText></p>}
           </td>
         );
       case 'status':
@@ -152,7 +149,6 @@ export default function PortalUsers() {
 
   const apply = (values: FilterState) => {
     setFilters(values);
-    setStart(0);
   };
 
   return (
@@ -193,10 +189,7 @@ export default function PortalUsers() {
         search={search}
         searchPlaceholder="Search a name, a username or an email…"
         subtitle="Everyone your company has with us."
-        onSearch={(value) => {
-          setSearch(value);
-          setStart(0);
-        }}
+        onSearch={setSearch}
         onApply={apply}
         onClear={() => apply(EMPTY)}
         onRefresh={() => list.refetch()}
@@ -233,17 +226,14 @@ export default function PortalUsers() {
         rowCount={rows.length}
         isLoading={list.isLoading}
         error={list.error}
-        emptyLabel="Nobody matches these filters."
+        emptyLabel={search || Object.values(filters).some(Boolean) ? 'Nobody matches these filters.' : 'No users are available for this company.'}
         showToolbar={false}
         start={start}
         pageLength={pageLength}
         total={list.data?.total ?? 0}
         onPrevious={() => setStart(Math.max(start - pageLength, 0))}
         onNext={() => setStart(start + pageLength)}
-        onPageLengthChange={(size) => {
-          setPageLength(size);
-          setStart(0);
-        }}
+        onPageLengthChange={setPageLength}
       >
         {rows.map((row) => (
           <tr key={row.name} className="transition-colors hover:bg-slate-50">
@@ -255,7 +245,7 @@ export default function PortalUsers() {
                     {
                       label: 'Open profile',
                       icon: Eye,
-                      onClick: () => navigate(`/msp/users/${row.name}`),
+                      onClick: () => navigate(detailLink(`/msp/users/${encodeURIComponent(row.name)}`)),
                     },
                     ...(canSubmit
                       ? [

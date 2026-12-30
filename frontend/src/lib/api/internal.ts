@@ -1267,6 +1267,7 @@ export type ContractOptions = {
 
 export type ContractRow = {
   customer: string;
+  msp_free_of_charge?: number | boolean;
   last_billed_on: string | null;
   contract: string | null;
   contract_title: string | null;
@@ -1313,9 +1314,10 @@ export type ContractServiceRow = {
 };
 
 export type ContractReadiness = {
+  billing_exempt?: boolean;
   billable_assignments: number;
   priced_assignments: number;
-  coverage: number;
+  coverage: number | null;
   blockers: string[];
   ready: boolean;
   price_list_valid_upto: string | null;

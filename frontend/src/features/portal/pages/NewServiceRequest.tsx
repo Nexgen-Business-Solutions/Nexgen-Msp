@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useBeforeUnload, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Info, Save, Trash2 } from 'lucide-react';
 import { FrappeError } from '@/lib/api/client';
 import ConfirmModal from '@/shared/components/ConfirmModal';
+import Modal from '@/shared/components/Modal';
+import BusinessText from '@/shared/components/BusinessText';
 import WorkflowHeader, { primaryBtn, quietBtn, secondaryBtn } from '@/shared/components/WorkflowHeader';
 import WorkflowStepper from '@/shared/components/WorkflowStepper';
 import { stepsInOrder } from '@/shared/lib/workflowSteps';
@@ -18,6 +20,7 @@ import {
   UNRESTORABLE_DRAFT,
   useRequestBuilder,
   type RequestSeed,
+  type ServiceRequestSeed,
 } from '../hooks/useRequestBuilder';
 import RequestPeopleStep from '../components/RequestPeopleStep';
 import RequestActionsStep from '../components/RequestActionsStep';
@@ -35,7 +38,16 @@ export default function NewServiceRequest() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   // an act started from a machine's own page arrives with the machine and the people on it
-  const seed = (useLocation().state as { seed?: RequestSeed } | null)?.seed ?? null;
+  const location = useLocation();
+  const navigationState = location.state as { seed?: RequestSeed; serviceSeed?: ServiceRequestSeed } | null;
+  const seed = navigationState?.seed ?? null;
+  const serviceItem = params.get('service');
+  const serviceSeed: ServiceRequestSeed | null = serviceItem ? { serviceItem, serviceLabel: navigationState?.serviceSeed?.serviceItem === serviceItem ? navigationState.serviceSeed.serviceLabel : serviceItem } : null;
+  const allowNavigation = useRef(false);
+  const leaveWithoutPrompt = (action: () => void) => {
+    allowNavigation.current = true;
+    try { action(); } finally { allowNavigation.current = false; }
+  };
   const [step, setStep] = useState(seed ? 1 : 0);
   const [givingUp, setGivingUp] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -43,7 +55,7 @@ export default function NewServiceRequest() {
   // a draft is picked up where it was left; a refused request is read back and corrected
   const edit = params.get('edit') ?? undefined;
   const builder = useRequestBuilder(
-    (done) => navigate(edit ? `/msp/requests/${encodeURIComponent(done.name)}` : '/msp/requests'),
+    (done) => leaveWithoutPrompt(() => navigate(edit ? `/msp/requests/${encodeURIComponent(done.name)}` : '/msp/requests')),
     params.get('draft') ?? undefined,
     params.get('from') ?? undefined,
     params.get('client_user') ?? undefined,
@@ -51,6 +63,33 @@ export default function NewServiceRequest() {
     edit
   );
   const opened = params.get('draft') ?? params.get('from') ?? edit;
+  const [leavingSave, setLeavingSave] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    builder.dirty && !allowNavigation.current &&
+    (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search)
+  );
+  useBeforeUnload(useCallback((event: BeforeUnloadEvent) => {
+    if (!builder.dirty || allowNavigation.current) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }, [builder.dirty]));
+  const saveAndLeave = async () => {
+    setLeavingSave(true);
+    setLeaveError(null);
+    try {
+      const stored = await builder.saveBeforeLeaving();
+      if (!stored) return;
+      setSaved(stored.name);
+      if (builder.hasUnsavedChanges()) {
+        setLeaveError('The earlier changes were saved. Newer changes are still unsaved; save again before leaving.');
+        return;
+      }
+      if (blocker.state === 'blocked') blocker.proceed();
+    } catch (error) {
+      setLeaveError(error instanceof Error ? error.message : 'The request could not be saved. Try again.');
+    } finally { setLeavingSave(false); }
+  };
 
   // staff serve every customer, so they must say who they are acting for; a contact has
   // only their own and never sees this
@@ -181,7 +220,7 @@ export default function NewServiceRequest() {
       if (params.get('draft') !== stored.name) {
         const next = new URLSearchParams(params);
         next.set('draft', stored.name);
-        setParams(next, { replace: true });
+        leaveWithoutPrompt(() => setParams(next, { replace: true }));
       }
     } catch {
       // what went wrong is read off the builder's own error, below the header
@@ -271,22 +310,35 @@ export default function NewServiceRequest() {
         }
       />
 
+      <p role="status" className="text-xs text-slate-600">
+        {builder.dirty ? 'Unsaved changes' : builder.draft || builder.editing ? <>
+          Saved <BusinessText>{builder.draft || builder.editing}</BusinessText>
+          {builder.savedAt && <> · <time dateTime={builder.savedAt}>{new Date(builder.savedAt.replace(' ', 'T')).toLocaleString()}</time></>}
+        </> : 'No unsaved changes'}
+      </p>
+
+      {serviceSeed && <section role="region" aria-label="Selected service" className="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-blue-900">
+        <p className="font-semibold">Selected service: <BusinessText>{serviceSeed.serviceLabel}</BusinessText></p>
+        <p className="mt-1">Choose the people, devices or company this request concerns, then choose an available operation for this service. No operation has been added automatically.</p>
+      </section>}
+
       {onBehalf && (
         <div className="w-64" ref={selector}>
           {writtenFor ? (
             <>
               <p className="text-xs font-medium text-slate-500">Acting for which customer</p>
               <p className="mt-1 flex h-10 items-center text-sm font-semibold text-slate-900">
-                {writtenFor}
+                <BusinessText>{writtenFor}</BusinessText>
               </p>
               <p className="text-xs text-slate-400">
-                This request was written for {writtenFor}. Raise a new one to act for another
+                This request was written for <BusinessText>{writtenFor}</BusinessText>. Raise a new one to act for another
                 company.
               </p>
             </>
           ) : (
             <Select
               searchable
+              protect
               className="w-full"
               value={customer ?? ''}
               onChange={setCustomer}
@@ -326,7 +378,7 @@ export default function NewServiceRequest() {
         <div className="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/60 p-4">
           <Info size={16} className="mt-0.5 shrink-0 text-blue-700" />
           <p className="text-sm text-blue-900">
-            1 action added from {seed.deviceLabel}. You can add more changes before submitting.
+            1 action added from <BusinessText>{seed.deviceLabel}</BusinessText>. You can add more changes before submitting.
           </p>
         </div>
       )}
@@ -387,7 +439,7 @@ export default function NewServiceRequest() {
           {step === 0 && (
             <RequestPeopleStep builder={builder} mayOpen={mayOpen} customer={customer} />
           )}
-          {step === 1 && <RequestActionsStep builder={builder} />}
+          {step === 1 && <RequestActionsStep builder={builder} serviceContext={serviceSeed} />}
           {step === 2 && <RequestDetailsStep builder={builder} />}
           {step === 3 && <RequestReviewStep builder={builder} onEditActions={() => setStep(1)} />}
         </>
@@ -447,12 +499,24 @@ export default function NewServiceRequest() {
         )
       )}
 
-      {saved && !builder.error && (
+      {saved && !builder.error && !builder.dirty && (
         <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <Check size={16} className="mt-0.5 shrink-0 text-emerald-700" />
           <span className="text-sm font-semibold text-emerald-800">Draft saved — {saved}</span>
         </div>
       )}
+
+      <Modal open={blocker.state === 'blocked'} title="Unsaved request changes"
+        onClose={() => { if (!leavingSave && blocker.state === 'blocked') blocker.reset(); }}
+        footer={<div className="flex flex-wrap justify-end gap-2">
+          <button className={secondaryBtn} disabled={leavingSave} onClick={() => { setLeaveError(null); if (blocker.state === 'blocked') blocker.reset(); }}>Stay</button>
+          <button className={secondaryBtn} disabled={leavingSave} onClick={() => { if (blocker.state === 'blocked') blocker.proceed(); }}>Discard changes</button>
+          <button className={primaryBtn} disabled={leavingSave || (builder.editing ? !builder.canSend : !builder.canSave)} onClick={saveAndLeave}>{leavingSave ? 'Saving…' : 'Save and leave'}</button>
+        </div>}>
+        <p className="text-sm text-slate-700">Save your changes before leaving, discard the unsaved changes, or stay to continue editing.</p>
+        {!builder.canSave && !builder.editing && <p className="mt-2 text-sm text-slate-500">Add a person, device or action before saving a draft.</p>}
+        {leaveError && <p role="alert" className="mt-3 text-sm text-red-700">{leaveError} Your values are preserved. Retry Save and leave, or choose Stay.</p>}
+      </Modal>
 
       <ConfirmModal
         open={givingUp}
@@ -464,7 +528,7 @@ export default function NewServiceRequest() {
         onConfirm={async () => {
           await builder.giveUp();
           setGivingUp(false);
-          navigate('/msp/requests');
+          leaveWithoutPrompt(() => navigate('/msp/requests'));
         }}
       />
     </div>

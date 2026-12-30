@@ -163,12 +163,13 @@ const FilterBar: React.FC<Props> = ({
   return (
     <div className="sticky top-2 z-20 rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-        <div className="relative min-w-[14rem] flex-1">
+        <div className="relative min-w-0 basis-48 flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(event) => onSearch(event.target.value)}
+            aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}
             className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none transition-all placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
           />
@@ -190,7 +191,7 @@ const FilterBar: React.FC<Props> = ({
         )}
 
         {fields.length > 0 && (
-          <button type="button" onClick={openModal} className={ghost}>
+          <button type="button" onClick={openModal} aria-label="Filters" className={ghost}>
             <SlidersHorizontal size={16} />
             <span className="hidden sm:inline">Filters</span>
             {activeCount > 0 && (
@@ -205,6 +206,7 @@ const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={onColumns}
+            aria-label="Columns"
             className={ghost}
             title="Choose the columns this list shows"
           >
@@ -217,6 +219,7 @@ const FilterBar: React.FC<Props> = ({
           <button
             type="button"
             onClick={onExport}
+            aria-label="Export"
             className={ghost}
             title="Download what is shown, as a sheet"
           >
@@ -226,7 +229,7 @@ const FilterBar: React.FC<Props> = ({
         )}
 
         {onRefresh && (
-          <button type="button" onClick={onRefresh} className={ghost}>
+          <button type="button" onClick={onRefresh} aria-label="Refresh" className={ghost}>
             <RefreshCw size={16} />
             <span className="hidden lg:inline">Refresh</span>
           </button>
@@ -300,6 +303,7 @@ const FilterBar: React.FC<Props> = ({
                   <div className="flex items-center gap-2">
                     <input
                       type="date"
+                      aria-label={`${field.label} from`}
                       value={(draft[field.fromKey] as string) ?? ''}
                       max={(draft[field.toKey] as string) || undefined}
                       onChange={(event) => set({ [field.fromKey]: event.target.value })}
@@ -308,6 +312,7 @@ const FilterBar: React.FC<Props> = ({
                     <span className="text-sm text-slate-400">→</span>
                     <input
                       type="date"
+                      aria-label={`${field.label} to`}
                       value={(draft[field.toKey] as string) ?? ''}
                       min={(draft[field.fromKey] as string) || undefined}
                       onChange={(event) => set({ [field.toKey]: event.target.value })}

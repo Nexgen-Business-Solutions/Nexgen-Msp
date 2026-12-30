@@ -1,3 +1,4 @@
+import BusinessText from '@/shared/components/BusinessText';
 import React from 'react';
 import RecordLink from '@/shared/components/RecordLink';
 import type { RequestSubjectRow } from '@/lib/api/portal';
@@ -6,7 +7,7 @@ import { SERIAL_NOT_RECORDED, machineName } from '@/shared/request';
 const Fact: React.FC<{ label: string; value?: string | null }> = ({ label, value }) => (
   <div className="min-w-0">
     <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</dt>
-    <dd className="mt-0.5 truncate text-xs font-medium text-slate-900">{value || '—'}</dd>
+    <dd className="mt-0.5 truncate text-xs font-medium text-slate-900"><BusinessText>{value || '—'}</BusinessText></dd>
   </div>
 );
 
@@ -53,13 +54,13 @@ const RequestPersonSummary: React.FC<{ person: RequestSubjectRow }> = ({ person 
               </td>
               <td className="px-3 py-2 text-xs text-slate-700">{device.device_type || '—'}</td>
               <td className="px-3 py-2 text-xs text-slate-700">
-                {device.serial_number || SERIAL_NOT_RECORDED}
+                {device.serial_number ? <BusinessText>{device.serial_number}</BusinessText> : SERIAL_NOT_RECORDED}
               </td>
               <td className="px-3 py-2 text-xs text-slate-700">
-                {person.current_services
+                <BusinessText>{person.current_services
                   .filter((service) => service.managed_device === device.name)
                   .map((service) => service.label)
-                  .join(', ') || '—'}
+                  .join(', ') || '—'}</BusinessText>
               </td>
             </tr>
           ))}

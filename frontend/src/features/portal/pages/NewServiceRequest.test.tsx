@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as portal from '@/lib/api/portal';
 import { FrappeError } from '@/lib/api/client';
@@ -259,9 +259,7 @@ const client = () =>
 const show = (entry = '/msp/requests/new') =>
   render(
     <QueryClientProvider client={client()}>
-      <MemoryRouter initialEntries={[entry]}>
-        <NewServiceRequest />
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([{ path: '/msp/requests/new', element: <NewServiceRequest /> }], { initialEntries: [entry] })} />
     </QueryClientProvider>
   );
 
@@ -1115,7 +1113,7 @@ describe('the review and the draft', () => {
     fireEvent.change(screen.getByLabelText('Request note'), { target: { value: 'Before Monday.' } });
     fireEvent.click(screen.getByRole('button', { name: /Continue/ }));
 
-    expect(await screen.findByText('Add Microsoft 365')).toBeInTheDocument();
+    expect(await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent === 'Add Microsoft 365')).toBeInTheDocument();
     expect(screen.getByText('8 targets from 9 people')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit actions' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Submit request' })).toHaveLength(1);
@@ -1616,13 +1614,11 @@ const sentPayload = {
 const showRoutes = (entry: string) =>
   render(
     <QueryClientProvider client={client()}>
-      <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route path="/msp/requests/new" element={<NewServiceRequest />} />
-          <Route path="/msp/requests/:name" element={<div>Request detail page</div>} />
-          <Route path="/msp/requests" element={<div>Requests listing</div>} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([
+        { path: '/msp/requests/new', element: <NewServiceRequest /> },
+        { path: '/msp/requests/:name', element: <div>Request detail page</div> },
+        { path: '/msp/requests', element: <div>Requests listing</div> },
+      ], { initialEntries: [entry] })} />
     </QueryClientProvider>
   );
 
@@ -2486,10 +2482,7 @@ describe('saving a draft', () => {
   const open = () =>
     render(
       <QueryClientProvider client={client()}>
-        <MemoryRouter initialEntries={['/msp/requests/new']}>
-          <NewServiceRequest />
-          <Address />
-        </MemoryRouter>
+        <RouterProvider router={createMemoryRouter([{ path: '/msp/requests/new', element: <><NewServiceRequest /><Address /></> }], { initialEntries: ['/msp/requests/new'] })} />
       </QueryClientProvider>
     );
 
@@ -2741,5 +2734,95 @@ describe('the services table of the Actions step', () => {
 
     expect(body.className).not.toContain('max-h-[32rem]');
     expect(body).toHaveClass('max-lg:max-h-[60dvh]');
+  });
+});
+
+describe('retaining request context', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+  it('keeps the originating service visible without silently choosing an operation', async () => {
+    setUp();
+    show('/msp/requests/new?service=NEXT');
+    expect(await screen.findByRole('region', { name: 'Selected service' })).toHaveTextContent('NEXT');
+    await addAlice();
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    expect(screen.getByRole('region', { name: 'Selected service' })).toHaveTextContent('NEXT');
+    expect(screen.getByText(/Add at least one requested action before continuing/i)).toBeInTheDocument();
+  });
+
+  it('protects unsaved work with Stay and a deliberate Discard', async () => {
+    setUp();
+    showRoutes('/msp/requests/new');
+    await addAlice();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    const guard = screen.getByRole('dialog', { name: 'Unsaved request changes' });
+    fireEvent.click(within(guard).getByRole('button', { name: 'Stay' }));
+    expect(screen.getByText('Alice Ndom')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Unsaved request changes' })).getByRole('button', { name: 'Discard changes' }));
+    expect(await screen.findByText('Requests listing')).toBeInTheDocument();
+  });
+});
+
+
+describe('saving before navigation', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+  const stored = () => savedDraft({ alice: 'Existing', brice: 'Existing' });
+
+  it('waits for Save and leave persistence, then leaves with the returned draft reference', async () => {
+    setUp();
+    let finish: (value: portal.PortalRequestDetail) => void = () => undefined;
+    vi.mocked(portal.saveRequestDraft).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    showRoutes('/msp/requests/new');
+    await addAlice();
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and leave' }));
+    expect(within(screen.getByRole('dialog', { name: 'Unsaved request changes' })).getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.queryByText('Requests listing')).not.toBeInTheDocument();
+    await waitFor(() => expect(portal.saveRequestDraft).toHaveBeenCalledOnce());
+    await act(async () => finish(stored()));
+    expect(await screen.findByText('Requests listing')).toBeInTheDocument();
+    expect(portal.saveRequestDraft).toHaveBeenCalledOnce();
+  });
+
+  it('preserves the form on a failed Save and leave, then retries successfully', async () => {
+    setUp();
+    vi.mocked(portal.saveRequestDraft).mockRejectedValueOnce(new Error('Temporary save failure')).mockResolvedValueOnce(stored());
+    showRoutes('/msp/requests/new');
+    await addAlice();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and leave' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Temporary save failure');
+    expect(screen.getByText('Alice Ndom')).toBeInTheDocument();
+    expect(screen.queryByText('Requests listing')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and leave' }));
+    expect(await screen.findByText('Requests listing')).toBeInTheDocument();
+  });
+
+  it('lets an unchanged saved draft leave without a prompt', async () => {
+    setUp();
+    vi.mocked(portal.getRequest).mockResolvedValue(stored());
+    showRoutes('/msp/requests/new?draft=SR-D');
+    await screen.findByText('Alice Ndom');
+    expect(screen.getByRole('status')).not.toHaveTextContent('Unsaved changes');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    expect(await screen.findByText('Requests listing')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('protects browser leave while dirty and releases it after saving', async () => {
+    setUp();
+    vi.mocked(portal.saveRequestDraft).mockResolvedValue(stored());
+    vi.mocked(portal.getRequest).mockResolvedValue(stored());
+    show('/msp/requests/new');
+    await addAlice();
+    const before = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(before);
+    expect(before.defaultPrevented).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await screen.findByText('Draft saved — SR-D');
+    const after = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
   });
 });

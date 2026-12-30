@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { useOverlayLayer } from '@/shared/hooks/useOverlayLayer';
 import { useSession } from '@/shared/hooks/useSession';
 import { getSectionsForRoles, scopedStaffSections } from './navigation';
 
@@ -51,7 +52,10 @@ const SidebarNav: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   );
 };
 
-const AppSidebar: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => (
+const AppSidebar: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+  const content = React.useRef<HTMLElement>(null);
+  useOverlayLayer({ open, content, modal: true, onEscape: onClose });
+  return (
   <>
     <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
       <SidebarNav />
@@ -60,7 +64,7 @@ const AppSidebar: React.FC<{ open: boolean; onClose: () => void }> = ({ open, on
     {open && (
       <div className="fixed inset-0 z-[70] lg:hidden">
         <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
-        <aside className="absolute left-0 top-0 flex h-full w-64 flex-col border-r border-slate-200 bg-white shadow-xl">
+        <aside ref={content} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Navigation" className="absolute left-0 top-0 flex h-full w-64 flex-col border-r border-slate-200 bg-white shadow-xl">
           <div className="flex justify-end px-2 pt-2">
             <button
               type="button"
@@ -76,6 +80,7 @@ const AppSidebar: React.FC<{ open: boolean; onClose: () => void }> = ({ open, on
       </div>
     )}
   </>
-);
+  );
+};
 
 export default AppSidebar;

@@ -61,7 +61,7 @@ export const INTERNAL_USER_LIST: ExportCatalogue = {
 
 export const INTERNAL_REQUEST_LIST: ExportCatalogue = {
   id: 'listing:internal:requests',
-  limit: LIST_LIMIT,
+  limit: 8,
   columns: [
     { key: 'request', label: 'Request', section: 'Identity', required: true },
     { key: 'users', label: 'Users', section: 'Identity' },
@@ -72,9 +72,9 @@ export const INTERNAL_REQUEST_LIST: ExportCatalogue = {
     { key: 'priority', label: 'Priority', section: 'Progress' },
     { key: 'lines', label: 'Lines', section: 'Progress' },
     { key: 'source', label: 'Source', section: 'Progress' },
-    { key: 'submitted_on', label: 'Submitted On', section: 'Dates' },
+    { key: 'submitted_on', label: 'Submitted On', section: 'Dates', required: true },
     { key: 'creation', label: 'Raised', section: 'Dates' },
-    { key: 'age', label: 'Age', section: 'Dates' },
+    { key: 'age', label: 'Age', section: 'Dates', required: true },
     { key: 'modified', label: 'Last updated', section: 'Dates' },
   ],
   defaults: [

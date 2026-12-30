@@ -84,7 +84,7 @@ export default function ServicesList() {
             >
               <BusinessText>{row.service_name}</BusinessText>
             </button>
-            <p className="text-xs text-slate-400">{row.name}</p>
+            <p className="text-xs text-slate-400"><BusinessText>{row.name}</BusinessText></p>
           </td>
         );
       case 'scope':

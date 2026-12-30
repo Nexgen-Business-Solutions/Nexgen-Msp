@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useOverlayLayer } from '@/shared/hooks/useOverlayLayer';
 import { X } from 'lucide-react';
 import TablePagination from './TablePagination';
 export type KpiColumn = { key: string; label: string };
@@ -70,16 +71,8 @@ const KpiDetailPanel: React.FC<KpiDetailPanelProps> = ({
   onClose,
   onOpenRow,
 }) => {
-  useEffect(() => {
-    if (!open) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const content = React.useRef<HTMLElement>(null);
+  useOverlayLayer({ open, content, modal: true, onEscape: onClose });
 
   if (!open) return null;
 
@@ -90,6 +83,8 @@ const KpiDetailPanel: React.FC<KpiDetailPanelProps> = ({
       <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]" onClick={onClose} />
 
       <aside
+        ref={content}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}

@@ -7,6 +7,7 @@ import Text from '@tiptap/extension-text';
 import Mention from '@tiptap/extension-mention';
 import { UndoRedo } from '@tiptap/extensions';
 import type { Mentionable } from '@/lib/api/portal';
+import { useOverlayLayer } from '@/shared/hooks/useOverlayLayer';
 
 export type Written = { text: string; mentions: string[] };
 
@@ -166,11 +167,14 @@ const MentionEditor: React.FC<Props> = ({
   }, [editor, disabled]);
 
   const open = Boolean(menu?.items.length);
+  const suggestionRef = useRef<HTMLUListElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  useOverlayLayer({ open, content: suggestionRef, anchor: editorRef, dismissOnTab: false, onEscape: () => setMenu(null) });
   const active = menu ? Math.min(cursor, menu.items.length - 1) : 0;
 
   return (
     <div className="relative">
-      <div className="relative rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs leading-relaxed focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
+      <div ref={editorRef} className="relative rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs leading-relaxed focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
         {empty && (
           <span className="pointer-events-none absolute left-3 top-2.5 text-slate-400">
             {placeholder}
@@ -180,6 +184,7 @@ const MentionEditor: React.FC<Props> = ({
       </div>
       {open && menu && (
         <ul
+          ref={suggestionRef}
           id="mentionable-people"
           role="listbox"
           aria-label="People you can mention"

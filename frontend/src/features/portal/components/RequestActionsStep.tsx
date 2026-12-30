@@ -28,6 +28,7 @@ import {
   type NewPersonValues,
   type RequestActionGroup,
   type RequestSubject,
+  type ServiceRequestSeed,
   type useRequestBuilder,
 } from '../hooks/useRequestBuilder';
 import RequestDevicePicker from './RequestDevicePicker';
@@ -1538,7 +1539,7 @@ const CompanyServices: React.FC<{
  * act reaches and why it misses the others, and the customer sees that exact list before the
  * action is added.
  */
-const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
+const RequestActionsStep: React.FC<{ builder: Builder; serviceContext?: ServiceRequestSeed | null }> = ({ builder, serviceContext }) => {
   const [picked, setPicked] = useState<Scope | null>(null);
   const [reading, setReading] = useState(false);
   const [service, setService] = useState<{
@@ -1810,6 +1811,8 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
             <p className="py-8 text-center text-sm text-slate-500">Reading what can be asked…</p>
           )}
 
+          {serviceContext && !operations.isLoading && !domains.some((domain) => domain.key !== 'Device' && domain.options.some((card) => card.object_key === serviceContext.serviceItem && card.actions.length > 0)) && <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">No available operation for <BusinessText>{serviceContext.serviceLabel}</BusinessText> in this selection. Review the selected targets or choose another available service.</p>}
+
           {domains
             .filter((domain) =>
               // all selected means all of it: the company's own services are offered there
@@ -1826,7 +1829,7 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
             domain.key === 'Company' ? (
               <CompanyServices
                 key={domain.key}
-                options={domain.options}
+                options={[...domain.options].sort((left, right) => Number(right.object_key === serviceContext?.serviceItem) - Number(left.object_key === serviceContext?.serviceItem))}
                 askedHere={askedHere}
                 onStatus={setStatusOf}
                 onAdd={(option, card, quantity) =>
@@ -1858,8 +1861,8 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {domain.options.map((card) => (
-                        <tr key={card.object_key}>
+                      {[...domain.options].sort((left, right) => Number(right.object_key === serviceContext?.serviceItem) - Number(left.object_key === serviceContext?.serviceItem)).map((card) => (
+                        <tr key={card.object_key} className={card.object_key === serviceContext?.serviceItem ? 'bg-blue-50/50' : undefined}>
                           <td className="px-3 py-2.5 align-middle">
                             <p className="text-sm font-semibold text-slate-900">
                               <BusinessText>{card.object_label}</BusinessText>

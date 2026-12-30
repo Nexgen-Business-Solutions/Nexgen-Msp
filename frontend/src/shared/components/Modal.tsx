@@ -1,13 +1,14 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { X, type LucideIcon } from 'lucide-react';
+import { useOverlayLayer } from '@/shared/hooks/useOverlayLayer';
 
 export type ModalTone = 'blue' | 'indigo' | 'emerald' | 'amber' | 'red' | 'slate';
 
 export type ModalProps = {
   open: boolean;
-  title: string;
-  subtitle?: string;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
   icon?: LucideIcon;
   tone?: ModalTone;
   onClose: () => void;
@@ -38,17 +39,10 @@ const Modal: React.FC<ModalProps> = ({
   widthClass = 'max-w-2xl',
   scroll = true,
 }) => {
-  React.useEffect(() => {
-    if (!open) return;
-
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-
-    document.addEventListener('keydown', onEscape);
-
-    return () => document.removeEventListener('keydown', onEscape);
-  }, [open, onClose]);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+  const descriptionId = React.useId();
+  useOverlayLayer({ open, content: contentRef, modal: true, onEscape: onClose });
 
   if (!open) return null;
 
@@ -58,7 +52,11 @@ const Modal: React.FC<ModalProps> = ({
       onMouseDown={onClose}
     >
       <div
+        ref={contentRef}
+        tabIndex={-1}
         role="dialog"
+        aria-labelledby={titleId}
+        aria-describedby={subtitle ? descriptionId : undefined}
         aria-modal="true"
         className={`my-auto w-full ${widthClass} rounded-2xl border border-slate-200 bg-white shadow-2xl`}
         onMouseDown={(event) => event.stopPropagation()}
@@ -73,8 +71,8 @@ const Modal: React.FC<ModalProps> = ({
               </span>
             )}
             <div className="min-w-0 pt-0.5">
-              <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-              {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+              <h2 id={titleId} className="text-base font-semibold text-slate-900">{title}</h2>
+              {subtitle && <p id={descriptionId} className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
             </div>
           </div>
           <button

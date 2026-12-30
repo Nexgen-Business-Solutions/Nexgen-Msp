@@ -646,3 +646,44 @@ describe('people changed after an act was added', () => {
     expect(result.current.actionGroups[0].selectedSubjectCount).toBe(1);
   });
 });
+
+describe('unsaved request state', () => {
+  it('is clean initially and after successful persistence, and becomes dirty after later edits', async () => {
+    vi.mocked(portal.saveRequestDraft).mockImplementation(async (payload) => serverSave(payload));
+    const { result } = renderHook(() => useRequestBuilder(), { wrapper: makeWrapper() });
+    expect(result.current.dirty).toBe(false);
+    act(() => result.current.addExistingSubject({ name: 'CU-1', full_name: 'Alice' }));
+    expect(result.current.dirty).toBe(true);
+    await act(async () => result.current.putAside());
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.draft).toBe('SR-DRAFT');
+    act(() => result.current.setDetails('Please arrange this next week.'));
+    expect(result.current.dirty).toBe(true);
+    vi.mocked(portal.saveRequestDraft).mockRejectedValue(new Error('Please retry'));
+    await act(async () => { await result.current.putAside().catch(() => undefined); });
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.details).toBe('Please arrange this next week.');
+  });
+
+  it('does not treat edits made during a save as persisted', async () => {
+    let finish: (saved: PortalRequestDetail) => void = () => undefined;
+    vi.mocked(portal.saveRequestDraft).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const { result } = renderHook(() => useRequestBuilder(), { wrapper: makeWrapper() });
+    act(() => result.current.addExistingSubject({ name: 'CU-1', full_name: 'Alice' }));
+    let saving: Promise<unknown>;
+    act(() => { saving = result.current.putAside(); });
+    await waitFor(() => expect(portal.saveRequestDraft).toHaveBeenCalled());
+    act(() => result.current.setDetails('Newer unsaved note'));
+    await act(async () => { finish(serverSave(vi.mocked(portal.saveRequestDraft).mock.calls[0][0])); await saving; });
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.hasUnsavedChanges()).toBe(true);
+  });
+});
+
+it('preserves a described device subject in a draft before any operation is selected', () => {
+  const { result } = renderHook(() => useRequestBuilder(), { wrapper: makeWrapper() });
+  act(() => result.current.addDeviceSubject({ label: laptop.display_label, deviceRequirementKey: laptop.device_requirement_key }, laptop));
+  expect(result.current.payload.subjects).toHaveLength(1);
+  expect(result.current.payload.requested_devices).toHaveLength(1);
+  expect(result.current.payload.requested_devices[0].device_requirement_key).toBe(laptop.device_requirement_key);
+});

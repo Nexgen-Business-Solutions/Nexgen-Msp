@@ -1,3 +1,5 @@
+import BusinessOperationText from '@/shared/components/BusinessOperationText';
+import BusinessText from '@/shared/components/BusinessText';
 import { useState, type ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import type {
@@ -25,8 +27,8 @@ const td = 'px-3 py-2 align-top text-sm text-slate-700';
 const Relationship = ({ relationship, strong }: { relationship: RequestRelationship; strong?: boolean }) => (
   <div className="min-w-0">
     <p className={strong ? 'text-sm font-semibold text-slate-900' : 'text-xs text-slate-600'}>
-      {relationship.from_label ? `${relationship.from_label} → ` : '→ '}
-      {relationship.to_label}
+      {relationship.from_label && <BusinessText>{relationship.from_label}</BusinessText>}{' → '}
+      <BusinessText>{relationship.to_label}</BusinessText>
       {relationship.to_is_new && <span className={`${badgeClass('amber')} ml-1.5`}>NEW</span>}
     </p>
     {relationship.note && <p className="mt-0.5 text-xs text-slate-500">{relationship.note}</p>}
@@ -86,7 +88,7 @@ function TargetTable({
               return (
                 <tr key={`${target.line_idx ?? 'draft'}-${index}`} data-line-idx={target.line_idx ?? undefined}>
                   <td className={`${td} font-medium text-slate-900`}>
-                    {target.person_label || '—'}
+                    <BusinessText>{target.person_label || '—'}</BusinessText>
                     {target.person_is_new && <span className={`${badgeClass('amber')} ml-1.5`}>NEW</span>}
                   </td>
                   <td className={td}>
@@ -94,7 +96,7 @@ function TargetTable({
                       name={target.target_name}
                       kind={target.target_kind === 'managed_device' ? 'device' : 'user'}
                     >
-                      {target.target_label}
+                      <BusinessText>{target.target_label}</BusinessText>
                     </RecordLink>
                     {target.target_badge && (
                       <span className={`${badgeClass('amber')} ml-1.5`}>{target.target_badge}</span>
@@ -110,7 +112,7 @@ function TargetTable({
                     )}
                   </td>
                   <td className={td}>
-                    <p>{target.operation_label}</p>
+                    <p><BusinessOperationText code={group.operation_code} label={target.operation_label} /></p>
                     {!single && target.relationship && <Relationship relationship={target.relationship} />}
                   </td>
                   <td className={td}>{target.state_at_request || '—'}</td>
@@ -154,7 +156,7 @@ function TargetTable({
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
               {group.unchanged.map((row) => (
                 <li key={row.subject_key} className="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
-                  <span className="font-medium text-slate-900">{row.person_label}</span>
+                  <span className="font-medium text-slate-900"><BusinessText>{row.person_label}</BusinessText></span>
                   <span className="text-slate-500">{row.reason}</span>
                 </li>
               ))}
@@ -197,7 +199,7 @@ export default function RequestActionGroupList({
             <div key={group.group_key} data-group={group.group_key}>
               <div className="grid grid-cols-1 gap-2 px-4 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] md:items-center md:gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">{group.operation_label}</p>
+                  <p className="text-sm font-semibold text-slate-900"><BusinessOperationText code={group.operation_code} label={group.operation_label} /></p>
                   <p className="mt-0.5 text-xs text-slate-500">{group.context_label}</p>
                 </div>
                 <div className="min-w-0">

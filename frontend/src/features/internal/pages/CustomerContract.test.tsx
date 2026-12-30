@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as internal from '@/lib/api/internal';
 import type {
   ContractDetail,
+  ContractServiceRow,
   ServiceAvailability,
   ServiceAvailabilityCurrent,
 } from '@/lib/api/internal';
@@ -32,6 +33,13 @@ const contract = {
   services: [],
   readiness: { ready: true, blockers: [] },
 } as unknown as ContractDetail;
+
+const unpricedService: ContractServiceRow = {
+  service_item: 'EMAIL', service_name: 'Business email', is_eligible: 1,
+  negotiated_rate: null, valid_from: null, valid_upto: null,
+  open_assignments: 2, billable_assignments: 2, in_use: true,
+  rate_versions: 0, covered_by_contract: null,
+};
 
 const heldService = (
   overrides: Partial<ServiceAvailabilityCurrent> = {}
@@ -159,4 +167,28 @@ describe('acting on a service the company holds', () => {
 
     expect(offered(menu)).toEqual(['Cancel pending service']);
   });
+});
+
+it('describes free-of-charge billing without contradicting an existing contract', async () => {
+  vi.mocked(internal.getCustomerDetails).mockResolvedValue({
+    customer_name: 'Acme Corp', msp_free_of_charge: 1, disabled: 0,
+    can: { manage_pricing: true }, counts: { users: 0, devices: 0, contracts: 1 },
+  } as never);
+  vi.mocked(internal.getContract).mockResolvedValue({ ...contract, services: [unpricedService], readiness: { ready: false, coverage: 0, billable_assignments: 2, priced_assignments: 0, blockers: ['Rates are missing.'] } } as never);
+  await show(heldService());
+  expect(screen.getByText('Billing exempt')).toBeInTheDocument();
+  expect(screen.queryByText('0%')).not.toBeInTheDocument();
+  expect(screen.queryByText(/no contract, no rates/i)).not.toBeInTheDocument();
+  expect(screen.queryByText('Rates are missing.')).not.toBeInTheDocument();
+  expect(screen.queryByText('blocking')).not.toBeInTheDocument();
+  expect(screen.getByText('No rate recorded')).toBeInTheDocument();
+  expect(screen.getByText('1 contract')).toBeInTheDocument();
+});
+
+it('retains missing-rate blockers for a chargeable customer', async () => {
+  vi.mocked(internal.getContract).mockResolvedValue({ ...contract, services: [unpricedService], readiness: { ready: false, coverage: 0, billable_assignments: 2, priced_assignments: 0, blockers: ['Rates are missing.'] } } as never);
+  await show(heldService());
+  expect(screen.getByText('0%')).toBeInTheDocument();
+  expect(screen.getByText('Rates are missing.')).toBeInTheDocument();
+  expect(screen.getByText('blocking')).toBeInTheDocument();
 });

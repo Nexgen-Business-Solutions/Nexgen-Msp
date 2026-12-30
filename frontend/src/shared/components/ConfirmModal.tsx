@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useOverlayLayer } from '@/shared/hooks/useOverlayLayer';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Info, X } from 'lucide-react';
 
@@ -56,16 +57,10 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onCancel,
   children,
 }) => {
-  useEffect(() => {
-    if (!open) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !loading) onCancel();
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, loading, onCancel]);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+  const descriptionId = React.useId();
+  useOverlayLayer({ open, content: contentRef, modal: true, onEscape: () => { if (!loading) onCancel(); } });
 
   if (!open) return null;
 
@@ -77,16 +72,20 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
       onMouseDown={() => !loading && onCancel()}
     >
       <div
+        ref={contentRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="confirm-modal-title"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
         className="relative my-auto w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <button
           type="button"
           onClick={() => !loading && onCancel()}
-          aria-label={cancelLabel}
+          aria-label="Close confirmation"
+          disabled={loading}
           className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
         >
           <X size={16} />
@@ -100,15 +99,15 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
               <Icon size={20} className={iconColor} strokeWidth={2.2} />
             </span>
             <div className="min-w-0 pt-0.5">
-              <h2 id="confirm-modal-title" className="text-base font-bold text-slate-900">
+              <h2 id={titleId} className="text-base font-bold text-slate-900">
                 {title}
               </h2>
               {description && (
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{description}</p>
+                <p id={descriptionId} className="mt-1.5 text-sm leading-relaxed text-slate-500">{description}</p>
               )}
               {children}
               {error && (
-                <p className="mt-3 whitespace-pre-line rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+                <p role="alert" className="mt-3 whitespace-pre-line rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
                   {error}
                 </p>
               )}

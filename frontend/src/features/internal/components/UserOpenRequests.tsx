@@ -1,3 +1,4 @@
+import BusinessText from '@/shared/components/BusinessText';
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import StatusBadge from '@/shared/components/StatusBadge';
@@ -26,14 +27,14 @@ const UserOpenRequests: React.FC<{
           >
             <div className="min-w-0">
               <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                {request.name}
+                <BusinessText>{request.name}</BusinessText>
                 <ArrowUpRight size={13} className="text-slate-400" />
               </p>
               <ul className="mt-1 space-y-0.5">
                 {request.lines.map((line) => (
                   <li key={line.idx} className="text-xs text-slate-600">
-                    {line.action} {line.service_name}
-                    {line.hostname ? ` on ${line.hostname}` : ''}
+                    {line.action} <BusinessText>{line.service_name}</BusinessText>
+                    {line.hostname && <> on <BusinessText>{line.hostname}</BusinessText></>}
                   </li>
                 ))}
               </ul>

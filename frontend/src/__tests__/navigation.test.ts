@@ -131,3 +131,8 @@ describe('someone who only decides at their company', () => {
     expect(getPagesForRoles(roles, false)).toEqual(getPagesForRoles(roles, true));
   });
 });
+
+it('offers scoped customer profiles to managers and read-only profiles to technicians', () => {
+  expect(getNavForRoles(['MSP Customer Manager']).map((item) => item.path)).toContain('/msp/customer-profiles');
+  expect(getNavForRoles(['MSP Technician']).map((item) => item.path)).toContain('/msp/customer-profiles');
+});

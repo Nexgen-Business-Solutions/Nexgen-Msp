@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Building2 } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import BusinessText from '@/shared/components/BusinessText';
+import ConfirmModal from '@/shared/components/ConfirmModal';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Select from '@/shared/components/Select';
 import type { CustomerAddress, CustomerDetails } from '@/lib/api/internal';
@@ -42,13 +44,20 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
   const [form, setForm] = useState<Partial<CustomerDetails>>({});
   const [address, setAddress] = useState<CustomerAddress>(EMPTY_ADDRESS);
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const initial = useRef('');
+
   useEffect(() => {
     if (!open) return;
-    setForm(creating ? { customer_type: 'Company' } : editableCustomerDetails(details ?? {}));
-    setAddress({ ...EMPTY_ADDRESS, ...(details?.address ?? {}) });
+    const nextForm = creating ? { customer_type: 'Company' } : editableCustomerDetails(details ?? {});
+    const nextAddress = { ...EMPTY_ADDRESS, ...(details?.address ?? {}) };
+    setForm(nextForm);
+    setAddress(nextAddress);
+    initial.current = JSON.stringify([nextForm, nextAddress]);
+    setConfirmDiscard(false);
     save.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, details]);
+  }, [open, customer]);
 
   const set = (patch: Partial<CustomerDetails>) => setForm((current) => ({ ...current, ...patch }));
   const setAddr = (patch: Partial<CustomerAddress>) =>
@@ -58,6 +67,12 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
     address.address_line1 || address.city || address.country || address.phone || address.email_id
   );
   const addressIncomplete = wantsAddress && !(address.address_line1 && address.country);
+
+  const requestClose = () => {
+    if (save.isLoading) return;
+    if (JSON.stringify([form, address]) !== initial.current) setConfirmDiscard(true);
+    else onClose();
+  };
 
   const submit = async () => {
     try {
@@ -83,19 +98,21 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
   };
 
   return (
+    <>
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={requestClose}
       icon={Building2}
       tone="blue"
       title={creating ? 'New customer' : 'Customer details'}
-      subtitle={creating ? 'What appears on their invoices.' : `${customer} — what appears on their invoices.`}
+      subtitle={creating ? 'What appears on their invoices.' : <><BusinessText>{customer}</BusinessText> — what appears on their invoices.</>}
       widthClass="max-w-3xl"
       footer={
         <div className="flex items-center justify-end gap-2">
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
+            disabled={save.isLoading}
             className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
           >
             Cancel
@@ -137,6 +154,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Type</FieldLabel>
               <Select
                 className="w-full"
+                ariaLabel="Type"
                 value={form.customer_type ?? ''}
                 onChange={(value) => set({ customer_type: value })}
                 options={toOptions(options.data?.customer_types)}
@@ -146,6 +164,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Group</FieldLabel>
               <Select
                 className="w-full"
+                ariaLabel="Group"
                 value={form.customer_group ?? ''}
                 onChange={(value) => set({ customer_group: value })}
                 placeholder="No group"
@@ -156,6 +175,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Territory</FieldLabel>
               <Select
                 className="w-full"
+                ariaLabel="Territory"
                 value={form.territory ?? ''}
                 onChange={(value) => set({ territory: value })}
                 placeholder="No territory"
@@ -166,6 +186,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Tax ID</FieldLabel>
               <input
                 type="text"
+                aria-label="Tax ID"
                 value={form.tax_id ?? ''}
                 onChange={(event) => set({ tax_id: event.target.value })}
                 className={inputClass}
@@ -175,6 +196,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Website</FieldLabel>
               <input
                 type="text"
+                aria-label="Website"
                 value={form.website ?? ''}
                 onChange={(event) => set({ website: event.target.value })}
                 className={inputClass}
@@ -192,6 +214,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel required={wantsAddress}>Address line 1</FieldLabel>
               <input
                 type="text"
+                aria-label="Address line 1"
                 value={address.address_line1 ?? ''}
                 onChange={(event) => setAddr({ address_line1: event.target.value })}
                 className={inputClass}
@@ -201,6 +224,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Address line 2</FieldLabel>
               <input
                 type="text"
+                aria-label="Address line 2"
                 value={address.address_line2 ?? ''}
                 onChange={(event) => setAddr({ address_line2: event.target.value })}
                 className={inputClass}
@@ -210,6 +234,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>City</FieldLabel>
               <input
                 type="text"
+                aria-label="City"
                 value={address.city ?? ''}
                 onChange={(event) => setAddr({ city: event.target.value })}
                 className={inputClass}
@@ -219,6 +244,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>State</FieldLabel>
               <input
                 type="text"
+                aria-label="State"
                 value={address.state ?? ''}
                 onChange={(event) => setAddr({ state: event.target.value })}
                 className={inputClass}
@@ -228,6 +254,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Postcode</FieldLabel>
               <input
                 type="text"
+                aria-label="Postcode"
                 value={address.pincode ?? ''}
                 onChange={(event) => setAddr({ pincode: event.target.value })}
                 className={inputClass}
@@ -237,6 +264,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel required={wantsAddress}>Country</FieldLabel>
               <Select
                 className="w-full"
+                ariaLabel="Country"
                 value={address.country ?? ''}
                 onChange={(value) => setAddr({ country: value })}
                 placeholder="Select a country"
@@ -248,6 +276,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Phone</FieldLabel>
               <input
                 type="text"
+                aria-label="Phone"
                 value={address.phone ?? ''}
                 onChange={(event) => setAddr({ phone: event.target.value })}
                 className={inputClass}
@@ -257,6 +286,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Email</FieldLabel>
               <input
                 type="email"
+                aria-label="Email"
                 value={address.email_id ?? ''}
                 onChange={(event) => setAddr({ email_id: event.target.value })}
                 className={inputClass}
@@ -274,6 +304,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Currency</FieldLabel>
               <Select
                 className="w-full"
+                ariaLabel="Currency"
                 value={form.default_currency ?? ''}
                 onChange={(value) => set({ default_currency: value })}
                 placeholder="Company default"
@@ -284,6 +315,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Price list</FieldLabel>
               <Select
                 className="w-full"
+                ariaLabel="Price list"
                 value={form.default_price_list ?? ''}
                 onChange={(value) => set({ default_price_list: value })}
                 placeholder="From the contract"
@@ -310,6 +342,7 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
               <FieldLabel>Payment terms</FieldLabel>
               <Select
                 className="w-full"
+                ariaLabel="Payment terms"
                 value={form.payment_terms ?? ''}
                 onChange={(value) => set({ payment_terms: value })}
                 placeholder="No terms"
@@ -333,6 +366,11 @@ const CustomerModal: React.FC<Props> = ({ open, customer, details, onClose, onCr
         )}
       </div>
     </Modal>
+    <ConfirmModal open={open && confirmDiscard} title="Discard unsaved changes?"
+      description="The customer details you entered have not been saved."
+      confirmLabel="Discard changes" cancelLabel="Keep editing" onCancel={() => setConfirmDiscard(false)}
+      onConfirm={() => { setConfirmDiscard(false); onClose(); }} />
+    </>
   );
 };
 

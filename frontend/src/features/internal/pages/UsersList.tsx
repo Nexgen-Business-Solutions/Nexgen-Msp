@@ -1,3 +1,5 @@
+import BusinessText from '@/shared/components/BusinessText';
+import { useListDetailLink } from '@/shared/hooks/useListReturn';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as internal from '@/lib/api/internal';
@@ -57,6 +59,7 @@ export default function UsersList() {
   // what this person chose to see, kept in their browser
   const [shown, setShown] = useState(() => loadChoice(INTERNAL_USER_LIST).columns);
   const navigate = useNavigate();
+  const detailLink = useListDetailLink();
   const [newUserOpen, setNewUserOpen] = useState(false);
   const { filters, patch, clear } = useUserFilters();
   const options = useUserFilterOptions();
@@ -93,7 +96,7 @@ export default function UsersList() {
         return (
           <td key={key} className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-900">
             {row.full_name}
-            {row.email && <p className="text-xs font-normal text-slate-400">{row.email}</p>}
+            {row.email && <p className="text-xs font-normal text-slate-400"><BusinessText>{row.email}</BusinessText></p>}
           </td>
         );
       case 'status':
@@ -108,7 +111,7 @@ export default function UsersList() {
             {row.hostnames ? (
               <>
                 <p className="truncate text-sm text-slate-700" title={row.hostnames}>
-                  {row.hostnames}
+                  <BusinessText>{row.hostnames}</BusinessText>
                 </p>
                 {row.device_type && <p className="text-xs text-slate-400">{row.device_type}</p>}
               </>
@@ -328,7 +331,7 @@ export default function UsersList() {
                 rows.map((row) => (
                   <tr
                     key={row.name}
-                    onClick={() => navigate(`/msp/users/${row.name}`)}
+                    onClick={() => navigate(detailLink(`/msp/users/${encodeURIComponent(row.name)}`))}
                     className="cursor-pointer transition-colors hover:bg-slate-50"
                   >
                     {shown.map((key) => cell(key, row))}
@@ -339,7 +342,7 @@ export default function UsersList() {
                             {
                               label: 'View profile',
                               icon: Eye,
-                              onClick: () => navigate(`/msp/users/${row.name}`),
+                              onClick: () => navigate(detailLink(`/msp/users/${encodeURIComponent(row.name)}`)),
                             },
                             {
                               label: 'Their devices',

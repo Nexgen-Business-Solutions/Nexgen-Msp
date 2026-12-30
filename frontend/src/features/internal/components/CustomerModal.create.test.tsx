@@ -11,14 +11,14 @@ vi.mock('@/lib/api/internal', async (importOriginal) => {
 
 const onCreated = vi.fn();
 
-const open = () => {
+const open = (onClose = () => undefined) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 
   render(
     <QueryClientProvider client={client}>
-      <CustomerModal open customer="" details={null} onClose={() => undefined} onCreated={onCreated} />
+      <CustomerModal open customer="" details={null} onClose={onClose} onCreated={onCreated} />
     </QueryClientProvider>
   );
 
@@ -68,4 +68,18 @@ describe('putting a new customer on file', () => {
 
     expect(await within(dialog).findByText(/already exists/i)).toBeInTheDocument();
   });
+});
+
+it('keeps a dirty customer form until discarding is explicitly chosen', () => {
+  const onClose = vi.fn();
+  const dialog = open(onClose);
+  fireEvent.change(nameField(dialog), { target: { value: 'Unsaved company' } });
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(onClose).not.toHaveBeenCalled();
+  const confirm = screen.getByRole('dialog', { name: 'Discard unsaved changes?' });
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Keep editing' }));
+  expect(screen.getByDisplayValue('Unsaved company')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).getByRole('button', { name: 'Discard changes' }));
+  expect(onClose).toHaveBeenCalledOnce();
 });

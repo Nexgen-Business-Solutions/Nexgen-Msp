@@ -199,6 +199,7 @@ export default function CustomerContract() {
   }
 
   const { profile, services, readiness, price_list: priceList } = detail.data;
+  const billingExempt = Boolean(profileDetails.data?.msp_free_of_charge || readiness.billing_exempt);
 
   // the catalogue holds every service the company sells; this customer only deals with a
   // few of them, and the rest is noise until someone deliberately goes looking for it
@@ -235,7 +236,7 @@ export default function CustomerContract() {
               <StatusBadge
                 value={profileDetails.data?.disabled ? 'Disabled' : 'Active'}
               />
-              {Boolean(profileDetails.data?.msp_free_of_charge) && (
+              {billingExempt && (
                 <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
                   FREE OF CHARGE
                 </span>
@@ -342,23 +343,22 @@ export default function CustomerContract() {
             <p className="text-xs font-medium text-slate-400">Billing readiness</p>
             <p
               className={`text-2xl font-bold tabular-nums ${
-                readiness.ready ? 'text-emerald-600' : 'text-amber-600'
+                billingExempt || readiness.ready ? 'text-emerald-600' : 'text-amber-600'
               }`}
             >
-              {readiness.coverage}%
+              {billingExempt ? 'Billing exempt' : `${readiness.coverage}%`}
             </p>
             <p className="text-xs text-slate-400">
-              {readiness.priced_assignments} of {readiness.billable_assignments} billable
-              assignments carry a rate
+              {billingExempt ? 'Free of charge · billing is disabled' : `${readiness.priced_assignments} of ${readiness.billable_assignments} billable assignments carry a rate`}
             </p>
           </div>
         </div>
 
-        {profileDetails.data?.msp_free_of_charge ? (
+        {billingExempt ? (
           <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-emerald-100 bg-emerald-50 p-3">
             <CircleCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" />
             <p className="text-sm text-emerald-800">
-              This customer is served free of charge — no contract, no rates, never billed.
+              This customer is served free of charge. Billing is disabled; contracts and rates are not required. Existing contracts and billing history are retained.
             </p>
           </div>
         ) : readiness.ready ? (
@@ -563,6 +563,7 @@ export default function CustomerContract() {
               {shownServices.flatMap((service) => {
                 const versions = rateRows.filter((row) => row.item_code === service.service_item);
                 const blocking =
+                  !billingExempt &&
                   service.billable_assignments > 0 &&
                   !(service.is_eligible && versions.some((v) => v.state === 'Active'));
 
