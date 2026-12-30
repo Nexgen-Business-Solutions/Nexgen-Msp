@@ -1602,7 +1602,7 @@ class TestACopiedAddressIsOwedOneMailPerIteration(RequestCase):
 		colleague named as a copy is deduplicated onto the To channel and there is no copy
 		left to observe. An alias is both permitted and outside the audience.
 		"""
-		return f"{PREFIX.lower()}.{suffix}{self.tag}@example.invalid"
+		return f"{PREFIX.lower()}.{suffix}{self.tag}@example.test"
 
 	def staff(self, suffix):
 		return self.make_account("internal", "MSP Technician", suffix=f"{suffix}{self.tag[:3]}")

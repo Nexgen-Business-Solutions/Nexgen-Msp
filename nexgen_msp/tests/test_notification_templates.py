@@ -768,9 +768,7 @@ class TestATestSendGoesOnlyToAnAdministrator(TemplateCase):
 
 	def test_a_test_cannot_be_sent_to_an_address_somebody_simply_typed(self):
 		with self.assertRaises(ValidationError):
-			NotificationTemplateService.test_send(
-				TEMPLATE, "fr", f"{PREFIX.lower()}.stranger@example.invalid"
-			)
+			NotificationTemplateService.test_send(TEMPLATE, "fr", f"{PREFIX.lower()}.stranger@example.test")
 
 	def test_a_test_is_marked_as_one_and_counts_as_no_reminder(self):
 		NotificationTemplateService.test_send(TEMPLATE, "fr", self.admin, source="draft")

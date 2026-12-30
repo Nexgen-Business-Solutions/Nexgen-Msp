@@ -109,7 +109,7 @@ class NotificationCase(MSPTestCase):
 				not name
 				or name in mine
 				or name.startswith(PREFIX)
-				or (row.get("recipient") or row.get("recipients") or "").endswith("@example.invalid")
+				or (row.get("recipient") or row.get("recipients") or "").endswith("@example.test")
 			)
 
 		dispatches = [
@@ -161,7 +161,7 @@ class NotificationCase(MSPTestCase):
 
 	def address(self, label="a"):
 		"""A mailbox of this test's own, whose queued mail is swept with it."""
-		email = f"{PREFIX.lower()}.n{label}{self.tag}@example.invalid"
+		email = f"{PREFIX.lower()}.n{label}{self.tag}@example.test"
 		self.track("User", email)
 		self.refs[REFERENCE].add(email)
 
@@ -609,7 +609,7 @@ class TestADeliveryHappensOnce(NotificationCase):
 			"business_doctype": REFERENCE,
 			"business_name": "SR-1",
 			"occurrence": "event:1",
-			"recipient": "someone@example.invalid",
+			"recipient": "someone@example.test",
 			**over,
 		}
 
@@ -638,7 +638,7 @@ class TestADeliveryHappensOnce(NotificationCase):
 			("business_doctype", "MSP Invoice"),
 			("business_name", "SR-2"),
 			("occurrence", "event:2"),
-			("recipient", "another@example.invalid"),
+			("recipient", "another@example.test"),
 		):
 			with self.subTest(field=field):
 				self.assertNotEqual(self.key(**{field: value}), base)
@@ -650,8 +650,8 @@ class TestADeliveryHappensOnce(NotificationCase):
 		)
 
 	def test_recipients_differing_only_by_case_or_whitespace_are_one_recipient(self):
-		self.assertEqual(self.key(recipient="Someone@Example.invalid"), self.key())
-		self.assertEqual(self.key(recipient="  someone@example.invalid "), self.key())
+		self.assertEqual(self.key(recipient="Someone@Example.test"), self.key())
+		self.assertEqual(self.key(recipient="  someone@example.test "), self.key())
 
 	def test_delivering_twice_queues_one_mail_and_writes_one_dispatch(self):
 		address = self.address()
@@ -836,13 +836,13 @@ class TestASecurityNotificationReachesNobodyElse(NotificationCase):
 			with self.assertRaises(ValidationError, msg=rule_key):
 				NotificationSettingsService.save(
 					rule_key,
-					changes={"recipients": [{"email": "elsewhere@example.invalid", "kind": "CC"}]},
+					changes={"recipients": [{"email": "elsewhere@example.test", "kind": "CC"}]},
 				)
 
 	def test_a_row_written_straight_into_the_database_reaches_no_send(self):
 		for rule_key in self.PROTECTED:
 			doc = frappe.get_doc(RULE, rule_key)
-			doc.append("recipients", {"email": f"old-{rule_key}@example.invalid", "kind": "CC"})
+			doc.append("recipients", {"email": f"old-{rule_key}@example.test", "kind": "CC"})
 			doc.flags.ignore_validate = True
 			doc.save(ignore_permissions=True)
 
@@ -855,9 +855,9 @@ class TestASecurityNotificationReachesNobodyElse(NotificationCase):
 			self.assertEqual(current["extra"], [], rule_key)
 
 	def test_the_reset_mail_is_addressed_to_the_account_holder_alone(self):
-		holder = f"zztest-holder-{self.tag}@example.invalid"
+		holder = f"zztest-holder-{self.tag}@example.test"
 		doc = frappe.get_doc(RULE, "password_reset")
-		doc.append("recipients", {"email": "elsewhere@example.invalid", "kind": "CC"})
+		doc.append("recipients", {"email": "elsewhere@example.test", "kind": "CC"})
 		doc.flags.ignore_validate = True
 		doc.save(ignore_permissions=True)
 		frappe.db.commit()
@@ -1021,7 +1021,7 @@ class TestReconciliationReachesEveryDelivery(NotificationCase):
 		entry = frappe.get_doc(
 			{
 				"doctype": "Email Queue",
-				"sender": "noreply@example.invalid",
+				"sender": "noreply@example.test",
 				"message": "x",
 				"status": status,
 				"reference_doctype": REFERENCE,
@@ -1101,7 +1101,7 @@ class TestAQueueEntryIsTiedToItsDeliveryByAMark(NotificationCase):
 		entry = frappe.get_doc(
 			{
 				"doctype": "Email Queue",
-				"sender": "noreply@example.invalid",
+				"sender": "noreply@example.test",
 				"message": "x",
 				"status": "Not Sent",
 				"message_id": message_id,
@@ -1229,7 +1229,7 @@ class TestAQueueEntryIsTiedToItsDeliveryByAMark(NotificationCase):
 		self.assertEqual(frappe.db.get_value(DISPATCH, own.name, "status"), "Unknown")
 
 	def test_a_marker_that_is_not_one_of_ours_says_nothing(self):
-		self.assertIsNone(NotificationDispatchService.marker_of("<abc123@example.invalid>"))
+		self.assertIsNone(NotificationDispatchService.marker_of("<abc123@example.test>"))
 		self.assertIsNone(NotificationDispatchService.marker_of(None))
 
 	def test_a_disabled_reminder_is_not_promised_a_retry(self):
@@ -1258,7 +1258,7 @@ class TestEachDeliveryStateIsCountedForWhatItIs(NotificationCase):
 		for status, total in counts.items():
 			for _ in range(total):
 				self.dispatch_row(
-					f"{frappe.generate_hash(length=6)}@example.invalid",
+					f"{frappe.generate_hash(length=6)}@example.test",
 					self.reference,
 					status=status,
 				)
@@ -1310,18 +1310,18 @@ class TestTheSameFactReadsTheSameOnEveryScreen(NotificationCase):
 
 	def test_a_delivery_is_named_after_its_rule_the_way_the_rules_table_names_it(self):
 		row = NotificationSettingsService._row("request_received")
-		sent = self.dispatch_row("someone@example.invalid", self.reference)
+		sent = self.dispatch_row("someone@example.test", self.reference)
 
 		self.assertEqual(self.history_of(sent.name)["rule_label"], row["display_name"])
 
 	def test_a_name_an_administrator_gave_is_the_one_the_history_shows(self):
 		NotificationSettingsService.save("request_received", changes={"display_name": "Ticket opened"})
-		sent = self.dispatch_row("someone@example.invalid", self.reference)
+		sent = self.dispatch_row("someone@example.test", self.reference)
 
 		self.assertEqual(self.history_of(sent.name)["rule_label"], "Ticket opened")
 
 	def test_a_stored_code_is_read_out_in_words(self):
-		sent = self.dispatch_row("someone@example.invalid", self.reference, status="Skipped")
+		sent = self.dispatch_row("someone@example.test", self.reference, status="Skipped")
 		frappe.db.set_value(DISPATCH, sent.name, "skip_reason", "no_longer_addressed")
 		frappe.db.commit()
 
@@ -1331,7 +1331,7 @@ class TestTheSameFactReadsTheSameOnEveryScreen(NotificationCase):
 		)
 
 	def test_what_the_mail_server_said_is_not_dressed_up(self):
-		sent = self.dispatch_row("someone@example.invalid", self.reference, status="Failed")
+		sent = self.dispatch_row("someone@example.test", self.reference, status="Failed")
 		frappe.db.set_value(DISPATCH, sent.name, "failure_reason", "550 mailbox unavailable")
 		frappe.db.commit()
 
@@ -1352,7 +1352,7 @@ class TestOneMessageCanBeTheMailOfSeveralDeliveries(NotificationCase):
 			frappe.get_doc(
 				{
 					"doctype": "Email Queue",
-					"sender": "noreply@example.invalid",
+					"sender": "noreply@example.test",
 					"message": "x",
 					"status": "Not Sent",
 					"reference_doctype": REFERENCE,

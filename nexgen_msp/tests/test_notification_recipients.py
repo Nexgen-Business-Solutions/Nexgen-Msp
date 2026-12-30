@@ -67,11 +67,11 @@ class TestWhatMayBeConfigured(PolicyCase):
 
 	def test_a_channel_that_is_not_one_is_refused(self):
 		with self.assertRaises(ValidationError):
-			self.configure(self.policy("Reply-To", address="x@example.invalid"))
+			self.configure(self.policy("Reply-To", address="x@example.test"))
 
 	def test_a_policy_names_either_an_address_or_a_source_and_not_both(self):
 		for attempt in (
-			self.policy("CC", source="internal", address="x@example.invalid"),
+			self.policy("CC", source="internal", address="x@example.test"),
 			self.policy("CC"),
 		):
 			with self.subTest(attempt=attempt):
@@ -85,7 +85,7 @@ class TestWhatMayBeConfigured(PolicyCase):
 		self.assertIn("not-an-address", refused.exception.args[0])
 
 	def test_a_mailbox_with_no_account_of_its_own_is_accepted(self):
-		desk = f"{PREFIX.lower()}.rota{self.tag}@example.invalid"
+		desk = f"{PREFIX.lower()}.rota{self.tag}@example.test"
 
 		self.configure(self.policy("CC", address=desk))
 
@@ -152,7 +152,7 @@ class TestAProtectedNotificationIsNeverRedirected(PolicyCase):
 		for rule_key in self.PROTECTED:
 			with self.subTest(rule=rule_key):
 				with self.assertRaises(ValidationError) as refused:
-					self.configure(self.policy("BCC", address="elsewhere@example.invalid"), rule_key=rule_key)
+					self.configure(self.policy("BCC", address="elsewhere@example.test"), rule_key=rule_key)
 
 				self.assertEqual(refused.exception.http_status_code, 403)
 
@@ -162,25 +162,25 @@ class TestAProtectedNotificationIsNeverRedirected(PolicyCase):
 				self.assertEqual(registry.copy_sources(rule_key), ())
 
 	def test_a_copy_the_caller_passes_is_dropped_at_the_point_of_sending(self):
-		holder = f"{PREFIX.lower()}.holder{self.tag}@example.invalid"
-		resolved = self.resolved([holder], cc=["elsewhere@example.invalid"], rule_key="password_reset")
+		holder = f"{PREFIX.lower()}.holder{self.tag}@example.test"
+		resolved = self.resolved([holder], cc=["elsewhere@example.test"], rule_key="password_reset")
 
 		self.assertEqual(resolved["to"], [holder])
 		self.assertEqual(resolved["cc"], [])
 		self.assertEqual(resolved["bcc"], [])
 		self.assertEqual(
-			self.reasons(resolved["skipped"])["elsewhere@example.invalid"],
+			self.reasons(resolved["skipped"])["elsewhere@example.test"],
 			"protected_notification",
 		)
 
 	def test_the_reset_mail_still_reaches_only_the_account_holder(self):
-		holder = f"{PREFIX.lower()}.reset{self.tag}@example.invalid"
+		holder = f"{PREFIX.lower()}.reset{self.tag}@example.test"
 
 		notifications.send(
 			"MSP Password Reset",
 			[holder],
 			{"full_name": PREFIX, "link": "https://example.invalid/reset"},
-			cc=["elsewhere@example.invalid"],
+			cc=["elsewhere@example.test"],
 		)
 
 		queued = frappe.db.sql_list(
@@ -201,7 +201,7 @@ class TestAProtectedNotificationIsNeverRedirected(PolicyCase):
 
 class TestAnAddressStaysOnTheMostOpenChannelItIsOn(PolicyCase):
 	def test_an_address_both_written_to_and_copied_is_only_written_to(self):
-		shared = f"{PREFIX.lower()}.both{self.tag}@example.invalid"
+		shared = f"{PREFIX.lower()}.both{self.tag}@example.test"
 		resolved = self.resolved([shared], cc=[shared])
 
 		self.assertEqual(resolved["to"], [shared])
@@ -214,13 +214,13 @@ class TestAnAddressStaysOnTheMostOpenChannelItIsOn(PolicyCase):
 			self.policy("CC", address=shared),
 			self.policy("BCC", address=shared),
 		)
-		resolved = self.resolved([f"{PREFIX.lower()}.to{self.tag}@example.invalid"])
+		resolved = self.resolved([f"{PREFIX.lower()}.to{self.tag}@example.test"])
 
 		self.assertEqual(resolved["cc"], [shared])
 		self.assertEqual(resolved["bcc"], [])
 
 	def test_the_same_address_twice_on_one_channel_is_written_once(self):
-		twice = f"{PREFIX.lower()}.twice{self.tag}@example.invalid"
+		twice = f"{PREFIX.lower()}.twice{self.tag}@example.test"
 		resolved = self.resolved([twice, twice.upper(), f" {twice} "])
 
 		self.assertEqual(resolved["to"], [twice])
@@ -233,22 +233,22 @@ class TestAnAddressStaysOnTheMostOpenChannelItIsOn(PolicyCase):
 
 class TestAnAddressIsCheckedBeforeItIsUsed(PolicyCase):
 	def test_an_address_that_is_not_one_is_left_out_and_said_so(self):
-		resolved = self.resolved([f"{PREFIX.lower()}.ok{self.tag}@example.invalid", "nonsense"])
+		resolved = self.resolved([f"{PREFIX.lower()}.ok{self.tag}@example.test", "nonsense"])
 
-		self.assertEqual(resolved["to"], [f"{PREFIX.lower()}.ok{self.tag}@example.invalid"])
+		self.assertEqual(resolved["to"], [f"{PREFIX.lower()}.ok{self.tag}@example.test"])
 		self.assertEqual(self.reasons(resolved["skipped"])["nonsense"], "invalid_address")
 
 	def test_a_switched_off_policy_writes_to_nobody_and_says_why(self):
 		off = self.mailbox("rv")
 		self.configure(self.policy("CC", address=off, enabled=False))
-		resolved = self.resolved([f"{PREFIX.lower()}.to{self.tag}@example.invalid"])
+		resolved = self.resolved([f"{PREFIX.lower()}.to{self.tag}@example.test"])
 
 		self.assertEqual(resolved["cc"], [])
 		self.assertEqual(self.reasons(resolved["skipped"])[off], "policy_disabled")
 
 	def test_a_source_with_no_record_to_read_is_left_out_and_said_so(self):
 		self.configure(self.policy("CC", source="approvers"))
-		resolved = self.resolved([f"{PREFIX.lower()}.to{self.tag}@example.invalid"])
+		resolved = self.resolved([f"{PREFIX.lower()}.to{self.tag}@example.test"])
 
 		self.assertEqual(resolved["cc"], [])
 		self.assertEqual(self.reasons(resolved["skipped"])["approvers"], "no_record")
@@ -348,7 +348,7 @@ class TestASourceIsResolvedFromTheRecordOnEverySend(PolicyCase):
 	def test_a_source_resolves_to_whoever_the_record_names_now(self):
 		self.configure(self.policy("CC", source="requester"))
 		resolved = self.resolved(
-			[f"{PREFIX.lower()}.to{self.tag}@example.invalid"],
+			[f"{PREFIX.lower()}.to{self.tag}@example.test"],
 			reference=self.request,
 			customer=self.customer,
 		)
@@ -359,7 +359,7 @@ class TestASourceIsResolvedFromTheRecordOnEverySend(PolicyCase):
 		frappe.db.set_value(REFERENCE, self.request, "requester", None, update_modified=False)
 		self.configure(self.policy("CC", source="requester"))
 		resolved = self.resolved(
-			[f"{PREFIX.lower()}.to{self.tag}@example.invalid"],
+			[f"{PREFIX.lower()}.to{self.tag}@example.test"],
 			reference=self.request,
 			customer=self.customer,
 		)
@@ -371,7 +371,7 @@ class TestASourceIsResolvedFromTheRecordOnEverySend(PolicyCase):
 class TestABlindCopyStaysBlind(PolicyCase):
 	def setUp(self):
 		super().setUp()
-		self.reader = f"{PREFIX.lower()}.read{self.tag}@example.invalid"
+		self.reader = f"{PREFIX.lower()}.read{self.tag}@example.test"
 		self.copied = self.mailbox("bc")
 		self.hidden = self.mailbox("bh")
 		self.configure(
@@ -473,7 +473,7 @@ class TestAFailureToResolveTheCopiesDropsTheCopies(PolicyCase):
 		)
 
 	def test_the_audience_is_still_written_to(self):
-		holder = f"{PREFIX.lower()}.still{self.tag}@example.invalid"
+		holder = f"{PREFIX.lower()}.still{self.tag}@example.test"
 		reference = self.reference("broken")
 
 		with self.broken():
@@ -488,8 +488,8 @@ class TestAFailureToResolveTheCopiesDropsTheCopies(PolicyCase):
 		self.assertEqual(self.queued_to(holder), 1)
 
 	def test_a_copy_the_caller_passed_is_not_sent(self):
-		holder = f"{PREFIX.lower()}.held{self.tag}@example.invalid"
-		copied = f"{PREFIX.lower()}.lost{self.tag}@example.invalid"
+		holder = f"{PREFIX.lower()}.held{self.tag}@example.test"
+		copied = f"{PREFIX.lower()}.lost{self.tag}@example.test"
 		reference = self.reference("dropped")
 
 		with self.broken():
@@ -506,8 +506,8 @@ class TestAFailureToResolveTheCopiesDropsTheCopies(PolicyCase):
 		self.assertEqual(self.queued_to(copied), 0)
 
 	def test_the_copies_that_were_dropped_are_recorded(self):
-		holder = f"{PREFIX.lower()}.rec{self.tag}@example.invalid"
-		copied = f"{PREFIX.lower()}.recl{self.tag}@example.invalid"
+		holder = f"{PREFIX.lower()}.rec{self.tag}@example.test"
+		copied = f"{PREFIX.lower()}.recl{self.tag}@example.test"
 		reference = self.reference("recorded")
 
 		with self.broken():
@@ -527,7 +527,7 @@ class TestAFailureToResolveTheCopiesDropsTheCopies(PolicyCase):
 class TestEveryAddressAMailReachedHasItsOwnLine(PolicyCase):
 	def setUp(self):
 		super().setUp()
-		self.reader = f"{PREFIX.lower()}.dr{self.tag}@example.invalid"
+		self.reader = f"{PREFIX.lower()}.dr{self.tag}@example.test"
 		self.copied = self.mailbox("dc")
 		self.hidden = self.mailbox("dh")
 		self.configure(
@@ -660,7 +660,7 @@ class TestACustomersContactIsNotAFixedCopy(PolicyCase):
 	def contact(self, customer, label):
 		from nexgen_msp.api.internal.services.customer_service import CustomerService
 
-		email = f"{PREFIX.lower()}.{label}{self.tag}@example.invalid"
+		email = f"{PREFIX.lower()}.{label}{self.tag}@example.test"
 		CustomerService.add_billing_contact(customer=customer, full_name=f"{PREFIX} {label}", email=email)
 		frappe.db.commit()
 
@@ -682,7 +682,7 @@ class TestACustomersContactIsNotAFixedCopy(PolicyCase):
 		doc.save(ignore_permissions=True)
 		frappe.db.commit()
 
-		resolved = self.resolved([f"{PREFIX.lower()}.to{self.tag}@example.invalid"], customer=self.other)
+		resolved = self.resolved([f"{PREFIX.lower()}.to{self.tag}@example.test"], customer=self.other)
 
 		self.assertEqual(resolved["cc"], [])
 		self.assertEqual(self.reasons(resolved["skipped"])[self.accountant], "not_permitted")
@@ -699,10 +699,10 @@ class TestACustomersContactIsNotAFixedCopy(PolicyCase):
 		self.assertEqual(resolved["to"], [self.accountant])
 
 	def test_an_internal_alias_with_no_account_is_untouched_by_any_of_this(self):
-		alias = f"{PREFIX.lower()}.rota{self.tag}@example.invalid"
+		alias = f"{PREFIX.lower()}.rota{self.tag}@example.test"
 
 		self.configure(self.policy("CC", address=alias))
-		resolved = self.resolved([f"{PREFIX.lower()}.x{self.tag}@example.invalid"], customer=self.other)
+		resolved = self.resolved([f"{PREFIX.lower()}.x{self.tag}@example.test"], customer=self.other)
 
 		self.assertEqual(resolved["cc"], [alias])
 
@@ -745,7 +745,7 @@ class TestTheTechniciansACopyCanName(PolicyCase):
 		self.configure(self.policy("CC", source="work_technicians"))
 
 		return self.resolved(
-			[f"{PREFIX.lower()}.to{self.tag}@example.invalid"],
+			[f"{PREFIX.lower()}.to{self.tag}@example.test"],
 			reference=self.request,
 			customer=self.customer,
 		)

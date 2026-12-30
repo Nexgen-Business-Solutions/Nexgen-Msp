@@ -418,7 +418,9 @@ class MSPTestCase(IntegrationTestCase):
 	def make_account(self, kind, role, customer=None, suffix="a"):
 		from nexgen_msp.api.internal.services.team_service import TeamService
 
-		email = f"{PREFIX.lower()}.{suffix}@example.invalid"
+		# Frappe filters .invalid recipients before queue creation. The reserved
+		# .test domain lets queue assertions run while CI keeps email sending muted.
+		email = f"{PREFIX.lower()}.{suffix}@example.test"
 		self._purge_account(email)
 		frappe.db.commit()
 
