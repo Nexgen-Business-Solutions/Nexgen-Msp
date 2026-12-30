@@ -2,7 +2,7 @@ import frappe
 
 from nexgen_msp.api.internal.services.contract_service import ContractService
 from nexgen_msp.api.internal.services.device_lifecycle_service import DeviceLifecycleService
-from nexgen_msp.api.internal.services.request_service import CUSTOMER_STATUS, RequestService
+from nexgen_msp.api.internal.services.request_service import RequestService
 from nexgen_msp.api.internal.services.service_definition_service import (
 	ServiceDefinitionService,
 )
@@ -283,6 +283,7 @@ class DeviceService:
 			)
 		]
 
+		request_scope, request_values = RequestService._history_scope(doc.customer)
 		return {
 			"device": doc,
 			"holder_username": frappe.db.get_value("MSP Client User", doc.assigned_client_user, "username")
@@ -293,19 +294,18 @@ class DeviceService:
 			else None,
 			"catalogue": [item for item in catalogue if item["scope"] in ("Device", "Both")],
 			"customer_requests": frappe.db.sql(
-				"""
+				f"""
                 select sr.name, sr.request_type, sr.status, sr.priority, sr.source,
                        coalesce(requester.full_name, sr.requester) as requester,
                        sr.creation, sr.customer
                 from `tabMSP Request` sr
                 left join `tabUser` requester on requester.name = sr.requester
-                where sr.customer = %(customer)s
-                  and sr.status != %(customer_status)s
+                {request_scope}
                 order by field(sr.status, 'Completed', 'Rejected', 'Cancelled') asc,
                          sr.creation desc
                 limit 30
                 """,
-				{"customer": doc.customer, "customer_status": CUSTOMER_STATUS},
+				request_values,
 				as_dict=True,
 			),
 		}
@@ -454,17 +454,18 @@ class DeviceService:
 
 		assignments.decorate_current_state(services)
 
+		request_scope, request_values = RequestService._history_scope(doc.customer, internal=internal)
 		requests = frappe.db.sql(
 			f"""
             select distinct sr.name, sr.status, sr.priority, sr.request_type, sr.creation
             from `tabMSP Request` sr
             join `tabMSP Request Line` srl on srl.parent = sr.name
-            where {request_targets.line_of_device_sql("srl", "%(device)s")}
-              and sr.status != %(customer_status)s
+            {request_scope}
+              and {request_targets.line_of_device_sql("srl", "%(device)s")}
             order by sr.creation desc
             limit 10
             """,
-			{"device": device, "customer_status": CUSTOMER_STATUS},
+			{**request_values, "device": device},
 			as_dict=True,
 		)
 
@@ -525,19 +526,18 @@ class DeviceService:
 			**reading,
 			"catalogue": [item for item in catalogue if item["scope"] in ("Device", "Both")],
 			"customer_requests": frappe.db.sql(
-				"""
+				f"""
                 select sr.name, sr.request_type, sr.status, sr.priority, sr.source,
                        coalesce(requester.full_name, sr.requester) as requester,
                        sr.creation, sr.customer
                 from `tabMSP Request` sr
                 left join `tabUser` requester on requester.name = sr.requester
-                where sr.customer = %(customer)s
-                  and sr.status != %(customer_status)s
+                {request_scope}
                 order by field(sr.status, 'Completed', 'Rejected', 'Cancelled') asc,
                          sr.creation desc
                 limit 30
                 """,
-				{"customer": doc.customer, "customer_status": CUSTOMER_STATUS},
+				request_values,
 				as_dict=True,
 			),
 			"device_types": frappe.get_meta("MSP Managed Device")

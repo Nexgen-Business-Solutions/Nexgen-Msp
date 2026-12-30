@@ -1115,7 +1115,7 @@ class PortalService:
 
 		PortalService._resolve_customer(customer)
 
-		return User360Service.read_history(client_user, limit=limit)
+		return User360Service.read_history(client_user, limit=limit, internal=False)
 
 	@staticmethod
 	def get_device_detail(device=None):

@@ -93,7 +93,7 @@ class User360Service:
 		personal = User360Service._personal_services(person, internal=internal)
 		holdings = User360Service._holdings(person)
 		services = User360Service._service_portfolio(person, holdings, internal=internal)
-		requests = User360Service._open_requests(person)
+		requests = User360Service._open_requests(person, internal=internal)
 		attention = User360Service._attention(person, devices, personal, requests)
 
 		reading = {
@@ -120,7 +120,7 @@ class User360Service:
 			"devices": devices,
 			"open_requests": requests,
 			"attention": attention if internal else [],
-			"recent_activity": User360Service._activity(person, limit=RECENT_ACTIVITY),
+			"recent_activity": User360Service._activity(person, limit=RECENT_ACTIVITY, internal=internal),
 		}
 
 		# what they are billed for is theirs to read; what we wrote for ourselves is not
@@ -145,15 +145,15 @@ class User360Service:
 		return User360Service.read_history(name, limit=limit)
 
 	@staticmethod
-	def read_history(name=None, limit=50):
+	def read_history(name=None, limit=50, internal=True):
 		person = User360Service._person(name)
 		limit = min(max(frappe.utils.cint(limit) or 50, 1), 200)
 
 		return {
 			"past_devices": User360Service._past_devices(person),
 			"past_personal_services": User360Service._closed_personal_services(person),
-			"past_requests": User360Service._closed_requests(person, limit=limit),
-			"activity": User360Service._activity(person, limit=limit),
+			"past_requests": User360Service._closed_requests(person, limit=limit, internal=internal),
+			"activity": User360Service._activity(person, limit=limit, internal=internal),
 		}
 
 	# ------------------------------------------------------------------ who they are
@@ -605,31 +605,32 @@ class User360Service:
 
 	# ------------------------------------------------------------------ what is moving
 	@staticmethod
-	def _requests_touching(person, statuses, limit=None):
+	def _requests_touching(person, statuses, limit=None, internal=True):
 		"""Every request that speaks of this person, whichever way it names them.
 
 		A line about a machine names the machine, and the person it was raised for beside it.
 		Looking only at the person the line targets would lose exactly those.
 		"""
+		where, values = RequestService._history_scope(person.customer, internal=internal)
 		return frappe.db.sql(
 			f"""
             select distinct sr.name, sr.status, sr.priority, sr.request_type,
                    sr.creation, sr.modified
             from `tabMSP Request` sr
             join `tabMSP Request Line` srl on srl.parent = sr.name
-            where {request_targets.line_of_person_sql("srl", "%(user)s")}
+            {where}
+              and {request_targets.line_of_person_sql("srl", "%(user)s")}
               and sr.status in %(statuses)s
-              and sr.status != %(hidden)s
             order by sr.creation desc
             {"limit " + str(frappe.utils.cint(limit)) if limit else ""}
             """,
-			{"user": person.name, "statuses": statuses, "hidden": CUSTOMER_STATUS},
+			{**values, "user": person.name, "statuses": statuses},
 			as_dict=True,
 		)
 
 	@staticmethod
-	def _open_requests(person):
-		rows = User360Service._requests_touching(person, VISIBLE_REQUEST_STATUSES)
+	def _open_requests(person, internal=True):
+		rows = User360Service._requests_touching(person, VISIBLE_REQUEST_STATUSES, internal=internal)
 
 		for row in rows:
 			row["lines"] = User360Service._request_lines(row.name, person.name)
@@ -638,8 +639,10 @@ class User360Service:
 		return rows
 
 	@staticmethod
-	def _closed_requests(person, limit):
-		rows = User360Service._requests_touching(person, ("Completed", "Rejected", "Cancelled"), limit=limit)
+	def _closed_requests(person, limit, internal=True):
+		rows = User360Service._requests_touching(
+			person, ("Completed", "Rejected", "Cancelled"), limit=limit, internal=internal
+		)
 
 		for row in rows:
 			row["lines"] = User360Service._request_lines(row.name, person.name)
@@ -741,7 +744,7 @@ class User360Service:
 
 	# ------------------------------------------------------------------ what happened
 	@staticmethod
-	def _activity(person, limit):
+	def _activity(person, limit, internal=True):
 		"""A single line of events, built from the records that already hold them.
 
 		A machine's own life is only this person's business while they were holding it, so a
@@ -815,7 +818,7 @@ class User360Service:
 		events += User360Service._device_service_events(held)
 
 		for row in User360Service._requests_touching(
-			person, (*VISIBLE_REQUEST_STATUSES, "Completed", "Rejected", "Cancelled")
+			person, (*VISIBLE_REQUEST_STATUSES, "Completed", "Rejected", "Cancelled"), internal=internal
 		):
 			events.append(
 				{

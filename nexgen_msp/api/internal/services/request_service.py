@@ -268,6 +268,21 @@ class RequestService:
 		return (" where " + " and ".join(conditions)) if conditions else "", params
 
 	@staticmethod
+	def _history_scope(customer, internal=True):
+		"""Visibility for request links on an already-authorized person or device.
+
+		Internal history follows the request queue. Portal history follows its request
+		list: the authorized company, with unfinished drafts limited to their author.
+		This narrows a reading; callers must still authorize the person or device first.
+		"""
+		if internal:
+			return RequestService._list_conditions(None, None, None, None, customer, None)
+		return (
+			" where sr.customer = %(customer)s and (sr.status != 'Draft' or sr.requester = %(me)s)",
+			{"customer": customer, "me": frappe.session.user},
+		)
+
+	@staticmethod
 	def list_requests(
 		search=None,
 		status=None,
