@@ -60,8 +60,13 @@ class ReleaseGuardTests(unittest.TestCase):
         with patch.object(self.schema, "required_schema", return_value=manifest):
             self.assertTrue(self.schema.check_schema()["ready"])
 
-    def test_code_managed_billing_contact_is_part_of_required_schema(self):
+    def test_billing_contact_is_part_of_required_schema_and_fresh_install_fixtures(self):
         self.assertIn('msp_billing_contact', self.schema.required_schema()['tables']['Customer'])
+        fixture = json.loads((self.schema.APP_ROOT / 'fixtures' / 'custom_field.json').read_text())
+        contact = [row for row in fixture if row['dt'] == 'Customer' and row['fieldname'] == 'msp_billing_contact']
+        self.assertEqual(len(contact), 1)
+        self.assertEqual(contact[0]['fieldtype'], 'Link')
+        self.assertEqual(contact[0]['options'], 'Contact')
 
     def _release_fixture(self):
         folder = tempfile.TemporaryDirectory()
