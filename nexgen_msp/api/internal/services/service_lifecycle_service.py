@@ -939,27 +939,33 @@ class ServiceLifecycleService:
         legitimate follow-on period is still opened.
         """
         day = frappe.utils.getdate(on_date or frappe.utils.today())
-        filters = {
+        params = {
             "customer": customer,
             "service_item": service_item,
-            "assignment_scope": scope,
-            "operational_status": ("in", OPEN_ASSIGNMENT_STATUSES),
+            "scope": scope,
+            "open": OPEN_ASSIGNMENT_STATUSES,
+            "on_date": day,
         }
-
-        # a scope with a target field is asked about that target; one without is asked about
-        # the company, which the filters above already name
+        conditions = [
+            "customer = %(customer)s",
+            "service_item = %(service_item)s",
+            "assignment_scope = %(scope)s",
+            "(operational_status in %(open)s "
+            "or (operational_status = 'Ended' and effective_end_date >= %(on_date)s))",
+        ]
         if scope in TARGET_FIELD:
-            filters[TARGET_FIELD[scope]] = target
+            conditions.append(f"{TARGET_FIELD[scope]} = %(target)s")
+            params["target"] = target
 
-        found = frappe.get_all("MSP Service Assignment", filters=filters, pluck="name", limit=1)
-
-        if found:
-            return found[0]
-
-        closing = dict(filters, operational_status="Ended", effective_end_date=(">=", day))
-        found = frappe.get_all("MSP Service Assignment", filters=closing, pluck="name", limit=1)
-
-        return found[0] if found else None
+        # _open holds the owning target lock first, including when no assignment exists.
+        # Use a current/locking read after any wait: pricing may already have established
+        # a repeatable-read snapshot which predates the other opener's committed insert.
+        found = frappe.db.sql(
+            f"select name from `tabMSP Service Assignment` "
+            f"where {' and '.join(conditions)} limit 1 for update",
+            params,
+        )
+        return found[0][0] if found else None
 
     @staticmethod
     def _after_start(doc, on_date):

@@ -170,6 +170,74 @@ class ServiceStateReadModelTests(unittest.TestCase):
         self.frappe.get_doc.assert_called_once_with("MSP Service Assignment", "service-1", for_update=True)
         self.frappe.db.sql.assert_not_called()
 
+    def test_open_uses_latest_assignment_after_target_lock_not_an_earlier_snapshot(self):
+        from nexgen_msp.utils.errors import NotFoundError, ValidationError
+        sequence = []
+        self.frappe.db = types.SimpleNamespace(exists=Mock(return_value=True))
+        # A nonlocking reader would still see the snapshot taken during pricing checks.
+        self.frappe.get_all = Mock(return_value=[])
+        self.frappe.get_doc = Mock()
+        def current_read(query, params):
+            self.assertEqual(sequence, ["target locked"])
+            self.assertIn("for update", query.lower())
+            self.assertEqual(params["target"], "person-1")
+            sequence.append("current assignment read")
+            return [("just-committed-assignment",)]
+        self.frappe.db.sql = current_read
+        service = self.production_methods(
+            "nexgen_msp/api/internal/services/service_lifecycle_service.py", "ServiceLifecycleService", {"_open", "_open_assignment"},
+            NotFoundError=NotFoundError, ValidationError=ValidationError,
+            UserService=types.SimpleNamespace(_checked_request=lambda *args: None),
+            OPEN_ASSIGNMENT_STATUSES=self.assignments.OPEN_ASSIGNMENT_STATUSES,
+            TARGET_FIELD={"User": "client_user", "Device": "managed_device"},
+        )
+        service._service = lambda item: types.SimpleNamespace(name=item, stock_uom="Month")
+        service._scope = lambda item, scope: scope
+        service._target = lambda *args: types.SimpleNamespace(name="person-1", label="Person")
+        service._day = lambda *args: datetime.date(2026, 12, 30)
+        service._quantity = lambda value: value
+        service._contract = lambda *args: None
+        service._rate = lambda *args: {}
+        service._lock_target = lambda *args: sequence.append("target locked")
+        service._write = Mock()
+        service._label = lambda item: item
+        service._outcome = lambda doc: {"name": "duplicate"}
+        self.frappe.utils.formatdate = str
+        with self.assertRaisesRegex(ValidationError, "just-committed-assignment"):
+            service._open("Active", customer="customer", service_item="service", target_scope="User")
+        self.assertEqual(sequence, ["target locked", "current assignment read"])
+        self.frappe.get_all.assert_not_called()
+        self.frappe.get_doc.assert_not_called()
+        service._write.assert_not_called()
+
+    def test_locking_overlap_query_preserves_exact_target_and_follow_on_dates(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute('create table "tabMSP Service Assignment" (name text, customer text, service_item text, assignment_scope text, client_user text, managed_device text, operational_status text, effective_end_date text)')
+        db.executemany('insert into "tabMSP Service Assignment" values (?, ?, ?, ?, ?, ?, ?, ?)', [
+            ("closing", "customer", "service", "User", "person-1", None, "Ended", "2027-01-04"),
+            ("another-target", "customer", "service", "User", "person-2", None, "Active", None),
+            ("device", "customer", "service", "Device", None, "device-1", "Active", None),
+        ])
+        import re
+        def sql(query, params):
+            self.assertTrue(query.rstrip().lower().endswith("for update"))
+            query = re.sub(r"\s+for update\s*$", "", query, flags=re.IGNORECASE)
+            query = query.replace("%(open)s", "('Pending Setup','Active','Suspended')")
+            query = re.sub(r"%\(([^)]+)\)s", r":\1", query)
+            params = {key: (value.isoformat() if isinstance(value, datetime.date) else value) for key, value in params.items() if key != "open"}
+            return db.execute(query, params).fetchall()
+        self.frappe.db = types.SimpleNamespace(sql=sql)
+        service = self.production_methods(
+            "nexgen_msp/api/internal/services/service_lifecycle_service.py", "ServiceLifecycleService", {"_open_assignment"},
+            OPEN_ASSIGNMENT_STATUSES=self.assignments.OPEN_ASSIGNMENT_STATUSES,
+            TARGET_FIELD={"User": "client_user", "Device": "managed_device"},
+        )
+        self.assertEqual(service._open_assignment("customer", "service", "User", "person-1", "2027-01-04"), "closing")
+        self.assertIsNone(service._open_assignment("customer", "service", "User", "person-1", "2027-01-05"))
+        self.assertEqual(service._open_assignment("customer", "service", "Device", "device-1"), "device")
+        self.assertIsNone(service._open_assignment("customer", "service", "Device", "other-device"))
+
     def test_paginated_production_list_filters_before_counting_and_paging(self):
         # Execute the actual public read method's SQL against a local relational fixture.
         db = sqlite3.connect(":memory:")
