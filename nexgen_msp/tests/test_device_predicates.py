@@ -110,6 +110,27 @@ class TestDevicePredicates(MSPTestCase):
 
 		self.assertEqual(stats["devices_without_services"], rows["total"])
 
+	def test_search_counters_include_the_holder_used_by_the_device_list(self):
+		search = frappe.db.get_value("MSP Client User", self.alice, "full_name")
+		stats = self.as_user(
+			self.tech, lambda: DeviceService.get_stats(customer=self.customer, search=search)
+		)
+		rows = self.as_user(
+			self.tech, lambda: DeviceService.list_devices(customer=self.customer, search=search)
+		)
+		self.assertEqual(self.kpi_names(rows), [self.served])
+		self.assertEqual(stats["active_devices"], rows["total"])
+		self.assertEqual(stats["devices_without_services"], 0)
+
+	def test_search_counters_preserve_devices_without_a_holder(self):
+		search = frappe.db.get_value("MSP Managed Device", self.stock, "hostname")
+		stats = self.as_user(
+			self.tech, lambda: DeviceService.get_stats(customer=self.customer, search=search)
+		)
+		self.assertEqual(stats["devices_in_stock"], 1)
+		self.assertEqual(stats["unassigned_devices"], 1)
+		self.assertEqual(stats["active_devices"], 0)
+
 	def test_no_dashboard_card_claims_anything_about_a_machine_without_services(self):
 		"""§04-3: the heuristic KPI and its drill-down are gone from the dashboard."""
 		board = self.as_user(self.tech, DashboardService.get_dashboard)

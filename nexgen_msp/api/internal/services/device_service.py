@@ -54,9 +54,12 @@ class DeviceService:
 
 		def count(predicate):
 			clause = f"{where} and {predicate}" if where else f" where {predicate}"
-			return frappe.db.sql(f"select count(*) from `tabMSP Managed Device` device {clause}", params)[0][
-				0
-			]
+			return frappe.db.sql(
+				f"""select count(*) from `tabMSP Managed Device` device
+                    left join `tabMSP Client User` holder on holder.name = device.assigned_client_user
+                    {clause}""",
+				params,
+			)[0][0]
 
 		return {
 			"active_devices": count("device.status = 'Active'"),
