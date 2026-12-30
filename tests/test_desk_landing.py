@@ -45,6 +45,27 @@ class TestDeskLanding(unittest.TestCase):
         with patch.object(self.rules, 'routing_enabled', return_value=False):
             self.assertFalse(self.rules.desk_reachable())
 
+    def test_existing_erp_desk_role_survives_customer_role_and_default_portal_rule(self):
+        self.frappe.get_roles.return_value = ['Accounts Manager', 'MSP Customer Manager']
+        portal = types.SimpleNamespace(rule='Nexgen MSP Portal', home_route='/msp', desk_access=0)
+        for routing in (False, True):
+            with self.subTest(routing=routing), patch.object(self.rules, 'routing_enabled', return_value=routing), \
+                 patch.object(self.rules, '_winning', return_value=(portal, 'role', None)):
+                self.assertTrue(self.rules.desk_reachable())
+
+    def test_custom_desk_restriction_still_applies_to_existing_erp_staff(self):
+        self.frappe.get_roles.return_value = ['Accounts Manager', 'MSP Customer Manager']
+        rule = types.SimpleNamespace(rule='Reviewed restriction', home_route='/msp', desk_access=0)
+        with patch.object(self.rules, 'routing_enabled', return_value=True), \
+             patch.object(self.rules, '_winning', return_value=(rule, 'role', None)):
+            self.assertFalse(self.rules.desk_reachable())
+
+    def test_erp_account_without_an_msp_rule_keeps_existing_desk_access(self):
+        self.frappe.get_roles.return_value = ['Accounts Manager']
+        with patch.object(self.rules, 'routing_enabled', return_value=True), \
+             patch.object(self.rules, '_winning', return_value=(None, None, 'NO_LOGIN_RULE')):
+            self.assertTrue(self.rules.desk_reachable())
+
     def test_existing_staff_desk_landing_with_switch_off_or_on(self):
         self.frappe.get_roles.return_value = ['MSP System Admin']
         with patch.object(self.access, 'entry', return_value={'ok': False, 'code': 'CONFLICTING_ROLES'}):

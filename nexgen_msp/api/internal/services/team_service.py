@@ -144,7 +144,7 @@ class TeamService:
 
 		held = set(frappe.get_roles(email))
 		account["kind"] = _classify(email, held)
-		# the one role the account carries, from whichever family it belongs to
+		# Primary display role; both independent role families remain in roles.
 		account["role"] = next((name for name in ALL_ROLES if name in held), None)
 		account["role_label"] = permissions.ROLE_LABELS.get(account["role"])
 		account["roles"] = sorted(held.intersection(ALL_ROLES))
@@ -182,13 +182,12 @@ class TeamService:
 		Every line is the answer the application gives when the question is really put, for
 		this very account, so a reader is never promised something the code would refuse.
 
-		An account answers for one company, so everything below is said in the singular.
+		Customer decision rights are reported for every valid company membership.
 		"""
 		held = set(frappe.get_roles(email))
 		role = next((name for name in ALL_ROLES if name in held), None)
-		company = frappe.db.get_value(
-			"User Permission", {"user": email, "allow": "Customer"}, "for_value"
-		)
+		companies = access.customer_memberships(email)
+		company = companies[0] if len(companies) == 1 else None
 		staff = access.is_staff(email)
 
 		def may(capability, **context):
@@ -197,7 +196,10 @@ class TeamService:
 			except Exception:
 				return False
 
-		may_edit_profile = may("edit_customer_profile", customer=company)
+		may_edit_profile = (
+			all(may("edit_customer_profile", customer=name) for name in companies)
+			if companies else may("edit_customer_profile", customer=company)
+		)
 		requests = [
 			{
 				"label": "Carry requests out",
@@ -212,7 +214,7 @@ class TeamService:
 			},
 		]
 
-		if role in permissions.CUSTOMER_ROLES:
+		if held.intersection(permissions.CUSTOMER_ROLES) and len(companies) <= 1:
 			rights = approval.rights_of(company, email) if company else {}
 			department = rights.get("department")
 			requests = [
@@ -237,13 +239,28 @@ class TeamService:
 				*requests,
 			]
 
+		if held.intersection(permissions.CUSTOMER_ROLES) and len(companies) > 1:
+			rights_by_company = {name: approval.rights_of(name, email) for name in companies}
+			requests = [
+				item
+				for customer in companies
+				for item in (
+					{"label": f"Raise requests for {customer}",
+					 "allowed": bool(rights_by_company[customer].get("can_submit")),
+					 "detail": "Rights are explicitly assigned in this company's authority matrix"},
+					{"label": f"Approve requests for {customer}",
+					 "allowed": bool(rights_by_company[customer].get("can_approve")),
+					 "detail": "Rights are explicitly assigned in this company's authority matrix"},
+				)
+			] + requests
+
 		return {
 			"role": role,
 			"role_label": _classify(email, held),
 			"family": permissions.family_of(role),
 			"scope": "Every customer we serve"
 			if staff
-			else company or "No company — this account reaches nothing",
+			else ", ".join(companies) or "No company — this account reaches nothing",
 			"groups": [
 				{
 					"title": "Reach",
@@ -252,8 +269,11 @@ class TeamService:
 						{
 							"label": "Read every customer's people, machines, services and requests"
 							if staff
+							else "Read linked companies' people, machines, services and requests"
+							if len(companies) > 1
 							else "Read this company's people, machines, services and requests",
-							"allowed": may("view_customer_operations", customer=company),
+							"allowed": all(may("view_customer_operations", customer=name) for name in companies)
+							if companies else may("view_customer_operations", customer=company),
 						},
 						{
 							"label": "Reach the Frappe desk",
@@ -311,7 +331,7 @@ class TeamService:
 		"""Whether a customer account's two Customer references agree, and what they hold.
 
 		A customer role is a promise that the account answers for a company; this says
-		whether the records behind that promise are there, were repaired, or disagree.
+		whether the records behind that promise are there or disagree. This never repairs.
 		"""
 		outcome = permissions.reconcile_customer_permissions(email)
 
@@ -341,28 +361,29 @@ class TeamService:
 
 		held = permissions.held_roles(email)
 
-		if held["internal"] and held["customer"]:
-			raise ValidationError(permissions.STATUS_TEXT[permissions.ROLE_FAMILY_CONFLICT], "ROLE_FAMILY_CONFLICT")
-
-		if not held["customer"]:
+		if not (held["customer"] or held["internal"]):
 			raise ValidationError(
-				"This account holds no customer role, so it answers for no Customer.",
+				"Give this account an MSP role before assigning customer membership.",
 				"NOT_CUSTOMER_ACCOUNT",
 			)
 
+		before = {
+			"contacts": sorted(permissions.customers_from_contacts(email)),
+			"permissions": sorted(permissions.customer_permissions_of(email)),
+		}
 		if source == "contact":
-			wanted = permissions.customers_from_contacts(email)
+			wanted = set(before["contacts"])
 		elif source == "permission":
-			wanted = permissions.customer_permissions_of(email)
+			wanted = set(before["permissions"])
 		else:
-			wanted = set(frappe.parse_json(customers) if isinstance(customers, str) else (customers or []))
+			if source or customers is None:
+				raise ValidationError("Choose the customer references to apply.", "VALIDATION_ERROR")
+			selected = frappe.parse_json(customers) if isinstance(customers, str) else customers
+			if not isinstance(selected, (list, tuple)) or any(not isinstance(name, str) for name in selected):
+				raise ValidationError("customers must be a list of company names.", "VALIDATION_ERROR")
+			wanted = set(selected)
 
 		wanted = {name for name in wanted if name}
-
-		if not wanted:
-			raise ValidationError(
-				"Choose at least one Customer for this customer account.", "VALIDATION_ERROR"
-			)
 
 		for customer in sorted(wanted):
 			if not frappe.db.exists("Customer", customer):
@@ -382,6 +403,13 @@ class TeamService:
 
 		approval.withdraw_from_elsewhere(email, wanted)
 		_drop_contact_links(email, wanted)
+		user_doc.add_comment(
+			"Comment",
+			f"Customer membership explicitly reviewed by {frappe.session.user}. "
+			f"Contact links before: {', '.join(before['contacts']) or 'None'}; "
+			f"User Permissions before: {', '.join(before['permissions']) or 'None'}; "
+			f"both references after: {', '.join(sorted(wanted)) or 'None'}.",
+		)
 		frappe.db.commit()
 
 		return TeamService.get_member(email)
@@ -555,11 +583,7 @@ class TeamService:
 
 	@staticmethod
 	def set_role(email=None, role=None):
-		"""Move someone within their family. One role at a time, so what they can do is plain.
-
-		Crossing families is refused, not performed: an account is a customer's or ours, and
-		turning one into the other silently is how a contact ends up seeing every customer.
-		"""
+		"""Set one explicitly selected role family, preserving the other family and ERP roles."""
 		TeamService._guard()
 
 		if not email or not frappe.db.exists("User", email):
@@ -571,7 +595,8 @@ class TeamService:
 		permissions.guard_single_family(email, role)
 
 		user = frappe.get_doc("User", email)
-		user.set("roles", [row for row in user.roles if row.role not in ALL_ROLES])
+		family = STAFF_ROLES if role in STAFF_ROLES else PORTAL_ROLES
+		user.set("roles", [row for row in user.roles if row.role not in family])
 		user.append("roles", {"role": role})
 		user.save(ignore_permissions=True)
 		frappe.db.commit()

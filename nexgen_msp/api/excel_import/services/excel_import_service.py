@@ -204,7 +204,9 @@ class ExcelImportService:
         if not name:
             raise NotFoundError(f"No File record found for {file_url}.", "FILE_NOT_FOUND")
 
-        return frappe.get_doc("File", name).get_full_path()
+        file = frappe.get_doc("File", name)
+        file.check_permission("read")
+        return file.get_full_path()
 
     @staticmethod
     def _mapping():

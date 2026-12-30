@@ -8,37 +8,37 @@ from nexgen_msp.api.portal.services.portal_service import PortalService
 from nexgen_msp.utils.wrapper_error_decorator import handle_errors
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_context():
     return PortalService.get_context()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_summary(customer=None):
     return PortalService.get_summary(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_user_choices(customer=None):
     return PortalService.list_user_choices(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_device_choices(customer=None):
     return PortalService.list_device_choices(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_departments(customer=None):
     return PortalService.list_departments(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_client_users(customer=None, search=None, status=None, service=None, start=0, page_length=20):
     return PortalService.list_client_users(
@@ -51,7 +51,7 @@ def list_client_users(customer=None, search=None, status=None, service=None, sta
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_devices(
     customer=None, search=None, status=None, service=None, coverage=None, start=0, page_length=20
@@ -67,7 +67,7 @@ def list_devices(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_service_assignments(
     customer=None, search=None, status=None, client_user=None, start=0, page_length=20
@@ -82,7 +82,7 @@ def list_service_assignments(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_requests(
     customer=None,
@@ -172,7 +172,7 @@ def _all_rows(lister, **filters):
     return rows
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def export_client_users(
     customer=None, search=None, status=None, service=None, columns=None, service_columns=None
@@ -197,7 +197,7 @@ def export_client_users(
     return listing_export.respond("users.xlsx", "Users", chosen, rows)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def export_devices(
     customer=None, search=None, status=None, service=None, coverage=None,
@@ -222,49 +222,49 @@ def export_devices(
     return listing_export.respond("devices.xlsx", "Devices", chosen, rows)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_portal_filter_options(customer=None):
     return PortalService.portal_filter_options(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_request_filter_options(customer=None):
     return PortalService.request_filter_options(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @handle_errors
 def approve_request(name=None, reason=None):
     return PortalService.approve_request(name=name, reason=reason)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @handle_errors
 def reject_request(name=None, reason=None):
     return PortalService.reject_request(name=name, reason=reason)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_my_approval_rights(customer=None):
     return PortalService.my_approval_rights(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_request(name=None):
     return PortalService.get_request(name=name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_request_presentation(name=None):
     return RequestPresentationService.for_portal(name=name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_request_comments(request=None, limit=None, before=None):
     return RequestCommentService.thread(request=request, limit=limit, before=before)
@@ -278,13 +278,13 @@ def post_request_comment(request=None, body=None, idempotency_key=None, mentions
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_request_mentionable(request=None, search=None):
     return RequestCommentService.mentionable(request=request, search=search)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def preview_request(
     customer=None,
@@ -306,7 +306,7 @@ def preview_request(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @handle_errors
 def create_request(
     name=None,
@@ -334,7 +334,7 @@ def create_request(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @handle_errors
 def update_request(
     name=None,
@@ -362,7 +362,7 @@ def update_request(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @handle_errors
 def save_request_draft(
     name=None,
@@ -390,31 +390,31 @@ def save_request_draft(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @handle_errors
 def discard_request_draft(name=None):
     return PortalService.discard_draft(name=name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_catalogue(customer=None):
     return PortalService.list_catalogue(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_service_portfolio(customer=None):
     return PortalService.service_portfolio(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_subscribed_services(customer=None):
     return PortalService.list_subscribed_services(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_service_rows(
     customer=None,
@@ -442,13 +442,13 @@ def list_service_rows(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_report_filter_options(customer=None):
     return PortalService.report_filter_options(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_kpi_rows(kpi=None, customer=None, start=0, page_length=20):
     return PortalService.list_kpi_rows(
@@ -456,7 +456,7 @@ def list_kpi_rows(kpi=None, customer=None, start=0, page_length=20):
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_users_with_services(customer=None, search=None, status=None, start=0, page_length=20):
     return PortalService.list_users_with_services(
@@ -464,61 +464,61 @@ def list_users_with_services(customer=None, search=None, status=None, start=0, p
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_user_history(client_user=None, limit=None):
     return PortalService.get_user_history(client_user=client_user, limit=limit or 50)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_device_detail(device=None):
     return PortalService.get_device_detail(device=device)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_user_detail(client_user=None):
     return PortalService.get_user_detail(client_user=client_user)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_billing(customer=None):
     return PortalService.list_billing(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_billing_detail(name=None):
     return PortalService.get_billing_detail(name=name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def download_invoice(name=None):
     return PortalService.download_invoice(name=name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def download_breakdown(name=None):
     return PortalService.download_breakdown(name=name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @handle_errors
 def dispute_invoice(name=None, reason=None):
     return PortalService.dispute_invoice(name=name, reason=reason)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_recent_activity(customer=None, limit=12):
     return PortalService.recent_activity(customer=customer, limit=limit)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_service_state(
     service_item=None, client_user=None, managed_device=None, customer=None
@@ -537,37 +537,37 @@ def _request_builder():
     return RequestBuilderService
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def search_request_users(customer=None, search=None, limit=None):
     return _request_builder().search_users(customer=customer, search=search, limit=limit)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_department_selection(customer=None, department=None):
     return _request_builder().department_selection(customer=customer, department=department)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_company_selection(customer=None):
     return _request_builder().company_selection(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_request_subject_context(client_user=None):
     return _request_builder().subject_context(client_user=client_user)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_new_person_context(customer=None):
     return _request_builder().new_person_context(customer=customer)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_request_submission_context(customer=None):
     return _request_builder().submission_context(customer=customer)
@@ -579,13 +579,13 @@ def _request_scope():
     return RequestScopeService
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def evaluate_request_scope(customer=None, subjects=None):
     return _request_scope().scope_projection(customer=customer, subjects=subjects)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def evaluate_request_operations(
     customer=None,
@@ -605,13 +605,13 @@ def evaluate_request_operations(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_selectable_client_users(customer=None, search=None, limit=None):
     return PortalService.list_selectable_client_users(customer=customer, search=search, limit=limit)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def list_selectable_devices(customer=None, search=None, limit=None):
     return PortalService.list_selectable_devices(customer=customer, search=search, limit=limit)

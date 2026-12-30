@@ -1,3 +1,5 @@
+from urllib.parse import unquote
+
 import frappe
 from frappe import _
 from werkzeug.routing import RequestRedirect
@@ -14,11 +16,13 @@ HOME = "/"
 
 APP_METHOD_PREFIXES = (
 	"/api/method/nexgen_msp.",
+	"/api/v1/method/nexgen_msp.",
 	"/api/v2/method/nexgen_msp.",
 )
 
 RESOURCE_PREFIXES = (
 	"/api/resource",
+	"/api/v1/resource",
 	"/api/v2/document",
 )
 
@@ -83,9 +87,13 @@ def _app_method(path):
 
 
 def _is_protected_api(path):
-	return _app_method(path) is not None or any(
-		path == prefix or path.startswith(prefix + "/") for prefix in RESOURCE_PREFIXES
-	)
+	if _app_method(path) is not None:
+		return True
+	for prefix in RESOURCE_PREFIXES:
+		if path.startswith(prefix + "/"):
+			doctype = unquote(path[len(prefix) + 1:].split("/", 1)[0])
+			return doctype.startswith(("MSP ", "Nexgen Login "))
+	return False
 
 
 def require_two_factor(*args, **kwargs):
@@ -93,7 +101,8 @@ def require_two_factor(*args, **kwargs):
 
 	The browser route guards are useful guidance, not a security boundary. This hook runs
 	after Frappe resumes the session and before it dispatches the whitelisted method or the
-	generic document API, so a caller cannot bypass 2FA by talking to either API directly.
+	generic MSP document API. ERPNext document integrations retain their own authentication
+	policy; an MSP session gate is not a global requirement for other applications.
 	"""
 	request = getattr(frappe.local, "request", None)
 

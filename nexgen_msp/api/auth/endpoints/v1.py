@@ -6,7 +6,7 @@ from nexgen_msp.utils.rate_limit import request_rate_limit
 from nexgen_msp.utils.wrapper_error_decorator import handle_errors
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 # Two windows, both load-bearing. The inner one is keyed per account because an
 # office leaves through a single outbound address, and a shared bucket would let
 # one person's typos lock out their colleagues. The outer per-IP ceiling is what
@@ -26,7 +26,7 @@ def pre_login(username=None, password=None):
     return AuthService.pre_login(username=username, password=password)
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 @request_rate_limit(
     key="pending_token",
     limit=10,

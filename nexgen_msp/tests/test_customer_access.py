@@ -6,9 +6,8 @@ Permission is the enforcement. An account reaches a company only where the two a
 That is not pedantry. A permission left behind when somebody moved companies is the most
 ordinary way an access outlives the reason for it, and on its own it must open nothing.
 
-The second rule is that a customer's person is never one of ours, whatever roles the account
-also happens to carry. Only the builtin Administrator is the exception, and it is written out
-rather than arrived at through a role.
+An explicit staff role takes operational precedence while customer representation remains
+the intersection. Neither reference is recreated by routine reads or Contact saves.
 """
 
 import frappe
@@ -45,7 +44,7 @@ class AccessCase(MSPTestCase):
         frappe.db.commit()
 
     def permit(self, user, customer):
-        # declaring a contact already writes the permission, so this only fills a gap
+        # Each reference is an independent, explicit grant.
         existing = frappe.db.get_value(
             "User Permission",
             {"user": user, "allow": "Customer", "for_value": customer},
@@ -108,8 +107,7 @@ class TestBothProofsAreNeeded(AccessCase):
         self.assertEqual(self.reach(self.manager), [self.acme])
 
     def test_a_permission_alone_is_not_enough(self):
-        # written straight to the table: saving the contact would have the reconciliation
-        # put the missing reference back, which is what it is there for
+        # A missing Contact link must not be inferred from a leftover permission.
         for contact in frappe.get_all("Contact", filters={"user": self.manager}, pluck="name"):
             frappe.db.sql(
                 "delete from `tabDynamic Link` where parenttype='Contact' and parent=%s and link_name=%s",
@@ -119,14 +117,13 @@ class TestBothProofsAreNeeded(AccessCase):
 
         self.assertEqual(self.reach(self.manager), [])
 
-    def test_the_missing_reference_is_written_back_from_the_permission(self):
+    def test_saving_a_contact_does_not_restore_the_removed_company(self):
         from nexgen_msp.utils import permissions
 
         self.undeclare(self.manager, self.acme)
 
-        # the contact was saved, so the reconciliation ran on it
-        self.assertEqual(permissions.customers_from_contacts(self.manager), {self.acme})
-        self.assertEqual(self.reach(self.manager), [self.acme])
+        self.assertEqual(permissions.customers_from_contacts(self.manager), set())
+        self.assertEqual(self.reach(self.manager), [])
 
     def test_naming_a_company_they_cannot_reach_is_refused(self):
         frappe.clear_cache(user=self.manager)

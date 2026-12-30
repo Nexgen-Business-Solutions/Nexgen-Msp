@@ -49,26 +49,26 @@ class TestWhatReconciliationConcludes(AccessCase):
         self.assertEqual(outcome["added_permissions"], [])
         self.assertEqual(outcome["removed_permissions"], [])
 
-    def test_a_permission_with_no_contact_behind_it_writes_the_contact(self):
+    def test_a_permission_with_no_contact_behind_it_requires_explicit_review(self):
         user = self.account()
         self.strip_contacts(user)
 
         outcome = permissions.reconcile_customer_permissions(user)
 
-        self.assertEqual(outcome["status"], permissions.REPAIRED_CONTACT_LINK)
-        self.assertEqual(outcome["added_contact_links"], [self.mine])
-        self.assertEqual(permissions.customers_from_contacts(user), {self.mine})
+        self.assertEqual(outcome["status"], permissions.CUSTOMER_REFERENCE_CONFLICT)
+        self.assertEqual(outcome["added_contact_links"], [])
+        self.assertEqual(permissions.customers_from_contacts(user), set())
         self.assertEqual(outcome["removed_permissions"], [])
 
-    def test_a_contact_with_no_permission_behind_it_writes_the_permission(self):
+    def test_a_contact_with_no_permission_does_not_restore_revoked_access(self):
         user = self.account()
         self.strip_permissions(user)
 
         outcome = permissions.reconcile_customer_permissions(user)
 
-        self.assertEqual(outcome["status"], permissions.REPAIRED_USER_PERMISSION)
-        self.assertEqual(outcome["added_permissions"], [self.mine])
-        self.assertEqual(permissions.customer_permissions_of(user), {self.mine})
+        self.assertEqual(outcome["status"], permissions.CUSTOMER_REFERENCE_CONFLICT)
+        self.assertEqual(outcome["added_permissions"], [])
+        self.assertEqual(permissions.customer_permissions_of(user), set())
 
     def test_neither_reference_is_never_invented(self):
         user = self.account()
@@ -129,15 +129,15 @@ class TestWhatReconciliationConcludes(AccessCase):
         self.assertEqual(outcome["status"], permissions.HEALTHY)
         self.assertEqual(outcome["contact_customers"], sorted([self.mine, self.theirs]))
 
-    def test_a_person_of_two_companies_gets_both_contact_links_written(self):
+    def test_two_permissions_do_not_recreate_removed_contact_links(self):
         user = self.account()
         permissions.add_customer_permission(user, self.theirs)
         self.strip_contacts(user)
 
         outcome = permissions.reconcile_customer_permissions(user)
 
-        self.assertEqual(outcome["status"], permissions.REPAIRED_CONTACT_LINK)
-        self.assertEqual(permissions.customers_from_contacts(user), {self.mine, self.theirs})
+        self.assertEqual(outcome["status"], permissions.CUSTOMER_REFERENCE_CONFLICT)
+        self.assertEqual(permissions.customers_from_contacts(user), set())
 
     def test_a_client_user_with_the_same_address_is_never_consulted(self):
         user = self.account()
@@ -162,7 +162,7 @@ class TestTheSweep(AccessCase):
 
         permissions.reconcile_all_customer_permissions()
 
-        self.assertEqual(permissions.customers_from_contacts(user), {self.mine})
+        self.assertEqual(permissions.customers_from_contacts(user), set())
 
     def test_runtime_access_stays_the_intersection(self):
         user = self.account()

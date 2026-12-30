@@ -7,13 +7,13 @@ from nexgen_msp.utils.rate_limit import request_rate_limit, user_rate_limit
 from nexgen_msp.utils.wrapper_error_decorator import handle_errors
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
 def get_two_factor_status():
     return TwoFactorService.get_status()
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 # This mints the secret and hands it back. Uncapped, whoever holds a stolen
 # pending token could re-roll it in a loop and invalidate the QR the legitimate
 # user has just scanned.
@@ -23,7 +23,7 @@ def start_two_factor_setup(pending_token=None):
     return TwoFactorService.start_setup(pending_token=pending_token)
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 # Abuse control rather than credential protection: whoever is here already holds
 # the pending secret and the account's password. The caps that protect a
 # credential are on complete_login and verify_two_factor.
@@ -40,7 +40,7 @@ def verify_two_factor_setup(otp=None, pending_token=None):
     return TwoFactorService.verify_setup(otp=otp, pending_token=pending_token)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 # Keyed on the session user, not the address, so colleagues behind one office
 # connection do not starve each other out of the screen.
 @user_rate_limit(limit=10, seconds=60, scope="totp_reauth")
@@ -49,7 +49,7 @@ def verify_two_factor(code=None):
     return TwoFactorService.verify_current(code=code)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 # five a minute, the same cap every password check in this app gets
 @user_rate_limit(limit=5, seconds=60, scope="totp_self_reset")
 @handle_errors
@@ -57,7 +57,7 @@ def reset_own_two_factor(password=None):
     return TwoFactorService.reset_own(password=password)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @handle_errors
 def reset_two_factor(user=None):
     return TwoFactorService.reset(user=user)

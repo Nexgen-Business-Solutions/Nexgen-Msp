@@ -1,4 +1,4 @@
-"""The rule the whole permission model rests on: an account is on one side, never both."""
+"""Staff grants and customer representation are independent, explicitly maintained roles."""
 
 import frappe
 
@@ -44,7 +44,7 @@ class TestAccountsAndRoles(MSPTestCase):
 
         self.assertFalse(frappe.db.exists("User", "zztest.orphan@example.invalid"))
 
-    def test_an_account_cannot_hold_both_families(self):
+    def test_explicit_staff_grant_preserves_customer_role_and_membership(self):
         customer = self.make_customer()
         staff = self.make_account("internal", "MSP Technician", suffix="staff")
         contact = self.make_account("customer", "MSP Customer Operator", customer, suffix="contact")
@@ -52,11 +52,12 @@ class TestAccountsAndRoles(MSPTestCase):
         with self.assertRaises(ValidationError):
             TeamService.set_role(email=staff, role="MSP Customer Operator")
 
-        with self.assertRaises(ValidationError):
-            TeamService.set_role(email=contact, role="MSP System Admin")
+        TeamService.set_role(email=contact, role="MSP System Admin")
 
         self.assertEqual(sorted(frappe.get_roles(staff)).count("MSP Customer Operator"), 0)
-        self.assertNotIn("MSP System Admin", frappe.get_roles(contact))
+        self.assertIn("MSP System Admin", frappe.get_roles(contact))
+        self.assertIn("MSP Customer Operator", frappe.get_roles(contact))
+        self.assertEqual(permissions.customer_permissions_of(contact), {customer})
 
     def test_moving_inside_a_family_replaces_the_role(self):
         customer = self.make_customer()

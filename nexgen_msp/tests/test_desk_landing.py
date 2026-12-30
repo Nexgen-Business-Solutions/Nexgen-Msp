@@ -175,3 +175,25 @@ class TestDeskLanding(LoginRuleCase):
         self.routing(True)
         self.assertFalse(LoginRuleService.desk_reachable(self.staff))
         self.assertEqual(login_destination(self.staff)['error'], 'AMBIGUOUS_ROLE_RULE')
+
+    def test_independently_authorized_erp_account_keeps_desk_and_customer_scope(self):
+        self.give(self.manager, 'Accounts Manager')
+        self.assertEqual(frappe.db.get_value('User', self.manager, 'user_type'), 'System User')
+        before = self.snapshot(self.manager)
+        for routing in (False, True):
+            self.routing(routing)
+            permissions.keep_technicians_off_desk()
+            permissions.reconcile_all_customer_permissions()
+            context = self.context(self.manager)
+            self.assertTrue(context['can_open_desk'])
+            self.assertEqual(context['login_destination']['path'], '/app')
+            self.assertEqual(access.allowed_customers(self.manager), [self.mine])
+            self.assertFalse(access.is_staff(self.manager))
+            self.assertFalse(access.has_raw_msp_permission(None, user=self.manager))
+            self.assertEqual(before, self.snapshot(self.manager))
+
+    def test_custom_desk_restriction_is_preserved_for_erp_customer_account(self):
+        self.give(self.manager, 'Accounts Manager')
+        self.make_rule('Reviewed ERP restriction', users=[(self.manager, 1)], priority=HIGH, desk=0)
+        self.routing(True)
+        self.assertFalse(LoginRuleService.desk_reachable(self.manager))

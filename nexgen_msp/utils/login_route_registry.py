@@ -57,6 +57,20 @@ def can_enter_msp(user=None):
     return bool(access.entry(user).get("ok"))
 
 
+def has_independent_desk_role(user=None):
+    """An explicitly assigned, enabled ERP role with Desk access, outside MSP roles.
+
+    Automatic roles do not establish an independent Desk grant. This never promotes a
+    Website User; callers must also enforce Frappe's existing System User seat.
+    """
+    candidates = access.roles(user).difference(
+        {*access.CUSTOMER_ROLES, *access.STAFF_ROLES, "All", "Guest", "Desk User", "System User"}
+    )
+    return bool(candidates) and bool(frappe.db.get_value(
+        "Role", {"name": ("in", sorted(candidates)), "desk_access": 1, "disabled": 0}, "name"
+    ))
+
+
 def can_enter_desk(user=None):
     """Frappe's own answer.
 
@@ -72,7 +86,7 @@ def can_enter_desk(user=None):
 
     held = access.roles(user)
     if (not access.is_administrator(user) and held.intersection(access.CUSTOMER_ROLES)
-            and not held.intersection(access.STAFF_ROLES)):
+            and not held.intersection(access.STAFF_ROLES) and not has_independent_desk_role(user)):
         return False
 
     return bool(is_system_user(user))

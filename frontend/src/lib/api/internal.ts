@@ -177,7 +177,13 @@ export const listRequests = (params: RequestListParams = {}, signal?: AbortSigna
 export const getRequest = (name: string, signal?: AbortSignal) =>
   get<RequestDetail>(`${BASE}.get_request`, { name }, signal);
 
-export const runRequestAction = (payload: { name: string; action: string; reason?: string }) =>
+export const runRequestAction = (payload: {
+  name: string;
+  action: string;
+  reason?: string;
+  remaining_work_disposition?: string;
+  follow_up_owner?: string;
+}) =>
   post<RequestDetail>(`${BASE}.run_request_action`, payload);
 
 export const setRequestLineStatus = (payload: {
@@ -3256,6 +3262,7 @@ export type CustomerAuthority = {
 export type AccountRights = {
   user: string;
   customer: string | null;
+  customers: string[];
   is_customer_account: boolean;
   named: boolean;
   department: string | null;
@@ -3266,13 +3273,14 @@ export type AccountRights = {
   effective_from: string | null;
   effective_to: string | null;
   deciding: boolean;
+  authority_enabled: boolean;
 };
 
-export const getAccountRights = (user: string, signal?: AbortSignal) =>
-  get<AccountRights>(`${BASE}.get_account_rights`, { user }, signal);
+export const getAccountRights = (user: string, signal?: AbortSignal, customer?: string) =>
+  get<AccountRights>(`${BASE}.get_account_rights`, { user, customer }, signal);
 
-export const setAccountRights = (user: string, rights: Record<string, unknown>) =>
-  post<AccountRights>(`${BASE}.set_account_rights`, { user, rights: JSON.stringify(rights) });
+export const setAccountRights = (user: string, rights: Record<string, unknown>, customer?: string) =>
+  post<AccountRights>(`${BASE}.set_account_rights`, { user, customer, rights: JSON.stringify(rights) });
 
 export const getCustomerAuthority = (customer: string, signal?: AbortSignal) =>
   get<CustomerAuthority>(`${BASE}.get_customer_authority`, { customer }, signal);

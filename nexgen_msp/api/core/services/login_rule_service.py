@@ -79,10 +79,21 @@ class LoginRuleService:
     def desk_allowed(user=None):
         """Whether this account's rule opens the desk to it.
 
-        A rule that decides nothing opens nothing: an account with no rule, or one caught
-        between two, is not handed the desk by default.
+        Explicit restrictions still apply. MSP's default portal rule and an absent MSP
+        rule do not revoke independent ERP Desk authorization. Ambiguous rules deny.
         """
-        rule, _source, error = LoginRuleService._winning(user or frappe.session.user)
+        user = user or frappe.session.user
+        rule, source, error = LoginRuleService._winning(user)
+
+        # MSP's default portal rule is not an account-by-account ERP Desk revocation.
+        # Custom rules and direct assignments remain explicit administrative restrictions.
+        if routes.has_independent_desk_role(user) and (
+            error == NO_RULE or (
+                not error and source == BY_ROLE and rule.rule == "Nexgen MSP Portal"
+                and rule.home_route == routes.MSP
+            )
+        ):
+            return True
 
         return bool(rule) and not error and bool(cint(rule.desk_access))
 

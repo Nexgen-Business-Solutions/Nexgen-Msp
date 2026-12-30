@@ -34,6 +34,8 @@ export const useResolveAccountAccess = (email: string) => {
       queryClient.setQueryData(teamKeys.detail(email), account);
       queryClient.invalidateQueries({ queryKey: teamKeys.all });
       queryClient.invalidateQueries({ queryKey: ['session'] });
+      queryClient.invalidateQueries({ queryKey: ['team', 'rights', email] });
+      queryClient.invalidateQueries({ queryKey: ['internal', 'authority'] });
     },
   });
 };
@@ -61,18 +63,23 @@ export const useResendTeamInvitation = () => useTeamMutation(internal.resendTeam
 
 export const useResetTwoFactor = () => useTeamMutation((user: string) => resetTwoFactor(user));
 
-export const useAccountRights = (user?: string) =>
+export const useAccountRights = (user?: string, customer?: string) =>
   useQuery({
-    queryKey: ['team', 'rights', user] as const,
-    queryFn: ({ signal }) => internal.getAccountRights(user as string, signal),
+    queryKey: ['team', 'rights', user, customer ?? null] as const,
+    queryFn: ({ signal }) => internal.getAccountRights(user as string, signal, customer),
     enabled: Boolean(user),
   });
 
-export const useSetAccountRights = (user: string) => {
+export const useSetAccountRights = (user: string, customer?: string) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (rights: Record<string, unknown>) => internal.setAccountRights(user, rights),
-    onSuccess: (data) => queryClient.setQueryData(['team', 'rights', user], data),
+    mutationFn: (rights: Record<string, unknown>) => internal.setAccountRights(user, rights, customer),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['team', 'rights', user, data.customer], data);
+      queryClient.invalidateQueries({ queryKey: ['team', 'rights', user] });
+      queryClient.invalidateQueries({ queryKey: ['internal', 'authority', data.customer] });
+      queryClient.invalidateQueries({ queryKey: teamKeys.detail(user) });
+    },
   });
 };

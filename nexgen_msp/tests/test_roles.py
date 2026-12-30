@@ -159,7 +159,7 @@ class TestGrantingARole(MSPTestCase):
 
 
 class TestCrossingFamilies(MSPTestCase):
-    """The rule that must never bend."""
+    """Role grants are independent; a customer role still requires valid membership."""
 
     def setUp(self):
         super().setUp()
@@ -176,15 +176,18 @@ class TestCrossingFamilies(MSPTestCase):
             sorted(row.role for row in frappe.get_doc("User", self.staff).roles), ["MSP Technician"]
         )
 
-    def test_an_internal_role_is_refused_on_a_customer_account(self):
+    def test_an_explicit_internal_role_keeps_the_customer_role(self):
         for role in INTERNAL:
-            with self.assertRaises(ValidationError, msg=role):
-                TeamService.set_role(email=self.contact, role=role)
+            TeamService.set_role(email=self.contact, role=role)
+            self.assertIn(role, frappe.get_roles(self.contact))
+            self.assertIn("MSP Customer Operator", frappe.get_roles(self.contact))
+            self.assertEqual(permissions.customer_permissions_of(self.contact), {self.customer})
 
-        self.assertEqual(
-            sorted(row.role for row in frappe.get_doc("User", self.contact).roles),
-            ["MSP Customer Operator"],
-        )
+    def test_linked_staff_can_receive_an_explicit_customer_role_without_losing_staff(self):
+        TeamService.resolve_access_references(email=self.staff, customers=[self.customer])
+        TeamService.set_role(email=self.staff, role="MSP Customer Manager")
+        self.assertIn("MSP Technician", frappe.get_roles(self.staff))
+        self.assertIn("MSP Customer Manager", frappe.get_roles(self.staff))
 
     def test_moving_inside_the_internal_family_replaces_the_role(self):
         TeamService.set_role(email=self.staff, role="MSP System Admin")

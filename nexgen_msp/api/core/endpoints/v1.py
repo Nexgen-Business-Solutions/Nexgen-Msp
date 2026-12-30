@@ -7,13 +7,13 @@ from nexgen_msp.utils.wrapper_error_decorator import handle_errors
 # open to a signed-out caller on purpose: a device with no session has to be told so in a
 # plain answer, not refused — a refusal is what the application cannot tell from a fault.
 # A guest gets nothing but "not signed in".
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @handle_errors
 def get_session_context():
     return SessionService.get_session_context()
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @handle_errors
 def get_csrf_token():
     """The token the current session expects on a write.

@@ -16,6 +16,16 @@ from .base import MSPTestCase
 
 
 SENSITIVE_DOCTYPES = (
+    "MSP Customer Site",
+    "MSP Department",
+    "MSP Customer Profile",
+    "MSP Contract",
+    "MSP Approval Authority",
+    "MSP Requested Client User",
+    "MSP Requested Device",
+    "MSP Request Comment",
+    "MSP Work Order",
+    "MSP Billing Run",
     "MSP Client User",
     "MSP Managed Device",
     "MSP Request",
@@ -104,6 +114,17 @@ class TestTwoFactorApiGate(RequestContextMixin, MSPTestCase):
             ):
                 self.at(path)
                 gatekeeper.require_two_factor()
+
+    def test_non_msp_document_routes_do_not_require_the_msp_session_gate(self):
+        self.as_staff()
+        with patch(
+            "nexgen_msp.api.two_factor.services.two_factor_service.TwoFactorService.gate_passed",
+            return_value=False,
+        ) as mfa:
+            for path in ("/api/resource/Customer", "/api/v2/document/Sales%20Invoice"):
+                self.at(path)
+                gatekeeper.require_two_factor()
+            mfa.assert_not_called()
 
     def test_login_setup_and_session_bootstrap_remain_reachable(self):
         self.as_staff()

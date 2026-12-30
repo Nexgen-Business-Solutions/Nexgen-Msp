@@ -93,16 +93,23 @@ class MentionCase(CommentCase):
         frappe.db.commit()
         frappe.clear_cache(user=user)
 
+    def link(self, user, customer):
+        from nexgen_msp.utils import permissions
+        permissions.ensure_customer_contact(frappe.get_doc("User", user), customer)
+        permissions.add_customer_permission(user, customer)
+        frappe.db.commit()
+        frappe.clear_cache(user=user)
+
 
 class TestWhoTheComposerOffers(MentionCase):
-    def test_the_company_and_our_technicians_are_offered_and_nobody_else(self):
+    def test_only_the_company_members_are_offered(self):
         name = self.live()
 
         offered = self.offered(self.asker, name)
 
         self.assertIn(self.colleague, offered)
         self.assertIn(self.approver, offered)
-        self.assertIn(self.tech, offered)
+        self.assertNotIn(self.tech, offered, "a staff role is not company membership")
         self.assertNotIn(self.stranger, offered)
         self.assertNotIn(self.asker, offered, "nobody is offered their own name")
 
@@ -149,10 +156,24 @@ class TestWhoTheComposerOffers(MentionCase):
         name = self.live()
 
         self.assertNotIn(self.second_tech, self.offered(self.asker, name))
-        self.assertIn(self.tech, self.offered(self.asker, name), "the unattached one stays")
+        self.assertNotIn(self.tech, self.offered(self.asker, name), "unlinked staff are not company mentions")
+        self.link(self.tech, self.customer)
+        self.assertIn(self.tech, self.offered(self.asker, name))
 
 
 class TestWhatIsAcceptedWhenTheCommentIsWritten(MentionCase):
+    def test_an_unlinked_global_technician_is_refused(self):
+        name = self.live()
+        with self.assertRaises(ValidationError):
+            self.name(self.asker, name, [self.tech])
+
+    def test_a_requester_whose_membership_was_revoked_is_not_mentionable(self):
+        name = self.live()
+        self.unlink(self.asker, self.customer)
+        self.assertNotIn(self.asker, self.offered(self.colleague, name))
+        with self.assertRaises(ValidationError):
+            self.name(self.colleague, name, [self.asker])
+
     def test_a_name_from_another_company_is_refused(self):
         name = self.live()
 
@@ -206,6 +227,7 @@ class TestWhoIsWrittenTo(MentionCase):
 
     def test_somebody_who_already_receives_the_comment_is_told_they_were_named(self):
         name = self.live()
+        self.link(self.tech, self.customer)
 
         self.name(self.asker, name, [self.tech, self.colleague])
 
@@ -216,6 +238,7 @@ class TestWhoIsWrittenTo(MentionCase):
 
     def test_a_mention_switched_off_leaves_the_person_with_the_ordinary_mail(self):
         name = self.live()
+        self.link(self.tech, self.customer)
         frappe.db.set_value("MSP Notification Rule", MENTION, "enabled", 0)
         frappe.db.commit()
 
@@ -245,6 +268,7 @@ class TestWhoIsWrittenTo(MentionCase):
 class TestWhatTheReviewClaims(MentionCase):
     def test_a_technician_is_not_offered_on_a_request_not_yet_handed_to_us(self):
         name = self.raise_as(self.asker)
+        self.link(self.tech, self.customer)
 
         self.assertEqual(
             frappe.db.get_value("MSP Request", name, "status"), "Awaiting Customer Approval"
@@ -253,6 +277,7 @@ class TestWhatTheReviewClaims(MentionCase):
 
     def test_naming_a_technician_before_hand_over_mails_them_nothing(self):
         name = self.raise_as(self.asker)
+        self.link(self.tech, self.customer)
 
         try:
             self.name(self.asker, name, [self.tech])

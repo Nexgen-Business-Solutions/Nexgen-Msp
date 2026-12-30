@@ -84,8 +84,8 @@ after_migrate = [
 	"nexgen_msp.utils.currency_setup.ensure_currency_settings",
 	"nexgen_msp.utils.seeds.ensure_seeds",
 	"nexgen_msp.utils.import_mappings.ensure_mappings",
-	"nexgen_msp.utils.permissions.keep_technicians_off_desk",
 	"nexgen_msp.utils.permissions.reconcile_all_customer_permissions",
+	"nexgen_msp.utils.schema_health.assert_ready",
 ]
 
 # Shown on the apps screen only to an account this application would actually let in. The
@@ -230,6 +230,16 @@ website_redirects = [
 # Permissions evaluated in scripted ways
 
 permission_query_conditions = {
+	"MSP Customer Site": "nexgen_msp.utils.access.raw_msp_query_condition",
+	"MSP Department": "nexgen_msp.utils.access.raw_msp_query_condition",
+	"MSP Customer Profile": "nexgen_msp.utils.access.raw_msp_query_condition",
+	"MSP Contract": "nexgen_msp.utils.access.raw_msp_query_condition",
+	"MSP Approval Authority": "nexgen_msp.utils.access.raw_msp_query_condition",
+	"MSP Requested Client User": "nexgen_msp.utils.access.raw_msp_query_condition",
+	"MSP Requested Device": "nexgen_msp.utils.access.raw_msp_query_condition",
+	"MSP Request Comment": "nexgen_msp.utils.access.raw_msp_query_condition",
+	"MSP Work Order": "nexgen_msp.utils.access.raw_msp_query_condition",
+	"MSP Billing Run": "nexgen_msp.utils.access.raw_msp_query_condition",
 	"MSP Client User": "nexgen_msp.utils.access.raw_msp_query_condition",
 	"MSP Managed Device": "nexgen_msp.utils.access.raw_msp_query_condition",
 	"MSP Request": "nexgen_msp.utils.access.raw_msp_query_condition",
@@ -237,6 +247,16 @@ permission_query_conditions = {
 }
 
 has_permission = {
+	"MSP Customer Site": "nexgen_msp.utils.access.has_raw_msp_permission",
+	"MSP Department": "nexgen_msp.utils.access.has_raw_msp_permission",
+	"MSP Customer Profile": "nexgen_msp.utils.access.has_raw_msp_permission",
+	"MSP Contract": "nexgen_msp.utils.access.has_raw_msp_permission",
+	"MSP Approval Authority": "nexgen_msp.utils.access.has_raw_msp_permission",
+	"MSP Requested Client User": "nexgen_msp.utils.access.has_raw_msp_permission",
+	"MSP Requested Device": "nexgen_msp.utils.access.has_raw_msp_permission",
+	"MSP Request Comment": "nexgen_msp.utils.access.has_raw_msp_permission",
+	"MSP Work Order": "nexgen_msp.utils.access.has_raw_msp_permission",
+	"MSP Billing Run": "nexgen_msp.utils.access.has_raw_msp_permission",
 	"MSP Client User": "nexgen_msp.utils.access.has_raw_msp_permission",
 	"MSP Managed Device": "nexgen_msp.utils.access.has_raw_msp_permission",
 	"MSP Request": "nexgen_msp.utils.access.has_raw_msp_permission",

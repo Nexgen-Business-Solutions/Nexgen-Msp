@@ -2,7 +2,7 @@ import frappe
 
 from nexgen_msp.utils.errors import ValidationError
 
-# Provisioning checks role families separately; runtime MSP access follows staff role precedence.
+# Staff authorization and customer membership are independent, explicit grants.
 CUSTOMER_ROLES = ("MSP Customer Manager", "MSP Customer Operator")
 INTERNAL_ROLES = ("MSP System Admin", "MSP Technician")
 MANAGE_ACCESS_ROLES = ("MSP System Admin", "System Manager")
@@ -79,25 +79,15 @@ def held_roles(user):
 
 
 def guard_single_family(user, role):
-    """Refuse a role that would put an account on both sides at once.
+    """Validate an explicit role grant; retained under its old name for callers.
 
-    Not corrected silently: an account that was meant to be a contact and is being handed
-    an internal role is a mistake someone should see, not one to paper over.
+    A staff role may coexist with a customer role. Customer roles still require both
+    membership references; selecting a role must never create that membership implicitly.
     """
     family = family_of(role)
 
     if not family:
         raise ValidationError(f"'{role}' is not a role this application grants.", "VALIDATION_ERROR")
-
-    other = "internal" if family == "customer" else "customer"
-    conflicting = held_roles(user)[other]
-
-    if conflicting:
-        raise ValidationError(
-            f"{user} already holds {', '.join(conflicting)}. An account belongs either to a "
-            "customer or to Nexgen, never to both — remove that role first.",
-            "VALIDATION_ERROR",
-        )
 
     from nexgen_msp.utils import access
 
@@ -342,8 +332,8 @@ STATUS_TEXT = {
         "Automatic reconciliation is skipped. Review customer references separately."
     ),
     MISSING_CUSTOMER_REFERENCE: (
-        "This customer account is not linked to any Customer. "
-        "Assign a Customer in Accounts before the account can be used."
+        "This account is not linked to any Customer. "
+        "Assign a Customer in Accounts to enable customer access."
     ),
     CUSTOMER_REFERENCE_CONFLICT: (
         "Customer access references disagree. "
@@ -364,15 +354,11 @@ def customer_permissions_of(user):
 
 
 def reconcile_customer_permissions(user):
-    """Check that a customer account's two references agree, and repair only the obvious.
+    """Diagnose the two membership references without granting or removing access.
 
-    The role is what says an account belongs to a customer, so the check starts there: a
-    contact record that was never created cannot declare anything, and an account whose
-    contact was lost would otherwise pass unnoticed.
-
-    One side empty is a missing reference and is written from the other. Both sides filled
-    and disagreeing is somebody's decision to make, never ours: nothing is unioned, and no
-    permission is ever taken away here.
+    An empty side may be an intentional revocation. Reads, Contact saves and migrations
+    must not turn stale references back into permission. Explicit administrator review in
+    TeamService.resolve_access_references is the only repair path.
     """
     held = held_roles(user)
     outcome = {
@@ -387,20 +373,18 @@ def reconcile_customer_permissions(user):
         "removed_permissions": [],
     }
 
-    if not held["customer"]:
-        return outcome
-
     declared = customers_from_contacts(user)
     permitted = customer_permissions_of(user)
     outcome["contact_customers"] = sorted(declared)
     outcome["permission_customers"] = sorted(permitted)
 
-    if held["internal"]:
-        outcome["status"] = STAFF_WITH_CUSTOMER_ROLE
+    if not held["customer"]:
         return outcome
 
     if declared and permitted:
-        outcome["status"] = HEALTHY if declared == permitted else CUSTOMER_REFERENCE_CONFLICT
+        outcome["status"] = (
+            STAFF_WITH_CUSTOMER_ROLE if held["internal"] else HEALTHY
+        ) if declared == permitted else CUSTOMER_REFERENCE_CONFLICT
 
         return outcome
 
@@ -409,25 +393,7 @@ def reconcile_customer_permissions(user):
 
         return outcome
 
-    if not declared:
-        outcome["added_contact_links"] = _declare_on_contact(user, permitted)
-        outcome["status"] = REPAIRED_CONTACT_LINK
-    else:
-        outcome["added_permissions"] = [
-            customer for customer in sorted(declared) if add_customer_permission(user, customer)
-        ]
-        outcome["status"] = REPAIRED_USER_PERMISSION
-
-        if outcome["added_permissions"]:
-            frappe.get_doc("User", user).add_comment(
-                "Comment", f"Created missing Customer User Permission for {user}."
-            )
-
-    outcome["contact_customers"] = sorted(customers_from_contacts(user))
-    outcome["permission_customers"] = sorted(customer_permissions_of(user))
-
-    if set(outcome["contact_customers"]) != set(outcome["permission_customers"]):
-        outcome["status"] = CUSTOMER_REFERENCE_CONFLICT
+    outcome["status"] = CUSTOMER_REFERENCE_CONFLICT
 
     return outcome
 
@@ -532,7 +498,7 @@ def customer_role_accounts():
 
 
 def reconcile_all_customer_permissions():
-    """Check every customer account, repair what is unambiguous, report the rest."""
+    """Report access inconsistencies without changing grants or account types."""
     healthy = repaired = review = 0
 
     for user in customer_role_accounts():
@@ -541,7 +507,7 @@ def reconcile_all_customer_permissions():
 
         outcome = reconcile_customer_permissions(user)
 
-        if outcome["status"] == HEALTHY:
+        if outcome["status"] in (HEALTHY, STAFF_WITH_CUSTOMER_ROLE):
             healthy += 1
         elif outcome["status"] in REPAIRED:
             repaired += 1
@@ -552,7 +518,6 @@ def reconcile_all_customer_permissions():
                 f"contacts={outcome['contact_customers']} permissions={outcome['permission_customers']}"
             )
 
-    frappe.db.commit()
     print(f"  customer access: {healthy} healthy, {repaired} repaired, {review} need review")
 
     return {"healthy": healthy, "repaired": repaired, "need_review": review}
@@ -594,23 +559,9 @@ def ensure_customer_contact(user_doc, customer):
 
 
 def keep_technicians_off_desk():
-	"""Move technicians to Website User, after the roles have been synced.
+    """Compatibility no-op: existing Desk seats are never migrated by MSP role labels.
 
-	A role that grants desk access forces its holders to System User — which opens the
-	Frappe backend to them and consumes a paid seat. This runs after fixtures precisely
-	because the fixture is what settles the role, and the accounts follow from it.
-	"""
-	for user in frappe.get_all(
-		"User", filters={"enabled": 1, "user_type": "System User"}, pluck="name"
-	):
-		roles = set(frappe.get_roles(user))
-
-		if not roles.intersection({"MSP Technician"} | set(CUSTOMER_ROLES)):
-			continue
-
-		if roles.intersection({"MSP System Admin", "System Manager", "Administrator"}):
-			continue
-
-		frappe.db.set_value("User", user, "user_type", "Website User")
-
-	frappe.db.commit()
+    New accounts follow Frappe's role provisioning. Changes to existing account types
+    require a separately reviewed administrative action.
+    """
+    return None

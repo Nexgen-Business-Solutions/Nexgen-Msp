@@ -26,6 +26,8 @@ def _accounts_of(customer):
     for user in users:
         if not set(frappe.get_roles(user)).intersection(permissions.CUSTOMER_ROLES):
             continue
+        if customer not in access.customer_memberships(user):
+            continue
 
         card = frappe.db.get_value(
             "User", user, ["full_name", "enabled", "last_login"], as_dict=True
@@ -112,26 +114,30 @@ class AuthorityService:
         return frappe.get_doc({"doctype": approval.AUTHORITY, "customer": customer, "enabled": 1})
 
     @staticmethod
-    def get_account_rights(user=None):
-        """What one account may decide, read from its own page."""
+    def get_account_rights(user=None, customer=None):
+        """Read a chosen relationship, listing every eligible company for the selector."""
         ContractService._guard_admin()
 
         if not user or not frappe.db.exists("User", user):
             raise NotFoundError(f"User {user} not found.", "NOT_FOUND")
 
-        customers = access.customer_memberships(user)
         is_customer = bool(set(frappe.get_roles(user)).intersection(permissions.CUSTOMER_ROLES))
-        customer = customers[0] if (is_customer and customers) else None
+        customers = access.customer_memberships(user) if is_customer else []
+        if customer and customer not in customers:
+            raise ValidationError("This account does not represent that customer.", "PERMISSION_DENIED", 403)
+        customer = customer or (customers[0] if len(customers) == 1 else None)
 
-        row = None
+        doc = row = None
 
         if customer:
-            doc = approval.authority_for(customer)
+            name = frappe.db.get_value(approval.AUTHORITY, {"customer": customer}, "name")
+            doc = frappe.get_doc(approval.AUTHORITY, name) if name else None
             row = next((line for line in doc.approvers if line.user == user), None) if doc else None
 
         return {
             "user": user,
             "customer": customer,
+            "customers": customers,
             "is_customer_account": is_customer,
             "named": bool(row),
             "department": row.department if row else None,
@@ -139,13 +145,14 @@ class AuthorityService:
             "effective_from": row.effective_from if row else None,
             "effective_to": row.effective_to if row else None,
             # named is not the same as deciding: a line put aside still shows its rights
-            "deciding": approval.is_live(row) if row else False,
+            "deciding": bool(doc.enabled and approval.is_live(row)) if row else False,
+            "authority_enabled": bool(doc.enabled) if doc else True,
             **{right: bool(row.get(right)) if row else False for right in RIGHTS},
         }
 
     @staticmethod
-    def set_account_rights(user=None, rights=None):
-        """Give or take what this account decides for its company."""
+    def set_account_rights(user=None, rights=None, customer=None):
+        """Give or take rights for the explicitly selected customer relationship."""
         ContractService._guard_admin()
 
         if not user or not frappe.db.exists("User", user):
@@ -164,7 +171,11 @@ class AuthorityService:
                 f"{user} is not linked to a customer.", "VALIDATION_ERROR"
             )
 
-        customer = customers[0]
+        if not customer and len(customers) != 1:
+            raise ValidationError("Choose the customer whose decision rights you want to change.", "VALIDATION_ERROR")
+        customer = customer or customers[0]
+        if customer not in customers:
+            raise ValidationError("This account does not represent that customer.", "PERMISSION_DENIED", 403)
         rights = frappe.parse_json(rights) if isinstance(rights, str) else (rights or {})
         wanted = {right: 1 if rights.get(right) else 0 for right in RIGHTS}
         department = (rights.get("department") or "").strip() or None
@@ -182,7 +193,7 @@ class AuthorityService:
 
             approval.warn_admins_of_gaps(customer)
 
-            return AuthorityService.get_account_rights(user)
+            return AuthorityService.get_account_rights(user, customer=customer)
 
         if row:
             row.update(wanted)
@@ -195,7 +206,7 @@ class AuthorityService:
 
         approval.warn_admins_of_gaps(customer)
 
-        return AuthorityService.get_account_rights(user)
+        return AuthorityService.get_account_rights(user, customer=customer)
 
     @staticmethod
     def save_authority(customer=None, enabled=1, approvers=None):

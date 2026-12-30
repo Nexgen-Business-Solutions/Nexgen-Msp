@@ -122,24 +122,19 @@ class RequestCommentService:
     def _eligible(doc):
         """The accounts a comment on this request may name.
 
-        The company is read from the request itself and never from what the browser sent,
-        so no selection can reach outside it. Three ways in: whoever raised the request,
-        anybody linked to its company, and our own technicians — those of them linked to no
-        company at all. A technician who is linked to one belongs to that company and is
-        nameable on its requests only, which the second way already covers.
+        Only enabled accounts with both company references and current read access qualify.
+        Staff reach is not a company association, and a requester whose access was revoked
+        is not automatically kept. Ordinary request-team notifications are independent.
         """
         from nexgen_msp.utils import access
 
-        ours = {
-            user
-            for user in frappe.get_all(
-                "Has Role",
-                filters={"role": RequestCommentService.TECHNICIAN, "parenttype": "User"},
-                pluck="parent",
-            )
-            if not access.customer_memberships(user)
+        if doc.status == DRAFT:
+            return set()
+
+        wanted = {
+            user for user in RequestCommentService._linked_to(doc.customer)
+            if access.can_view_customer_operations(doc.customer, user=user)
         }
-        wanted = RequestCommentService._linked_to(doc.customer) | ours | {doc.requester}
         wanted.discard(None)
         wanted.discard("")
 
