@@ -127,6 +127,7 @@ jobs:
           # ERPNext's own version-16 CI uses this bootstrap for companies, accounts,
           # fiscal years and other synthetic master data on a fresh test site.
           bench --site test_site run-tests --lightmode --module erpnext.tests.bootstrap_test_data
+          bench --site test_site execute nexgen_msp.tests.ci_setup.configure_accounting
       - name: Run MSP database and ERP integration tests
         working-directory: /home/runner/frappe-bench
         run: |
