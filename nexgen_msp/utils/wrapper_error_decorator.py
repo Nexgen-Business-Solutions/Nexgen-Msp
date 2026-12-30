@@ -63,7 +63,7 @@ def handle_errors(fn):
                     "The application needs a database update. Contact your administrator."
                     if behind else
                     "This action could not be completed. Try again or contact your administrator."
-                ),
+                ) + f" Reference: {reference}.",
                 code="SCHEMA_BEHIND" if behind else "INTERNAL_ERROR",
                 http_status=500,
                 reference=reference,

@@ -69,6 +69,7 @@ class ReleaseGuardTests(unittest.TestCase):
         self.assertNotIn("secret_column", result["error"])
         self.assertNotIn("private_table", result["error"])
         self.assertRegex(result["reference"], r"^[a-f0-9]{12}$")
+        self.assertIn(result["reference"], result["error"])
         self.assertIn(result["reference"], str(self.frappe.log_error.call_args))
         self.frappe.db.rollback.assert_called_once()
 

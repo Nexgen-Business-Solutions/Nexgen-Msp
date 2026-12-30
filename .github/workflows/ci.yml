@@ -109,6 +109,8 @@ jobs:
           bench --site test_site migrate
           bench --site test_site migrate
           bench build
+          bench --site test_site execute nexgen_msp.utils.release_info.release_info
+          git -C apps/nexgen_msp status --short
           bench --site test_site execute nexgen_msp.utils.release_info.assert_release_ready
       - name: Record exact framework revisions
         working-directory: /home/runner/frappe-bench
