@@ -959,8 +959,8 @@ class TestAWriteIsAskedForAsAWrite(CommentCase):
 			internal_v1.test_notification_template,
 		):
 			self.assertEqual(
-				frappe.allowed_http_methods_for_whitelisted_func.get(door),
-				["POST"],
+				tuple(frappe.allowed_http_methods_for_whitelisted_func.get(door) or ()),
+				("POST",),
 				door.__name__,
 			)
 
