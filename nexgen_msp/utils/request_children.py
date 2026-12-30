@@ -45,11 +45,13 @@ def validate_parent_children(doc, method=None):
 		names = tuple(sorted({row.name for row in doc.get(field) or [] if row.name}))
 		if not names:
 			continue
-		rows = frappe.db.sql(
-			f"""select name, parent, parenttype, parentfield from `tab{doctype}`
-			where name in %(names)s order by name for update""",
-			{"names": names},
+		rows = frappe.db.get_values(
+			doctype,
+			filters={"name": ("in", names)},
+			fieldname=["name", *OWNER_FIELDS],
+			order_by="name",
 			as_dict=True,
+			for_update=True,
 		)
 		expected = (doc.name, doc.doctype, field)
 		if any(_owner(row) != expected for row in rows):

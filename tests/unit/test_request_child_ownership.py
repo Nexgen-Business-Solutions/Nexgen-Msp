@@ -2,7 +2,6 @@
 
 import ast
 import importlib.util
-import re
 import sqlite3
 import sys
 import types
@@ -50,7 +49,9 @@ class RequestChildOwnershipTests(unittest.TestCase):
 		self.frappe = types.ModuleType("frappe")
 		self.frappe.session = Row(user="tech@example.test")
 		self.frappe.PermissionError = Refused
-		self.frappe.db = Row(get_value=Mock(side_effect=self.get_value), sql=Mock(side_effect=self.sql))
+		self.frappe.db = Row(
+			get_value=Mock(side_effect=self.get_value), get_values=Mock(side_effect=self.get_values)
+		)
 		modules = patch.dict(sys.modules, {"frappe": self.frappe})
 		modules.start()
 		self.addCleanup(modules.stop)
@@ -74,11 +75,15 @@ class RequestChildOwnershipTests(unittest.TestCase):
 		row = self.connection.execute(f"select * from `tab{doctype}` where name = ?", (name,)).fetchone()
 		return Row(row) if row else None
 
-	def sql(self, query, params, as_dict=False):
-		self.assertIn("for update", query.lower())
-		names = params["names"]
-		query = re.sub(r"\s+for update\s*$", "", query, flags=re.I)
-		query = query.replace("%(names)s", "(" + ",".join("?" for _ in names) + ")")
+	def get_values(self, doctype, filters, fieldname, order_by=None, as_dict=False, for_update=False):
+		self.assertTrue(for_update, "Ownership must use the current child rows.")
+		self.assertTrue(as_dict)
+		self.assertEqual(order_by, "name")
+		self.assertEqual(fieldname, ["name", "parent", "parenttype", "parentfield"])
+		operator, names = filters["name"]
+		self.assertEqual(operator, "in")
+		placeholders = ",".join("?" for _ in names)
+		query = f"select * from `tab{doctype}` where name in ({placeholders}) order by name"
 		return [Row(row) for row in self.connection.execute(query, names)]
 
 	def before_validate(self, doc):
@@ -155,7 +160,7 @@ class RequestChildOwnershipTests(unittest.TestCase):
 		for field, doctype in TABLES[doc.doctype].items():
 			doc[field] = [self.row(doctype, doc.doctype, field, name=f"new-{index}") for index in range(250)]
 		self.before_validate(doc)
-		self.assertEqual(self.frappe.db.sql.call_count, 3)
+		self.assertEqual(self.frappe.db.get_values.call_count, 3)
 		doc.lines[0].update(name="foreign", __islocal=1)
 		with self.assertRaises(Refused):
 			self.before_validate(doc)
@@ -166,7 +171,7 @@ class RequestChildOwnershipTests(unittest.TestCase):
 		self.before_validate(child)
 		self.before_validate(Row(doctype="MSP Request", name="visible-parent", lines=[child]))
 		self.frappe.db.get_value.assert_not_called()
-		self.frappe.db.sql.assert_not_called()
+		self.frappe.db.get_values.assert_not_called()
 
 
 if __name__ == "__main__":
