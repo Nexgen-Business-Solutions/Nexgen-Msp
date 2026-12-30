@@ -1764,7 +1764,9 @@ class RequestExecutionService:
 		if not frappe.db.exists("MSP Request", request):
 			raise NotFoundError(f"Request {request} not found.", "NOT_FOUND")
 
-		return frappe.get_doc("MSP Request", request)
+		doc = frappe.get_doc("MSP Request", request)
+		RequestService._guard_request(doc)
+		return doc
 
 	# ------------------------------------------------------------------ carrying it out
 	@staticmethod
@@ -2698,6 +2700,8 @@ class RequestExecutionService:
 		if not name or not frappe.db.exists(doctype, name):
 			raise NotFoundError(f"{doctype} {name} not found.", "NOT_FOUND")
 
+		RequestExecutionService._request(frappe.db.get_value(doctype, name, "request"))
+
 		return doctype
 
 	@staticmethod
@@ -2793,6 +2797,7 @@ class RequestExecutionService:
 		from nexgen_msp.utils.request_locks import lock_parent
 
 		parent = lock_parent(WORK_ORDER, work_order)
+		RequestService._guard_request(parent)
 		frappe.db.sql(f"select name from `tab{WORK_ORDER}` where name = %s for update", work_order)
 
 		order = frappe.get_doc(WORK_ORDER, work_order, for_update=True)
@@ -3156,6 +3161,7 @@ class RequestExecutionService:
 		from nexgen_msp.utils.request_locks import lock_parent
 
 		parent = lock_parent(WORK_ORDER, work_order)
+		RequestService._guard_request(parent)
 		if parent.status not in LIVE_REQUEST_STATUSES:
 			raise ValidationError("This request is closed to further work.", "INVALID_TRANSITION")
 		return frappe.get_doc(WORK_ORDER, work_order, for_update=True)

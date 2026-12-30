@@ -44,7 +44,8 @@ class RequestedClientUserService:
 
 		from nexgen_msp.utils.request_locks import lock_parent
 
-		lock_parent(DOCTYPE, name)
+		parent = lock_parent(DOCTYPE, name)
+		RequestService._guard_request(parent)
 		frappe.db.get_value(DOCTYPE, name, "name", for_update=True)
 
 		return frappe.get_doc(DOCTYPE, name, for_update=True)
