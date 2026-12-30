@@ -132,7 +132,9 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           set -o pipefail
-          bench --site test_site run-tests --app nexgen_msp --failfast 2>&1 | tee msp-native-tests.log
+          # Retain the complete remaining failure set after the fixture/bootstrap
+          # corrections, rather than stopping at the first module's assertion.
+          bench --site test_site run-tests --app nexgen_msp 2>&1 | tee msp-native-tests.log
       - name: Keep native test evidence
         if: always()
         uses: actions/upload-artifact@v4
