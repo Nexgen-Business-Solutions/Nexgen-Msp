@@ -897,7 +897,7 @@ describe('choosing existing people and machines', () => {
     const retired = await within(picker).findByRole('button', { name: 'Choose ACI-LT-009' });
     expect(retired).toBeDisabled();
     expect(within(picker).getByText('This Device is retired and cannot be selected.')).toBeInTheDocument();
-    expect(within(picker).getByText('ACI-LT-009')).toHaveClass('text-slate-400');
+    expect(within(picker).getByText('ACI-LT-009').closest('p')).toHaveClass('text-slate-400');
 
     const held = within(picker).getByRole('button', { name: 'Choose ACI-LT-005' });
     const heldRow = held.closest('tr') as HTMLElement;
@@ -2261,7 +2261,7 @@ describe('why an action reaches the targets it reaches', () => {
     ];
   };
 
-  it('reads the server count of an action on its button, and no selection copy beside it', async () => {
+  it('explains the difference between selected people and eligible service devices before adding an action', async () => {
     const rows = kakivu();
     scene(
       rows,
@@ -2275,10 +2275,21 @@ describe('why an action reaches the targets it reaches', () => {
     const row = await toActions('NAWAZDDINE (Stolen PC)');
 
     expect(within(row).getByRole('button', { name: 'Add · 22' })).toBeInTheDocument();
-    expect(within(row).queryByText(/people selected/)).not.toBeInTheDocument();
-    expect(within(row).queryByText(/without a linked device/)).not.toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: 'Why only 22?' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(row).getByText('24 people selected · 22 linked devices')).toBeInTheDocument();
+    expect(within(row).getByText(/2 people without a linked device/)).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole('button', { name: 'Add Datto RMM: Why only 22?' }));
+
+    const panel = lastDialog();
+    expect(within(panel).getByText('Eligible devices')).toBeInTheDocument();
+    expect(within(panel).getByText('Firdosh Samnani')).toBeInTheDocument();
+    expect(within(panel).getByText('NAWAZDDINE (Stolen PC)')).toBeInTheDocument();
+    expect(within(panel).getAllByText('Person has no current Device.')).toHaveLength(2);
+    expect(within(panel).getByText('KAK-LT-001 · SN: SN-001')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Done' }));
+    expect(screen.getByText('No action added yet.')).toBeInTheDocument();
+    expect(portal.createRequest).not.toHaveBeenCalled();
+    expect(portal.saveRequestDraft).not.toHaveBeenCalled();
+    expect(portal.updateRequest).not.toHaveBeenCalled();
   });
 
   const toDeviceActions = async (last: string) => {
@@ -2670,7 +2681,7 @@ describe('the services table of the Actions step', () => {
     return (await screen.findByText('Nextcloud')).closest('tr') as HTMLElement;
   };
 
-  it('keeps the actions of a service in one group, without repeated selection or exclusion text', async () => {
+  it('keeps service action buttons together and offers separate eligibility explanations', async () => {
     const row = await open();
     const add = within(row).getByRole('button', { name: 'Add · 11' });
     const info = within(row).getByRole('button', { name: 'View service status for Nextcloud' });
@@ -2681,10 +2692,9 @@ describe('the services table of the Actions step', () => {
       add.parentElement
     );
     expect(within(row).getByRole('button', { name: 'End · 11' })).toBeInTheDocument();
-    expect(within(row).queryByText(/selected/)).not.toBeInTheDocument();
-    expect(within(row).queryByText(/eligible/)).not.toBeInTheDocument();
-    expect(within(row).queryByText(/Why only/)).not.toBeInTheDocument();
-    expect(within(row).queryByText('View exclusions')).not.toBeInTheDocument();
+    expect(within(row).getByText(/person selected|people selected/)).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: /Add Nextcloud:.*eligibility|Add Nextcloud: Why only/ })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: /Suspend Nextcloud:.*eligibility|Suspend Nextcloud: Why only/ })).toBeInTheDocument();
   });
 
   it('keeps the server count on each action', async () => {
