@@ -5,7 +5,6 @@ accounting documents. They are intentionally separate from the offline boundary 
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 from threading import Event, Lock
 from unittest.mock import patch
 
@@ -16,6 +15,7 @@ from nexgen_msp.api.internal.services.billing_service import BillingService
 from nexgen_msp.utils import notifications
 from nexgen_msp.utils.errors import ValidationError as ServiceRefused
 
+from .accounting_fixtures import native_quantity_precision
 from .test_billing_history import BillingHistoryCase
 from .test_billing_operations import CreditCase
 
@@ -270,39 +270,6 @@ class TestAccountingCorrectionIntegration(CreditCase):
 class TestExactCreditRounding(CreditCase):
 	RATE = 100.0
 
-	@contextmanager
-	def native_quantity_precision(self, precision):
-		"""A disposable-site fixture, never an application schema migration."""
-		from frappe.custom.doctype.property_setter.property_setter import make_property_setter
-
-		name = frappe.db.get_value(
-			"Property Setter",
-			{"doc_type": "Sales Invoice Item", "field_name": "qty", "property": "precision"},
-			"name",
-		)
-		previous = frappe.get_doc("Property Setter", name) if name else None
-		old_value = previous.value if previous else None
-		setter = previous or make_property_setter(
-			"Sales Invoice Item", "qty", "precision", str(precision), "Int"
-		)
-		if previous:
-			setter.value = str(precision)
-			setter.save(ignore_permissions=True)
-		frappe.clear_cache(doctype="Sales Invoice Item")
-		frappe.db.commit()
-		try:
-			yield
-		finally:
-			frappe.db.rollback()
-			if previous:
-				setter.reload()
-				setter.value = old_value
-				setter.save(ignore_permissions=True)
-			else:
-				frappe.delete_doc("Property Setter", setter.name, ignore_permissions=True)
-			frappe.clear_cache(doctype="Sales Invoice Item")
-			frappe.db.commit()
-
 	def posted_month(self):
 		self.billed_ahead()
 		# FIFO exercises ERPNext's original-rate ceiling; Moving Average would conceal
@@ -393,7 +360,7 @@ class TestExactCreditRounding(CreditCase):
 	def test_fifo_final_fractional_return_reconciles_quantity_money_and_gl(self):
 		# Six decimal places are an explicit native configuration prerequisite for
 		# this quantity, not a global change MSP is allowed to impose on ERP billing.
-		with self.native_quantity_precision(6):
+		with native_quantity_precision(6):
 			self.check_fifo_fractional_remainder()
 
 	def test_default_native_precision_supports_an_exact_partial_credit(self):
@@ -418,7 +385,7 @@ class TestExactCreditRounding(CreditCase):
 		self.assertEqual(remaining["remaining_amount"], 75)
 
 	def test_unrepresentable_native_quantity_refuses_and_rolls_back(self):
-		with self.native_quantity_precision(3):
+		with native_quantity_precision(3):
 			run, original, _tax = self.posted_month()
 			source = BillingService.creditable_lines(run)["lines"][0]
 			before = frappe.db.count("Sales Invoice", {"customer": self.customer})

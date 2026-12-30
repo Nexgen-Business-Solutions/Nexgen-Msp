@@ -22,6 +22,7 @@ from nexgen_msp.utils import catalogue as msp_catalogue
 from nexgen_msp.utils.errors import ValidationError
 from nexgen_msp.utils.errors import ValidationError as ServiceRefused
 
+from .accounting_fixtures import native_quantity_precision
 from .base import MSPTestCase
 from .test_billing_history import BillingHistoryCase
 from .test_request_execution import ExecutionCase
@@ -2529,11 +2530,11 @@ class TestASmallTopUpIsStillMoney(LedgerCase):
 		self.assertEqual(self.top_ups(after, service), [], "and a posted one has been paid")
 
 
-class TestACreditThatRoundsToNoQuantityStillReturnsMoney(LedgerCase):
-	"""Three decimals of quantity cannot hold a third of a thousandth of a month.
+class TestTinyCreditsPreserveOriginalQuantity(LedgerCase):
+	"""A tiny return keeps its original quantity, rate and accounting row.
 
-	The money is not nothing — a third of a thousandth of a month at a thousand is thirty-
-	three pence — and it may not be written as a charge to get past the rounding.
+	The three tiny native cases explicitly configure six decimal places in a restored
+	test-only scope. An ordinary fractional credit uses the site's configured precision.
 	"""
 
 	RATE = 1000.0
@@ -2575,18 +2576,41 @@ class TestACreditThatRoundsToNoQuantityStillReturnsMoney(LedgerCase):
 			"segments": [{"from": day, "to": day}],
 		}
 
-	def test_the_item_function_writes_a_return_as_minus_one_at_a_positive_rate(self):
+	def test_the_item_function_preserves_the_return_fraction_and_original_rate(self):
 		bucket = {"months": -0.000333}
 
 		item = BillingService._credited_item("ZZTEST-ITEM", 1000.0, 0, bucket, "ZZTEST", "x")
 
-		self.assertEqual((item["qty"], item["rate"]), (-1, 0.33))
+		self.assertEqual((item["qty"], item["rate"]), (-0.000333, 1000.0))
+		self.assertEqual(flt_round(item["qty"] * item["rate"]), -0.33)
+		self.assertEqual(
+			(item["item_code"], item["income_account"], item["uom"]), ("ZZTEST-ITEM", "x", "Month")
+		)
 
-	def test_the_item_function_still_writes_a_charge_as_plus_one(self):
+	def test_the_item_function_preserves_the_charge_fraction_and_original_rate(self):
 		item = BillingService._credited_item("ZZTEST-ITEM", 1000.0, 0, {"months": 0.000333}, "ZZTEST", "x")
 
-		self.assertEqual((item["qty"], item["rate"]), (1, 0.33))
+		self.assertEqual((item["qty"], item["rate"]), (0.000333, 1000.0))
+		self.assertEqual(flt_round(item["qty"] * item["rate"]), 0.33)
+		self.assertEqual(
+			(item["item_code"], item["income_account"], item["uom"]), ("ZZTEST-ITEM", "x", "Month")
+		)
 
+	def assert_original_item(self, document, quantity, rate):
+		original = frappe.get_doc("Sales Invoice", document.return_against)
+		self.assertEqual(len(original.items), 1)
+		self.assertEqual(len(document.items), 1)
+		item, source = document.items[0], original.items[0]
+		self.assertEqual((item.qty, item.rate), (quantity, rate))
+		self.assertEqual(item.sales_invoice_item, source.name)
+		self.assertEqual(item.item_code, source.item_code)
+		self.assertEqual(item.income_account, source.income_account)
+		self.assertEqual(item.cost_center, source.cost_center)
+		self.assertEqual(item.rate, source.rate)
+		self.assertLessEqual(abs(item.qty), source.qty)
+		self.assertLessEqual(abs(item.amount), source.amount)
+
+	@native_quantity_precision(6)
 	def test_a_third_of_a_thousandth_of_a_month_is_a_return_of_thirty_three_pence(self):
 		service, first, start, _end, run = self.charged()
 
@@ -2594,9 +2618,7 @@ class TestACreditThatRoundsToNoQuantityStillReturnsMoney(LedgerCase):
 		row = self.lines_for(note, service)[0]
 
 		self.assertEqual(document.is_return, 1)
-		self.assertEqual(len(document.items), 1)
-		self.assertEqual(document.items[0].qty, -1)
-		self.assertEqual(flt(document.items[0].rate), 0.33)
+		self.assert_original_item(document, -0.000333, 1000.0)
 		self.assertEqual(flt_round(document.items[0].amount), -0.33)
 		self.assertEqual(flt_round(document.grand_total), -0.33)
 		document.validate()
@@ -2614,13 +2636,13 @@ class TestACreditThatRoundsToNoQuantityStillReturnsMoney(LedgerCase):
 		row = self.lines_for(note, service)[0]
 
 		self.assertEqual(document.is_return, 1)
-		self.assertEqual(flt(document.items[0].qty), -0.5)
-		self.assertEqual(flt(document.items[0].rate), 1000.0)
+		self.assert_original_item(document, -0.5, 1000.0)
 		self.assertEqual(flt_round(document.items[0].amount), -500.0)
 		self.assertEqual(flt_round(document.grand_total), -500.0)
 		self.assertAlmostEqual(flt(row.billable_months), -0.5, places=6)
 		self.assertEqual(str(row.covered_from), str(self.day(start, 14)))
 
+	@native_quantity_precision(6)
 	def test_a_credit_with_half_off_gives_back_the_net_money(self):
 		service, first, start, _end, run = self.charged(discount=50)
 
@@ -2629,10 +2651,9 @@ class TestACreditThatRoundsToNoQuantityStillReturnsMoney(LedgerCase):
 		note, document = self.credit(run, first, [self.piece(first, 0.0004, start, 3)])
 		row = self.lines_for(note, service)[0]
 
-		# 0.0004 of a month at five hundred net is twenty pence, which no quantity holds
+		# 0.0004 of a month at five hundred net is twenty pence.
 		self.assertEqual(document.is_return, 1)
-		self.assertEqual(document.items[0].qty, -1)
-		self.assertEqual(flt(document.items[0].rate), 0.2)
+		self.assert_original_item(document, -0.0004, 500.0)
 		self.assertEqual(flt_round(document.items[0].amount), -0.2)
 		self.assertEqual(flt_round(document.grand_total), -0.2)
 		document.validate()
@@ -2645,11 +2666,11 @@ class TestACreditThatRoundsToNoQuantityStillReturnsMoney(LedgerCase):
 
 		_note, document = self.credit(run, first, [self.piece(first, 0.5, start, 3)])
 
-		self.assertEqual(flt(document.items[0].qty), -0.5)
-		self.assertGreaterEqual(flt(document.items[0].rate), 0)
+		self.assert_original_item(document, -0.5, 500.0)
 		self.assertEqual(flt_round(document.items[0].amount), -250.0)
 		self.assertEqual(flt_round(document.grand_total), -250.0)
 
+	@native_quantity_precision(6)
 	def test_a_credit_over_two_stretches_keeps_each_stretch_and_returns_the_sum(self):
 		service, first, start, _end, run = self.charged()
 
@@ -2661,9 +2682,7 @@ class TestACreditThatRoundsToNoQuantityStillReturnsMoney(LedgerCase):
 		rows = self.lines_for(note, service)
 
 		self.assertEqual(document.is_return, 1)
-		self.assertEqual(len(document.items), 1)
-		self.assertEqual(document.items[0].qty, -1)
-		self.assertEqual(flt(document.items[0].rate), 0.3)
+		self.assert_original_item(document, -0.0003, 1000.0)
 		self.assertEqual(flt_round(document.grand_total), -0.3)
 		document.validate()
 		self.assertEqual(len(rows), 2, rows)
