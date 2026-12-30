@@ -303,7 +303,7 @@ class CustomerService:
 		)
 
 		for row in rows:
-			row["label"] = " ".join(filter(None, [row.first_name, row.last_name])) or row.name
+			row["label"] = " ".join(part for part in (row.first_name, row.last_name) if part) or row.name
 			row["has_account"] = bool(row.user)
 
 		return rows

@@ -981,7 +981,7 @@ class NotificationTemplateService:
 			"built_from_locale": content.get("locale"),
 			"from_shipped": bool(content.get("from_shipped")),
 			"context_note": "Rendered with sample values and sent to nobody. A real send "
-			"uses the record's own data.",
+			+ "uses the record's own data.",
 		}
 
 	@staticmethod

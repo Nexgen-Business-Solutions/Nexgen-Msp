@@ -884,7 +884,7 @@ class RequestPresentationService:
 				state = "In stock"
 			else:
 				state = snapshot.get("device_status") or configured.get("current_state")
-		elif state is None:
+		else:
 			state = configured.get("current_state") or ("Not assigned" if code == "service.add" else None)
 
 		relationship = None

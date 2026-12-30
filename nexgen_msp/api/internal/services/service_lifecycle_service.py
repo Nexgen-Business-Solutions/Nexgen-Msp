@@ -931,7 +931,7 @@ class ServiceLifecycleService:
 			"service_item = %(service_item)s",
 			"assignment_scope = %(scope)s",
 			"(operational_status in %(open)s "
-			"or (operational_status = 'Ended' and effective_end_date >= %(on_date)s))",
+			+ "or (operational_status = 'Ended' and effective_end_date >= %(on_date)s))",
 		]
 		if scope in TARGET_FIELD:
 			conditions.append(f"{TARGET_FIELD[scope]} = %(target)s")

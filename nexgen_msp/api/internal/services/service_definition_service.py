@@ -20,9 +20,6 @@ DEFINITION = "MSP Service Definition"
 # lists disagreed the moment a third scope was added, and the catalogue is the one that says
 SCOPES = items.MSP_SCOPES
 
-# the same list for the readiness rule, which is built as SQL text
-_SCOPES_SQL = ", ".join(frappe.db.escape(scope) for scope in SCOPES)
-
 # the compatibility state a catalogue row is in, most blocking first
 STATUS_PRIORITY = (
 	"Stock Item",
@@ -206,12 +203,14 @@ class ServiceDefinitionService:
 	@staticmethod
 	def available_condition(alias="item", definition_alias="msp_def"):
 		"""The readiness rule as SQL, for the screens that list what may be chosen."""
+		# Escaping belongs to the current site's connection, not module import time.
+		scopes_sql = ", ".join(frappe.db.escape(scope) for scope in SCOPES)
 		return f"""
             exists (
                 select 1 from `tab{DEFINITION}` {definition_alias}
                 where {definition_alias}.item = {alias}.name
                   and {definition_alias}.enabled = 1
-                  and ifnull({definition_alias}.service_scope, '') in ({_SCOPES_SQL})
+                  and ifnull({definition_alias}.service_scope, '') in ({scopes_sql})
             )
             and {alias}.disabled = 0
             and {alias}.is_stock_item = 0

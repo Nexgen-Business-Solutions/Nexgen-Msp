@@ -50,8 +50,7 @@ def _card(rows):
 	# here, because this is the line that writes the markup
 	cells = "".join(
 		f'<tr><td style="padding:6px 0;color:#64748b;width:42%;">{frappe.utils.escape_html(str(label))}</td>'
-		f'<td style="padding:6px 0;color:#0f172a;font-weight:600;">'
-		f"{frappe.utils.escape_html(str(value))}</td></tr>"
+		+ f'<td style="padding:6px 0;color:#0f172a;font-weight:600;">{frappe.utils.escape_html(str(value))}</td></tr>'
 		for label, value in rows
 	)
 	return (
@@ -865,22 +864,20 @@ def request_briefing(request):
 	newcomers = frappe.db.count("MSP Requested Client User", {"request": doc.name, "status": "Open"})
 	new_machines = frappe.db.count("MSP Requested Device", {"request": doc.name, "status": "Open"})
 	reach = ", ".join(
-		filter(
-			None,
-			(
-				_plural(len(people), "person", "people") if people else "",
-				_plural(len(machines), "machine", "machines") if machines else "",
-			),
+		part
+		for part in (
+			_plural(len(people), "person", "people") if people else "",
+			_plural(len(machines), "machine", "machines") if machines else "",
 		)
+		if part
 	)
 	to_create = ", ".join(
-		filter(
-			None,
-			(
-				_plural(newcomers, "person", "people") if newcomers else "",
-				_plural(new_machines, "machine", "machines") if new_machines else "",
-			),
+		part
+		for part in (
+			_plural(newcomers, "person", "people") if newcomers else "",
+			_plural(new_machines, "machine", "machines") if new_machines else "",
 		)
+		if part
 	)
 
 	rows = [

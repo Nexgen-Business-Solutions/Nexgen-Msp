@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 
 paths = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
 forbidden = []
-for name in filter(None, paths):
+for name in (value for value in paths if value):
 	path = PurePosixPath(name)
 	if ".auth" in path.parts or ".msp-test-state" in path.parts or path.name == ".journey.json":
 		forbidden.append(name)

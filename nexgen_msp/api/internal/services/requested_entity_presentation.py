@@ -83,7 +83,7 @@ class RequestedEntityPresentation:
 			"requested_work_count": len(work),
 			"relationship_summary": [
 				f"{RequestedEntityPresentation._machine_label(line)}: "
-				f"{RequestedEntityPresentation._holder_before(line) or 'Unassigned'} → {doc.full_name}"
+				+ f"{RequestedEntityPresentation._holder_before(line) or 'Unassigned'} → {doc.full_name}"
 				for line in work
 				if line.requested_holder_requested_client_user == doc.name
 			],

@@ -248,9 +248,11 @@ def preflight():
 	# without its role would leave them with none, so this is where the migration stops
 	if not frappe.db.exists("Role", DESK_ROLE):
 		frappe.throw(
-			f"The role {DESK_ROLE} does not exist on this site, so no rule can carry the"
-			" accounts of other applications to the desk. This framework version does not"
-			" match what the login rules were written for; nothing has been changed."
+			frappe._(
+				"The role {0} does not exist on this site, so no rule can carry the"
+				" accounts of other applications to the desk. This framework version does not"
+				" match what the login rules were written for; nothing has been changed."
+			).format(DESK_ROLE)
 		)
 
 	accounts = frappe.get_all("User", filters={"enabled": 1}, pluck="name")

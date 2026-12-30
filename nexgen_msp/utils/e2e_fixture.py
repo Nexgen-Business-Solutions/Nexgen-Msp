@@ -37,7 +37,7 @@ def test_site_only(fn):
 	@functools.wraps(fn)
 	def guarded(*args, **kwargs):
 		if not frappe.conf.allow_tests:
-			frappe.throw("This fixture only runs on a site that allows tests.")
+			frappe.throw(frappe._("This fixture only runs on a site that allows tests."))
 
 		return fn(*args, **kwargs)
 

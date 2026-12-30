@@ -113,14 +113,12 @@ class AccountingDimensionService:
 	@staticmethod
 	def _configured_defaults():
 		"""What Settings says the invoice should carry, chosen once rather than per run."""
-		settings = frappe.db.get_value(
-			"MSP Invoice Settings", "MSP Invoice Settings", ["default_cost_center"], as_dict=True
-		)
+		cost_center = frappe.db.get_single_value("MSP Invoice Settings", "default_cost_center")
 
-		if not settings or not settings.default_cost_center:
+		if not cost_center:
 			return {}
 
-		return {"cost_center": settings.default_cost_center}
+		return {"cost_center": cost_center}
 
 	@staticmethod
 	def resolve(values=None, company=None):

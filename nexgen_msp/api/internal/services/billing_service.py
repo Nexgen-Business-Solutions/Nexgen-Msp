@@ -1319,7 +1319,7 @@ class BillingService:
 
 		return "\n".join(
 			f"{row.who}: {max(getdate(row.from_date), getdate(period_start))}"
-			f" \u2192 {min(getdate(row.to_date), getdate(period_end)) if row.to_date else getdate(period_end)}"
+			+ f" \u2192 {min(getdate(row.to_date), getdate(period_end)) if row.to_date else getdate(period_end)}"
 			for row in periods
 		)
 
