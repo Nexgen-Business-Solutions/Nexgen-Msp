@@ -318,27 +318,32 @@ class DeviceService:
 		return DeviceService.read_device(device)
 
 	@staticmethod
-	def _pending_operation(device):
+	def _pending_operation(device, customer, internal=True):
 		"""The change already asked for this machine that nobody has carried out yet.
 
-		A machine with a change in flight takes no second one: whoever is looking at it is
-		shown what was asked, by whom it was asked, and where to read it.
+		A private request still blocks a second operation. Its existence is represented
+		by a generic pending marker; only an authorized reader receives its details.
 		"""
 		from nexgen_msp.utils import request_intents
 
+		scope, values = RequestService._history_scope(customer, internal=internal)
+		visible = scope.removeprefix(" where ")
 		row = frappe.db.sql(
 			f"""
             select sr.name as request, sr.status, srl.operation_code, srl.requested_holder,
-                   srl.requested_for_user
+                   srl.requested_for_user,
+                   case when {visible} then 1 else 0 end as details_visible
             from `tabMSP Request Line` srl
             join `tabMSP Request` sr on sr.name = srl.parent
-            where {request_targets.line_of_device_sql("srl", "%(device)s")}
+            where sr.customer = %(customer)s
+              and {request_targets.line_of_device_sql("srl", "%(device)s")}
               and srl.operation_code in %(holder)s
               and sr.status in %(in_flight)s
             order by sr.creation desc
             limit 1
             """,
 			{
+				**values,
 				"device": device,
 				"holder": request_intents.HOLDER_OPERATIONS,
 				"in_flight": request_intents.IN_FLIGHT_STATUSES,
@@ -350,6 +355,18 @@ class DeviceService:
 			return None
 
 		found = row[0]
+
+		if not found.details_visible:
+			return {
+				"request": None,
+				"status": None,
+				"operation_code": None,
+				"label": "A change is pending for this device.",
+				"current_holder": None,
+				"current_holder_name": None,
+				"requested_holder": None,
+				"requested_holder_name": None,
+			}
 
 		def who(client_user):
 			if not client_user:
@@ -498,7 +515,7 @@ class DeviceService:
 			for row in services:
 				row.pop("internal_notes", None)
 
-		pending = DeviceService._pending_operation(device)
+		pending = DeviceService._pending_operation(device, doc.customer, internal=internal)
 
 		reading = {
 			"device": doc,

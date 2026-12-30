@@ -146,6 +146,48 @@ describe('which lifecycle actions a device offers', () => {
   });
 });
 
+describe('a pending operation with restricted request details', () => {
+  it('shows a pending marker without a request link and preserves staff lifecycle actions', async () => {
+    await renderDetail({
+      ...buildDetail('Active'),
+      pending_operation: {
+        request: null,
+        status: null,
+        operation_code: null,
+        label: 'A change is pending for this device.',
+        current_holder: null,
+        current_holder_name: null,
+        requested_holder: null,
+        requested_holder_name: null,
+      },
+    });
+
+    expect(screen.getByText('A change is pending for this device.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View request' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^transfer$/i })).toBeInTheDocument();
+  });
+
+  it('keeps the holder details and request link when the request is visible', async () => {
+    await renderDetail({
+      ...buildDetail('Active'),
+      pending_operation: {
+        request: 'REQ-visible',
+        status: 'Submitted',
+        operation_code: 'device.transfer',
+        label: 'Change holder',
+        current_holder: 'person-current',
+        current_holder_name: 'Current Person',
+        requested_holder: 'person-next',
+        requested_holder_name: 'Next Person',
+      },
+    });
+
+    expect(screen.getByText('Holder change requested: Current Person → Next Person')).toBeInTheDocument();
+    expect(screen.getByText('Request REQ-visible · Submitted')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View request' })).toBeInTheDocument();
+  });
+});
+
 describe('who has held it', () => {
   it('shows the latest holder first', async () => {
     await renderDetail({

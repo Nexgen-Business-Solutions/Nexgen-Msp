@@ -31,7 +31,7 @@ class TestRelatedRequestVisibility(MSPTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
-	def draft(self, user):
+	def draft(self, user, **line_fields):
 		result = self.as_user(
 			user,
 			lambda: PortalService.save_draft(
@@ -45,6 +45,7 @@ class TestRelatedRequestVisibility(MSPTestCase):
 						"managed_device": self.device,
 						"requested_for_user": self.person,
 						"requested_service": self.service,
+						**line_fields,
 					}
 				],
 			),
@@ -80,3 +81,25 @@ class TestRelatedRequestVisibility(MSPTestCase):
 		self.assertIn(request, {row["entity"] for row in portal["activity"] if row["kind"] == "request"})
 		self.assertNotIn(request, {row.name for row in internal["past_requests"]})
 		self.assertNotIn(request, {row["entity"] for row in internal["activity"] if row["kind"] == "request"})
+
+	def test_a_private_pending_operation_keeps_its_block_without_exposing_its_request(self):
+		wanted = self.make_person(self.customer, "Future holder")
+		request = self.draft(
+			self.author,
+			operation_code="device.transfer",
+			requested_holder=wanted,
+			requested_service=None,
+		)
+		frappe.db.set_value("MSP Request", request, "status", "Awaiting Customer Approval")
+		frappe.db.commit()
+		internal = self.as_user(self.tech, lambda: DeviceService.get_device(self.device))
+		portal = self.as_user(self.reader, lambda: PortalService.get_device_detail(self.device))
+		self.assertTrue(internal["pending_operation"])
+		self.assertIsNone(internal["pending_operation"]["request"])
+		self.assertIsNone(internal["pending_operation"]["operation_code"])
+		self.assertIsNone(internal["pending_operation"]["requested_holder"])
+		self.assertIsNone(internal["pending_operation"]["requested_holder_name"])
+		self.assertEqual(portal["pending_operation"]["request"], request)
+		self.assertEqual(portal["pending_operation"]["requested_holder"], wanted)
+		self.assertEqual(internal["customer_operations"], [])
+		self.assertEqual(portal["customer_operations"], [])

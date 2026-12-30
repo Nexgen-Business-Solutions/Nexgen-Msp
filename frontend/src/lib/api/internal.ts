@@ -1075,9 +1075,10 @@ export type DeviceDetail = {
   requests: { name: string; status: string; priority: string; request_type: string; creation: string }[];
   /** a change already asked for this machine that nobody has carried out yet */
   pending_operation: {
-    request: string;
-    status: string;
-    operation_code: string;
+    /** Private pending work still suppresses duplicate requests without disclosing its details. */
+    request: string | null;
+    status: string | null;
+    operation_code: string | null;
     label: string;
     current_holder: string | null;
     current_holder_name: string | null;

@@ -4,10 +4,11 @@ import ast
 import datetime
 import re
 import sqlite3
+import sys
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -45,7 +46,7 @@ class RelatedRequestVisibilityTests(unittest.TestCase):
             create table `tabMSP Request Line` (
                 parent text, managed_device text, requested_device text,
                 client_user text, requested_for_user text, requested_client_user text,
-                requested_for_requested_client_user text
+                requested_for_requested_client_user text, operation_code text, requested_holder text
             );
             create table `tabMSP Requested Client User` (
                 name text, status text, resolved_client_user text
@@ -111,7 +112,7 @@ class RelatedRequestVisibilityTests(unittest.TestCase):
 		self.devices = production_methods(
 			"nexgen_msp/api/internal/services/device_service.py",
 			"DeviceService",
-			{"read_device", "get_device_context"},
+			{"read_device", "get_device_context", "_pending_operation"},
 			{
 				**shared,
 				"assignments": types.SimpleNamespace(
@@ -124,12 +125,16 @@ class RelatedRequestVisibilityTests(unittest.TestCase):
 					available_items=lambda: [], definitions_by_item=lambda names: {}
 				),
 				"operations": types.SimpleNamespace(
-					for_device_state=lambda status: [], offered=lambda rows: []
+					for_device_state=lambda status: ["device.transfer"],
+					get=lambda code: {"customer_requestable": True},
+					offered=lambda rows: [{"code": code} for code in rows],
+					label=lambda code: "Change holder",
 				),
 			},
 		)
 		self.devices.deletion_blockers = lambda device: []
 		self.devices.interface_labels = lambda: []
+		self.pending_operation = self.devices._pending_operation
 		self.devices._pending_operation = lambda *args, **kwargs: None
 		self.people = production_methods(
 			"nexgen_msp/api/internal/services/user_360_service.py",
@@ -167,7 +172,7 @@ class RelatedRequestVisibilityTests(unittest.TestCase):
 		return None
 
 	def sql(self, query, params=None, as_dict=False):
-		if "from `tabMSP Request` sr" not in query:
+		if "`tabMSP Request` sr" not in query:
 			return []
 		values = {}
 
@@ -231,6 +236,62 @@ class RelatedRequestVisibilityTests(unittest.TestCase):
 		self.assertEqual(
 			{row["entity"] for row in reading["recent_activity"]}, {"sent", "refused", "dispute", "finished"}
 		)
+
+	def pending_reading(self, internal):
+		from nexgen_msp import utils
+
+		self.connection.execute(
+			"update `tabMSP Request Line` set operation_code = 'device.transfer', "
+			"requested_for_user = 'current-holder', requested_holder = 'future-holder' where parent = 'awaiting'"
+		)
+		intents = types.ModuleType("nexgen_msp.utils.request_intents")
+		tree = ast.parse((ROOT / "nexgen_msp/utils/request_intents.py").read_text())
+		for node in tree.body:
+			if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+				name = node.targets[0].id
+				if name in {"HOLDER_OPERATIONS", "IN_FLIGHT_STATUSES"}:
+					setattr(intents, name, ast.literal_eval(node.value))
+		self.devices._pending_operation = self.pending_operation
+		with (
+			patch.object(utils, "request_intents", intents, create=True),
+			patch.dict(sys.modules, {"nexgen_msp.utils.request_intents": intents}),
+		):
+			return self.devices.read_device("device", internal=internal)
+
+	def test_private_pending_operation_is_redacted_but_still_blocks_another_request(self):
+		self.roles = ["MSP Technician"]
+		self.frappe.session["user"] = "tech"
+		reading = self.pending_reading(internal=True)
+		pending = reading["pending_operation"]
+		self.assertTrue(pending)
+		self.assertIsNone(pending["request"])
+		for field in (
+			"status",
+			"operation_code",
+			"current_holder",
+			"current_holder_name",
+			"requested_holder",
+			"requested_holder_name",
+		):
+			self.assertIsNone(pending[field], field)
+		self.assertEqual(reading["customer_operations"], [])
+
+	def test_customer_can_read_its_pending_approval_and_duplicate_suppression_remains(self):
+		reading = self.pending_reading(internal=False)
+		pending = reading["pending_operation"]
+		self.assertEqual(pending["request"], "awaiting")
+		self.assertEqual(pending["operation_code"], "device.transfer")
+		self.assertEqual(pending["requested_holder"], "future-holder")
+		self.assertEqual(reading["customer_operations"], [])
+
+	def test_staff_can_read_a_submitted_pending_operation(self):
+		self.roles = ["MSP Technician"]
+		self.frappe.session["user"] = "tech"
+		self.connection.execute("update `tabMSP Request` set status = 'Submitted' where name = 'awaiting'")
+		reading = self.pending_reading(internal=True)
+		self.assertEqual(reading["pending_operation"]["request"], "awaiting")
+		self.assertEqual(reading["pending_operation"]["requested_holder"], "future-holder")
+		self.assertEqual(reading["customer_operations"], [])
 
 
 if __name__ == "__main__":

@@ -638,28 +638,35 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
         {pending && (
           <Panel title="Pending request">
             <div className="px-5 pb-5">
-              <p className="text-sm text-slate-700">
-                {pending.operation_code === 'device.transfer' &&
-                  `Holder change requested: ${
-                    pending.current_holder_name || 'Unassigned'
-                  } → ${pending.requested_holder_name || 'Unassigned'}`}
-                {pending.operation_code === 'device.assign' &&
-                  `Assignment requested: Unassigned → ${
-                    pending.requested_holder_name || 'Unassigned'
-                  }`}
-                {pending.operation_code === 'device.repossess' &&
-                  `Return to stock requested for ${pending.current_holder_name || 'Unassigned'}`}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Request {pending.request} · {pending.status}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate(`/msp/requests/${pending.request}`)}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-              >
-                View request
-              </button>
+              {!pending.request && (
+                <p className="text-sm text-slate-700">A change is pending for this device.</p>
+              )}
+              {pending.request && (
+                <>
+                  <p className="text-sm text-slate-700">
+                    {pending.operation_code === 'device.transfer' &&
+                      `Holder change requested: ${
+                        pending.current_holder_name || 'Unassigned'
+                      } → ${pending.requested_holder_name || 'Unassigned'}`}
+                    {pending.operation_code === 'device.assign' &&
+                      `Assignment requested: Unassigned → ${
+                        pending.requested_holder_name || 'Unassigned'
+                      }`}
+                    {pending.operation_code === 'device.repossess' &&
+                      `Return to stock requested for ${pending.current_holder_name || 'Unassigned'}`}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Request {pending.request} · {pending.status}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/msp/requests/${pending.request}`)}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                  >
+                    View request
+                  </button>
+                </>
+              )}
             </div>
           </Panel>
         )}
