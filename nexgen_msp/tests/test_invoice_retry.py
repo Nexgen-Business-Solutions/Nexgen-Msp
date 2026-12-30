@@ -75,16 +75,14 @@ class TestOneRunMakesOneInvoice(RetryCase):
             len(frappe.get_doc("MSP Billing Run", run).lines), 3, "three lines, one invoice"
         )
 
-    def test_posting_twice_is_refused_rather_than_doubled(self):
+    def test_posting_twice_returns_the_same_posted_invoice(self):
         run, _, _ = self.run_of("RETRYB")
 
         BillingService.finalise(run)
         BillingService.submit_invoice(name=run, notify=0)
 
-        with self.assertRaises(ServiceRefused) as refusal:
-            BillingService.submit_invoice(name=run, notify=0)
-
-        self.assertIn("already submitted", str(refusal.exception))
+        again = BillingService.submit_invoice(name=run, notify=0)
+        self.assertTrue(again["invoice_submitted"])
         self.assertEqual(len(self.invoices()), 1)
 
 
@@ -126,6 +124,10 @@ class TestWhenPostingFails(RetryCase):
         """Not every refusal is about a date: whatever ERPNext says has to reach the screen."""
         run, _, _ = self.run_of("RETRYE")
         BillingService.finalise(run)
+        invoice = frappe.db.get_value("MSP Billing Run", run, "sales_invoice")
+        frappe.db.set_value("Sales Invoice", invoice, {"payment_terms_template": None, "due_date": None})
+        frappe.db.delete("Payment Schedule", {"parent": invoice, "parenttype": "Sales Invoice"})
+        frappe.db.commit()
 
         with patch.object(
             BillingService,

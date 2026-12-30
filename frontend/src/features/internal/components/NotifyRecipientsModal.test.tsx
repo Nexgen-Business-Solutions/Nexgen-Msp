@@ -1,259 +1,146 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as internal from '@/lib/api/internal';
 import NotifyRecipientsModal from './NotifyRecipientsModal';
 
 vi.mock('@/lib/api/internal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/internal')>();
-  return { ...actual, getInvoiceRecipients: vi.fn(), getInvoiceEmailRecipients: vi.fn() };
+  return { ...actual, getInvoiceRecipients: vi.fn(), getInvoiceEmailRecipients: vi.fn(), downloadInvoiceEmailPdf: vi.fn() };
 });
-
 const recipients = (overrides: Record<string, unknown> = {}) => ({
-  customer: 'Kakivu',
-  billing_contact: {
-    contact: 'Accounts Payable-Kakivu',
-    full_name: 'Accounts Payable',
-    email: 'pay@kakivu.test',
-    refusal: null,
-  },
-  portal_users: [
-    { user: 'marwa@kakivu.test', email: 'marwa@kakivu.test', full_name: 'Marwa Hasno' },
-    { user: 'raghib@kakivu.test', email: 'raghib@kakivu.test', full_name: 'Ragheb Hareb' },
-  ],
+  customer: 'Customer A',
+  billing_contact: { contact: 'Accounts', full_name: 'Accounts Payable', email: 'accounts@example.test', refusal: null },
+  portal_users: [{ user: 'portal@example.test', email: 'portal@example.test', full_name: 'Portal User' }],
   ...overrides,
 });
-
-const confirm = vi.fn();
-
-const show = () =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <NotifyRecipientsModal
-        open
-        run="BR-2026-10-165"
-        confirmLabel="Submit invoice"
-        onCancel={() => {}}
-        onConfirm={confirm}
-      />
-    </QueryClientProvider>
-  );
-
-beforeEach(() => {
-  confirm.mockClear();
-  vi.mocked(internal.getInvoiceRecipients).mockResolvedValue(recipients() as never);
+const invoice = (overrides: Record<string, unknown> = {}) => ({
+  ...recipients(), invoice: 'INV-1', customer_name: 'Customer A', posting_date: '2026-09-30',
+  period: 'September 2026', currency: 'USD', grand_total: 167, is_return: false, status: 'Unpaid',
+  pdf: { filename: 'Invoice-INV-1.pdf', print_format: 'Nexgen MSP Invoice' }, attempts: [],
+  subject: 'Invoice INV-1', message: 'Your invoice is ready.\nTotal: USD 167.00', ...overrides,
 });
-
+const confirm = vi.fn();
+const show = (manual = false, props: Record<string, unknown> = {}) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <NotifyRecipientsModal open {...(manual ? { invoice: 'INV-1', requireRecipient: true } : { run: 'RUN-1' })}
+      confirmLabel={manual ? 'Send invoice' : 'Submit invoice'} onCancel={() => {}} onConfirm={confirm} {...props} />
+  </QueryClientProvider>
+);
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(internal.getInvoiceRecipients).mockResolvedValue(recipients() as never);
+  vi.mocked(internal.getInvoiceEmailRecipients).mockResolvedValue(invoice() as never);
+});
 afterEach(cleanup);
 
-describe('choosing who is told about an invoice', () => {
-  it('ticks the billing contact and nobody else to begin with', async () => {
+describe('automatic posting notice', () => {
+  it('offers only the accounting contact even when portal accounts exist', async () => {
     show();
-
     expect(await screen.findByText('Accounts Payable')).toBeInTheDocument();
-    const boxes = screen.getAllByRole('checkbox');
-    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false, false]);
-  });
-
-  it('sends the contact alone when nothing else is ticked', async () => {
-    show();
-    fireEvent.click(await screen.findByRole('button', { name: 'Submit invoice' }));
-
-    expect(confirm).toHaveBeenCalledWith(['pay@kakivu.test']);
-  });
-
-  it('adds the portal accounts that were ticked', async () => {
-    show();
-    await screen.findByText('Marwa Hasno');
-
-    fireEvent.click(screen.getAllByRole('checkbox')[1]);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    expect(screen.queryByText('Portal User')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Submit invoice' }));
-
-    expect(confirm).toHaveBeenCalledWith(['pay@kakivu.test', 'marwa@kakivu.test']);
+    expect(confirm).toHaveBeenCalledWith(['accounts@example.test']);
   });
-
-  it('lets the contact be unticked, leaving the copies as the recipients', async () => {
+  it('allows posting with an explicit skipped notice', async () => {
     show();
-    await screen.findByText('Marwa Hasno');
-
-    fireEvent.click(screen.getAllByRole('checkbox')[2]);
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Submit invoice' }));
-
-    expect(confirm).toHaveBeenCalledWith(['raghib@kakivu.test']);
-  });
-
-  it('says plainly when nobody is ticked at all', async () => {
-    show();
-    await screen.findByText('Accounts Payable');
-
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
-
-    expect(
-      screen.getByText(/Nobody is ticked, so no notice goes out/)
-    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Submit invoice without telling anyone' }));
     expect(confirm).toHaveBeenCalledWith([]);
   });
-
-  it('says why nobody can be written to when no contact is named', async () => {
-    vi.mocked(internal.getInvoiceRecipients).mockResolvedValue(
-      recipients({
-        billing_contact: {
-          contact: null,
-          full_name: null,
-          email: null,
-          refusal: 'Kakivu has no billing contact: no invoice notice was sent.',
-        },
-      }) as never
-    );
+  it('has no portal fallback when the accounting contact is missing', async () => {
+    vi.mocked(internal.getInvoiceRecipients).mockResolvedValue(recipients({ billing_contact: { email: null, refusal: 'No accounting contact.' } }) as never);
     show();
-
-    expect(await screen.findByText(/has no billing contact/)).toBeInTheDocument();
-    const boxes = screen.getAllByRole('checkbox');
-    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([false, false]);
+    expect(await screen.findByText(/Posting will skip the notice/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('Portal User')).not.toBeInTheDocument();
   });
-
-  it('offers nobody to copy when the company has no portal account', async () => {
-    vi.mocked(internal.getInvoiceRecipients).mockResolvedValue(
-      recipients({ portal_users: [] }) as never
-    );
+  it('keeps submission disabled when recipients fail to load', async () => {
+    vi.mocked(internal.getInvoiceRecipients).mockRejectedValue(new Error('Recipients unavailable'));
     show();
-
-    expect(
-      await screen.findByText('This company has no portal account to copy.')
-    ).toBeInTheDocument();
-  });
-
-  it('asks the server for this run', async () => {
-    show();
-
-    await waitFor(() =>
-      expect(vi.mocked(internal.getInvoiceRecipients).mock.calls[0][0]).toBe('BR-2026-10-165')
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Recipients unavailable');
+    expect(screen.getByRole('button', { name: /Submit invoice/ })).toBeDisabled();
+    expect(confirm).not.toHaveBeenCalled();
   });
 });
 
-const invoiceRecipients = (overrides: Record<string, unknown> = {}) => ({
-  ...recipients(),
-  invoice: 'ACC-SINV-2026-00042',
-  customer_name: 'Kakivu Mousse USD',
-  posting_date: '2026-09-30',
-  period: 'September 2026',
-  currency: 'XAF',
-  grand_total: 155520,
-  is_return: false,
-  status: 'Unpaid',
-  pdf: { filename: 'Invoice-ACC-SINV-2026-00042.pdf', print_format: 'Nexgen MSP Invoice' },
-  attempts: [],
-  ...overrides,
-});
-
-const showInvoice = () =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <NotifyRecipientsModal
-        open
-        invoice="ACC-SINV-2026-00042"
-        confirmLabel="Send invoice"
-        title="Send this invoice"
-        requireRecipient
-        onCancel={() => {}}
-        onConfirm={confirm}
-      />
-    </QueryClientProvider>
-  );
-
-describe('the same choice, on an invoice that needs no run', () => {
-  beforeEach(() => {
-    vi.mocked(internal.getInvoiceEmailRecipients).mockResolvedValue(invoiceRecipients() as never);
-  });
-
-  it('says which document leaves, what is attached, and opens on the contact', async () => {
-    showInvoice();
-
-    expect(await screen.findByText('ACC-SINV-2026-00042')).toBeInTheDocument();
-    expect(screen.getByText(/Kakivu Mousse USD · September 2026/)).toBeInTheDocument();
-    expect(screen.getByText('Invoice-ACC-SINV-2026-00042.pdf')).toBeInTheDocument();
-    expect(screen.getByText('Accounts Payable')).toBeInTheDocument();
-
-    const boxes = screen.getAllByRole('checkbox');
-    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false, false]);
-  });
-
-  it('sends the addresses that were offered, the chosen ones alone', async () => {
-    showInvoice();
-    await screen.findByText('Marwa Hasno');
-
-    fireEvent.click(screen.getAllByRole('checkbox')[1]);
+describe('manual invoice composer', () => {
+  it('requires review before any send and carries typed To/CC and edited content', async () => {
+    show(true);
+    const to = await screen.findByLabelText('To');
+    fireEvent.change(to, { target: { value: 'new@example.test, NEW@example.test' } });
+    fireEvent.change(screen.getByLabelText('CC'), { target: { value: 'new@example.test; copy@example.test; COPY@example.test' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Reviewed September invoice' } });
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Hello accounts,\nPlease see the attached invoice.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review email' }));
+    expect(confirm).not.toHaveBeenCalled();
+    const review = screen.getByRole('region', { name: 'Email review' });
+    expect(within(review).getByText('new@example.test')).toBeInTheDocument();
+    expect(within(review).getByText('copy@example.test')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send invoice' }));
-
-    expect(confirm).toHaveBeenCalledWith(['pay@kakivu.test', 'marwa@kakivu.test']);
+    expect(confirm).toHaveBeenCalledWith(['new@example.test'], {
+      to: ['new@example.test'], cc: ['copy@example.test'], subject: 'Reviewed September invoice',
+      message: 'Hello accounts,\nPlease see the attached invoice.',
+    });
   });
-
-  it('never sends an invoice to nobody', async () => {
-    showInvoice();
-    await screen.findByText('Accounts Payable');
-
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
-
-    expect(screen.getByRole('button', { name: 'Send invoice' })).toBeDisabled();
+  it('allows an explicit recipient without a saved accountant or portal account', async () => {
+    vi.mocked(internal.getInvoiceEmailRecipients).mockResolvedValue(invoice({ billing_contact: { email: null }, portal_users: [] }) as never);
+    show(true);
+    fireEvent.change(await screen.findByLabelText('To'), { target: { value: 'external@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review email' }));
+    expect(screen.getByRole('button', { name: 'Send invoice' })).toBeEnabled();
   });
-
-  it('holds the button while the send is in flight', async () => {
-    render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <NotifyRecipientsModal
-          open
-          invoice="ACC-SINV-2026-00042"
-          confirmLabel="Send invoice"
-          requireRecipient
-          busy
-          onCancel={() => {}}
-          onConfirm={confirm}
-        />
-      </QueryClientProvider>
-    );
-
+  it.each(['not-an-address', 'a@example.test\rBcc: leak@example.test'])('refuses invalid address %s', async (address) => {
+    show(true);
+    fireEvent.change(await screen.findByLabelText('To'), { target: { value: address } });
+    expect(screen.getByRole('button', { name: 'Review email' })).toBeDisabled();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+  it('refuses an empty To even with CC', async () => {
+    show(true);
+    fireEvent.change(await screen.findByLabelText('To'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('CC'), { target: { value: 'copy@example.test' } });
+    expect(screen.getByRole('button', { name: 'Review email' })).toBeDisabled();
+  });
+  it('requires another review after editing the reviewed message', async () => {
+    show(true);
+    await screen.findByLabelText('To');
+    fireEvent.click(screen.getByRole('button', { name: 'Review email' }));
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Changed content' } });
+    expect(screen.queryByRole('button', { name: 'Send invoice' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review email' })).toBeEnabled();
+  });
+  it('offers the actual invoice PDF separately for review', async () => {
+    show(true);
+    fireEvent.click(await screen.findByRole('button', { name: /Review attached PDF/ }));
+    expect(internal.downloadInvoiceEmailPdf).toHaveBeenCalledWith('INV-1');
+  });
+  it('shows an actionable PDF failure without clearing recipient edits', async () => {
+    vi.mocked(internal.downloadInvoiceEmailPdf).mockRejectedValue(new Error('PDF renderer unavailable'));
+    show(true);
+    fireEvent.change(await screen.findByLabelText('To'), { target: { value: 'new@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: /Review attached PDF/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('PDF renderer unavailable');
+    expect(screen.getByLabelText('To')).toHaveValue('new@example.test');
+  });
+  it('shows exact previous channels and failures', async () => {
+    vi.mocked(internal.getInvoiceEmailRecipients).mockResolvedValue(invoice({ attempts: [{ invoice: 'INV-1', request_id: 'attempt-1', state: 'Failed', to: ['new@example.test'], cc: ['copy@example.test'], on: '2026-09-30', by: 'Admin', error: 'Mail unavailable' }] }) as never);
+    show(true);
+    const history = await screen.findByRole('region', { name: 'Previous sends' });
+    expect(within(history).getByText('Failed')).toBeInTheDocument();
+    expect(within(history).getByText('copy@example.test')).toBeInTheDocument();
+    expect(within(history).getByText('Mail unavailable')).toBeInTheDocument();
+  });
+  it('keeps the send disabled during an in-flight request', async () => {
+    show(true, { busy: true });
     expect(await screen.findByRole('button', { name: 'Sending…' })).toBeDisabled();
   });
-
-  it('shows what was sent before and what became of it', async () => {
-    vi.mocked(internal.getInvoiceEmailRecipients).mockResolvedValue(
-      invoiceRecipients({
-        attempts: [
-          {
-            invoice: 'ACC-SINV-2026-00042',
-            attempt: 'EQ-0000',
-            request_id: 'older',
-            state: 'Sent',
-            to: ['pay@kakivu.test'],
-            cc: [],
-            by: 'admin@example.invalid',
-            on: '2026-10-01 09:00:00',
-          },
-        ],
-      }) as never
-    );
-    showInvoice();
-
-    expect(await screen.findByText('Previous sends')).toBeInTheDocument();
-    expect(screen.getByText('Sent')).toBeInTheDocument();
-  });
-
-  it('asks the server for this invoice', async () => {
-    showInvoice();
-
-    await waitFor(() =>
-      expect(vi.mocked(internal.getInvoiceEmailRecipients).mock.calls[0][0]).toBe(
-        'ACC-SINV-2026-00042'
-      )
-    );
+  it('protects invoice identity and customer names from translation', async () => {
+    show(true);
+    expect((await screen.findByText('INV-1')).closest('[translate="no"]')).toBeTruthy();
+    expect(screen.getByText('Customer A').closest('[translate="no"]')).toBeTruthy();
+    await waitFor(() => expect(internal.getInvoiceEmailRecipients).toHaveBeenCalled());
   });
 });

@@ -491,8 +491,8 @@ RULES = {
             "Billing",
             "MSP Invoice Issued",
             "billing_contact",
-            "invoice_email_service.send",
-            copies=CUSTOMER_SOURCES,
+            "billing_service.submit_invoice",
+            copies=(),
         ),
         _event(
             "invoice_disputed",

@@ -449,7 +449,7 @@ class TestTheQuarterAfterwards(AdvanceCase):
 def flt_round(value):
     from frappe.utils import flt
 
-    return flt(value, 2)
+    return flt(value, 6)
 
 
 class TestACustomerBilledBeforeThisApplication(AdvanceCase):

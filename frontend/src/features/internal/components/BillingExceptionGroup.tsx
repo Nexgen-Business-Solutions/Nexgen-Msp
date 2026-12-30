@@ -1,4 +1,5 @@
 import React from 'react';
+import BusinessText from '@/shared/components/BusinessText';
 import { AlertCircle, Laptop, TriangleAlert, UserRound, X } from 'lucide-react';
 import type { BillingRunLine } from '@/lib/api/internal';
 import { useRemoveFromBillingRun } from '../hooks/useBilling';
@@ -62,23 +63,23 @@ const BillingExceptionGroup: React.FC<Props> = ({ run, lines, canEdit }) => {
             <div className="mt-2 space-y-2">
               {rows.map((line) => (
                 <div
-                  key={line.line ?? line.service_assignment}
+                  key={line.segment_id || line.line || `${line.service_assignment}-${line.idx}`}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">{line.service_name}</p>
+                    <p className="text-sm font-semibold text-slate-900"><BusinessText>{line.service_name}</BusinessText></p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
                       {line.user_name && (
                         <span className="inline-flex items-center gap-1">
                           <UserRound size={11} className="text-slate-400" />
-                          {line.user_name}
+                          <BusinessText>{line.user_name}</BusinessText>
                           {line.department ? ` · ${line.department}` : ''}
                         </span>
                       )}
                       {line.hostname && (
                         <span className="inline-flex items-center gap-1">
                           <Laptop size={11} className="text-slate-400" />
-                          {line.hostname}
+                          <BusinessText>{line.hostname}</BusinessText>
                           {line.serial_number ? ` · ${line.serial_number}` : ''}
                         </span>
                       )}

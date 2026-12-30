@@ -1,8 +1,8 @@
 """Sending an invoice that already exists, by hand.
 
 Issue #23. The document is read and mailed; it is never drawn again. What is tested here is
-who may do it, that the addresses offered are the billing run's own choice and no address
-may be invented, what is attached, and that the invoice and the ledger behind it come out
+who may do it, that legacy selections remain bounded while explicit manual channels are
+validated and reviewed, what is attached, and that the invoice and the ledger behind it come out
 of the operation exactly as they went in.
 """
 
@@ -301,35 +301,33 @@ class TestWhatIsSent(InvoiceMailCase):
 class TestWhenTheQueueItselfFails(InvoiceMailCase):
     def setUp(self):
         super().setUp()
-        self.real_send = notifications.send
-        notifications.send = lambda *args, **kwargs: False
+        self.real_send = notifications.hand_to_queue
+        notifications.hand_to_queue = lambda *args, **kwargs: False
 
     def tearDown(self):
-        notifications.send = self.real_send
+        notifications.hand_to_queue = self.real_send
         super().tearDown()
 
-    def test_a_mail_that_could_not_be_queued_is_said_so_and_left_untraced(self):
+    def test_a_mail_that_could_not_be_queued_is_recorded_as_failed(self):
         name = self.posted_invoice()
         address = self.accountant()
 
-        with self.assertRaisesRegex(ServiceRefused, "could not be queued"):
-            InvoiceEmailService.send(name=name, recipients=[address], request_id="broken")
-
+        attempt = InvoiceEmailService.send(name=name, recipients=[address], request_id="broken")
+        self.assertEqual(attempt["state"], "Failed")
         self.assertEqual(self.queued_for(name), [])
-        self.assertEqual(
-            InvoiceEmailService.history(name)["attempts"],
-            [],
-            "a send that never left is not written down as one that did",
-        )
+        history = InvoiceEmailService.history(name)["attempts"]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["state"], "Failed")
+        self.assertEqual(history[0]["to"], [address])
 
     def test_the_same_invoice_can_be_sent_again_once_the_queue_works(self):
         name = self.posted_invoice()
         address = self.accountant()
 
-        with self.assertRaises(ServiceRefused):
-            InvoiceEmailService.send(name=name, recipients=[address], request_id="broken")
+        failed = InvoiceEmailService.send(name=name, recipients=[address], request_id="broken")
+        self.assertEqual(failed["state"], "Failed")
 
-        notifications.send = self.real_send
+        notifications.hand_to_queue = self.real_send
         attempt = InvoiceEmailService.send(
             name=name, recipients=[address], request_id="retried"
         )
@@ -425,3 +423,25 @@ class TestWhichAttemptIsBeingReplayed(InvoiceMailCase):
             "another request that merely starts the same is not",
         )
 
+
+
+class TestReviewedManualInvoiceSend(InvoiceMailCase):
+    def test_typed_to_cc_and_content_are_queued_without_changing_the_customer(self):
+        name = self.posted_invoice(total=167)
+        before = frappe.db.get_value("Customer", self.customer, "msp_billing_contact")
+        result = InvoiceEmailService.send(
+            name=name, request_id="reviewed-manual", to=["new@example.invalid", "NEW@example.invalid"],
+            cc=["copy@example.invalid", "new@example.invalid"], subject="Reviewed invoice",
+            message="Please review the attached invoice.",
+        )
+        self.assertEqual(result["state"], "Queued")
+        self.assertEqual(result["to"], ["new@example.invalid"])
+        self.assertEqual(result["cc"], ["copy@example.invalid"])
+        queue = self.queued_for(name)
+        self.assertEqual(len(queue), 1)
+        self.assertIn("Reviewed invoice", queue[0]["message"])
+        self.assertIn(f"Invoice-{name}.pdf", queue[0]["message"])
+        self.assertEqual(frappe.db.get_value("Customer", self.customer, "msp_billing_contact"), before)
+        stored = InvoiceEmailService.history(name)["attempts"]
+        self.assertEqual(stored[0]["cc"], ["copy@example.invalid"])
+        self.assertEqual(stored[0]["subject"], "Reviewed invoice")

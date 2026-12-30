@@ -122,9 +122,8 @@ class TestWhatMayBeConfigured(PolicyCase):
                     "assigned_technician", registry.copy_sources(rule_key)
                 )
 
-    def test_an_invoice_notice_cannot_be_copied_to_a_requests_audience(self):
-        self.assertNotIn("approvers", registry.copy_sources("invoice_issued"))
-        self.assertIn("billing_contact", registry.copy_sources("invoice_issued"))
+    def test_an_automatic_invoice_notice_has_no_configurable_copies(self):
+        self.assertEqual(registry.copy_sources("invoice_issued"), ())
 
     def test_a_notification_raised_without_a_record_offers_only_our_own_team(self):
         self.assertEqual(registry.copy_sources("authority_gap"), ("internal",))

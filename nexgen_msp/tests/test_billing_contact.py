@@ -255,7 +255,7 @@ class TestChoosingWhoIsTold(BillingContactCase):
         self.assertEqual(to, [self.pay])
         self.assertEqual(copies, [])
 
-    def test_the_others_chosen_are_copied_once_it_is_allowed(self):
+    def test_legacy_cc_setting_cannot_expand_an_automatic_notice(self):
         account = self.make_account(
             "customer", "MSP Customer Manager", customer=self.mine, suffix=f"cc2b{self.tag}"
         )
@@ -270,17 +270,17 @@ class TestChoosingWhoIsTold(BillingContactCase):
         to, copies = BillingService._chosen_recipients(self.mine, [self.pay, account])
 
         self.assertEqual(to, [self.pay])
-        self.assertEqual(copies, [account])
+        self.assertEqual(copies, [])
 
-    def test_with_the_contact_unticked_the_rest_are_written_to_directly(self):
-        """A copy with nobody to copy is simply the recipient."""
+    def test_portal_only_selection_skips_the_automatic_notice(self):
+        """Only the designated accounting contact can receive a post-run notice."""
         account = self.make_account(
             "customer", "MSP Customer Manager", customer=self.mine, suffix=f"cc3{self.tag}"
         )
 
         to, copies = BillingService._chosen_recipients(self.mine, [account])
 
-        self.assertEqual(to, [account])
+        self.assertEqual(to, [])
         self.assertEqual(copies, [])
 
     def test_nobody_chosen_writes_to_nobody(self):

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Mail } from 'lucide-react';
+import BusinessText from '@/shared/components/BusinessText';
 import { salesInvoiceDeskUrl } from '@/lib/api/internal';
 import { useSalesInvoice, useSendInvoiceEmail } from '../hooks/useBilling';
 import { useMspContracts } from '../hooks/useMspContracts';
@@ -55,6 +56,7 @@ export default function SalesInvoiceDetail() {
   // the one email this page sends, carried by the id that makes a double click one send
   const [attempt, setAttempt] = useState('');
   const [queued, setQueued] = useState<string | null>(null);
+  const [mailError, setMailError] = useState<string | null>(null);
   const sending = useSendInvoiceEmail();
   const contracts = useMspContracts(reconciling ? {} : { status: '__none__' });
 
@@ -95,12 +97,12 @@ export default function SalesInvoiceDetail() {
         <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-lg font-bold tracking-tight text-slate-900">{data.name}</h1>
+              <h1 className="text-lg font-bold tracking-tight text-slate-900"><BusinessText>{data.name}</BusinessText></h1>
               <Pill tone={statusTone(data.status)}>{data.status}</Pill>
               {data.is_return && <Pill tone="purple">Credit / Return</Pill>}
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Sales Invoice · {data.customer_name || data.customer}
+              Sales Invoice · <BusinessText>{data.customer_name || data.customer}</BusinessText>
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -111,8 +113,9 @@ export default function SalesInvoiceDetail() {
                 type="button"
                 onClick={() => {
                   setQueued(null);
+                  setMailError(null);
                   sending.reset();
-                  setAttempt(`${data.name}-${Date.now()}`);
+                  setAttempt(crypto.randomUUID());
                   setMailing(true);
                 }}
                 className={btn}
@@ -200,8 +203,8 @@ export default function SalesInvoiceDetail() {
                     key={`${item.item_code}-${index}`}
                     className="border-b border-slate-100 last:border-0"
                   >
-                    <Td className="font-bold text-slate-800">{item.item_code}</Td>
-                    <Td className="max-w-[22rem] whitespace-normal">{item.description || '—'}</Td>
+                    <Td className="font-bold text-slate-800"><BusinessText>{item.item_code}</BusinessText></Td>
+                    <Td className="max-w-[22rem] whitespace-normal"><BusinessText>{item.description || '—'}</BusinessText></Td>
                     <Td align="right" className="tabular-nums">
                       {item.qty} {item.uom ?? ''}
                     </Td>
@@ -341,25 +344,28 @@ export default function SalesInvoiceDetail() {
         open={mailing}
         invoice={data.name}
         title="Send this invoice"
-        subtitle="The billing contact is written to; anyone else chosen is copied."
+        subtitle="Review the exact recipients, subject, message and invoice PDF before sending."
         confirmLabel="Send invoice"
         requireRecipient
-        busy={sending.isPending}
+        busy={sending.isLoading}
         result={queued}
-        error={sending.error instanceof Error ? sending.error.message : null}
+        error={mailError || (sending.error instanceof Error ? sending.error.message : null)}
         onCancel={() => setMailing(false)}
-        onConfirm={async (recipients) => {
+        onConfirm={async (_recipients, draft) => {
+          if (!draft) return;
           setQueued(null);
-          const sent = await sending.mutateAsync({
-            name: data.name,
-            recipients,
-            request_id: attempt,
-          });
-          setQueued(
-            `Queued for sending to ${sent.to.join(', ')}${
-              sent.cc.length ? `, copied to ${sent.cc.join(', ')}` : ''
-            }. The email queue says when it has gone out.`
-          );
+          setMailError(null);
+          try {
+            const sent = await sending.mutateAsync({ name: data.name, ...draft, request_id: attempt });
+            if (sent.state === 'Failed') {
+              setMailError(sent.error || 'This email could not be queued. Review and retry.');
+              setAttempt(crypto.randomUUID());
+              return;
+            }
+            setQueued(`${sent.state} for ${sent.to.join(', ')}${sent.cc.length ? `, copied to ${sent.cc.join(', ')}` : ''}. Delivery status is shown in Previous sends.`);
+          } catch {
+            // An interrupted response reuses the same request ID on retry.
+          }
         }}
       />
     </div>

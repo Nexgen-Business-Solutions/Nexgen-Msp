@@ -1394,6 +1394,8 @@ export type BillingRunRow = {
 };
 
 export type BillingRunLine = {
+  /** Stable pricing/coverage identity across revalidation. */
+  segment_id?: string;
   idx: number;
   service_assignment: string;
   service_item: string;
@@ -1488,6 +1490,14 @@ export type BillingRunDetail = {
   sales_invoice: string | null;
   invoice_status: string | null;
   invoice_submitted: boolean;
+  notification?: {
+    state: 'Queued' | 'Sent' | 'Skipped' | 'Failed';
+    invoice: string;
+    to: string[];
+    cc: string[];
+    error?: string | null;
+    audit_error?: string;
+  } | null;
   /** what the ledger says about the document: 0 draft, 1 posted, 2 cancelled */
   invoice_docstatus: number | null;
   accounting_state: 'Draft' | 'Posted' | 'Cancelled' | null;
@@ -2796,10 +2806,14 @@ export type InvoiceEmailAttempt = {
   on: string | null;
   error?: string | null;
   repeated?: boolean;
+  subject?: string;
+  message?: string | null;
 };
 
 /** An invoice, who it can be sent to, and what was sent before: the billing run's own choice. */
 export type InvoiceEmailRecipients = InvoiceRecipients & {
+  subject: string;
+  message: string;
   invoice: string;
   customer_name: string | null;
   posting_date: string | null;
@@ -2819,17 +2833,25 @@ export const getInvoiceEmailRecipients = (name: string, signal?: AbortSignal) =>
     signal
   );
 
-export const sendInvoiceEmail = (payload: {
+export type InvoiceEmailDraft = {
+  to: string[];
+  cc: string[];
+  subject: string;
+  message: string;
+};
+
+export const sendInvoiceEmail = (payload: InvoiceEmailDraft & {
   name: string;
-  /** addresses the screen offered, never typed: the contact is written to, the rest copied */
-  recipients: string[];
-  /** the same attempt replayed is one attempt; a deliberate resend carries a new id */
+  /** One reviewed send, retained on an interrupted response; a resend uses a new id. */
   request_id: string;
-}) =>
-  post<InvoiceEmailAttempt>(`${BASE}.send_sales_invoice_email`, {
-    ...payload,
-    recipients: JSON.stringify(payload.recipients),
-  });
+}) => post<InvoiceEmailAttempt>(`${BASE}.send_sales_invoice_email`, {
+  ...payload,
+  to: JSON.stringify(payload.to),
+  cc: JSON.stringify(payload.cc),
+});
+
+export const downloadInvoiceEmailPdf = (invoice: string) =>
+  download(`${BASE}.download_sales_invoice_email_pdf`, { name: invoice }, `Invoice-${invoice}.pdf`);
 
 /** What the last charged period of one contract left behind, people named. */
 export type PendingAdjustments = {
@@ -3543,6 +3565,7 @@ export const reactivateClientUser = (name: string) =>
 
 export const setBillingLineDiscount = (payload: {
   name: string;
+  segment_id?: string;
   service_assignment: string;
   discount_percent: number;
 }) => post<BillingRunDetail>(`${BASE}.set_billing_line_discount`, payload);

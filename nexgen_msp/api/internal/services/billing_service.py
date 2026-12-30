@@ -1,5 +1,9 @@
 import calendar
 import datetime
+import hashlib
+import html
+import json
+import math
 
 import frappe
 from frappe.utils import add_days, flt, getdate
@@ -47,6 +51,7 @@ DISPLAY_ONLY = (
     "effective_start_date",
     "effective_end_date",
     "last_billed_on",
+    "segment_id",
 )
 
 # a run nobody has approved yet: still being worked on, and still the preparer's to drop
@@ -1009,7 +1014,7 @@ class BillingService:
             "unused_from": unused_from,
             "unused_to": unused_to,
             "unused_days": sum((last - first).days + 1 for first, last in unused),
-            "months": flt(months, 3),
+            "months": flt(months, 6),
             "segments": [{"from": str(first), "to": str(last)} for first, last in unused],
         }
 
@@ -1059,6 +1064,141 @@ class BillingService:
                 months += 1.0
 
         return flt(months, 3), live_days
+
+    @staticmethod
+    def _segment_id(line):
+        """A row's pricing/coverage identity, independent of child-row names and discounts."""
+        identity = [
+            line.get("service_assignment"), line.get("service_item"),
+            flt(line.get("unit_rate"), 6), flt(line.get("quantity"), 6),
+            line.get("proration_method"), line.get("price_source"),
+            [(str(first), str(last)) for first, last in BillingService._billed_stretches(line)],
+        ]
+        return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+    @staticmethod
+    def _quantity_history(assignments, exclude_run=None):
+        """Frozen quantities, including reservations and returns, at their original terms."""
+        if not assignments:
+            return []
+        return frappe.db.sql(
+            """
+            select brl.service_assignment, brl.unit_rate, brl.quantity,
+                   brl.billable_months, brl.proration_method, brl.billable_segments_json,
+                   brl.covered_from, brl.covered_to
+            from `tabMSP Billing Run Line` brl
+            join `tabMSP Billing Run` br on br.name = brl.parent
+            join `tabMSP Service Assignment` sa on sa.name = brl.service_assignment
+            where brl.service_assignment in %(assignments)s and br.customer = sa.customer
+              and br.docstatus < 2 and br.status in %(statuses)s
+              and ifnull(br.standalone_credit, 0) = 0
+              and ifnull(brl.exception_code, '') = '' and br.name != %(exclude)s
+            """,
+            {"assignments": tuple(assignments),
+             "statuses": coverage_resolver.CHARGED_STATUSES + coverage_resolver.RESERVED_STATUSES,
+             "exclude": exclude_run or ""}, as_dict=True,
+        )
+
+    @staticmethod
+    def _months_for_days(method, days, days_in_month, assignment_start, first):
+        if days <= 0:
+            return 0.0
+        if method == "30-Day Convention":
+            return flt(BillingService._billed_days(days, 30) / 30.0, 3)
+        if method == "Daily Actual Days":
+            return flt(BillingService._billed_days(days, days_in_month) / days_in_month, 3)
+        if method == "Start Next Month" and (assignment_start.year, assignment_start.month) == (first.year, first.month):
+            return 0.0
+        return 1.0
+
+    @staticmethod
+    def _month_quantities(row):
+        """Read exact monthly allocations; allocate legacy totals without changing history.
+
+        New segments carry their monthly charge. Legacy multi-month lines are allocated
+        in proportion to their original rounded monthly coverage, with the final month
+        receiving the rounding remainder so no historical quantity is manufactured.
+        """
+        stored = row.get("billable_segments_json") or []
+        stored = frappe.parse_json(stored) if isinstance(stored, str) else stored
+        allocated = {}
+        for segment in stored:
+            if segment.get("month") and "charged_months" in segment:
+                month = getdate(segment["month"])
+                allocated[month] = allocated.get(month, 0) + flt(segment["charged_months"])
+        if allocated:
+            return allocated
+        spans = BillingService._billed_stretches(row)
+        if not spans:
+            return {}
+        weights = {}
+        for first, last, days_in_month in BillingService._calendar_months(spans[0][0], spans[-1][1]):
+            month = first.replace(day=1)
+            days = coverage_intervals.days(coverage_intervals.intersect(spans, [(first, last)]))
+            weights[month] = BillingService._months_for_days(
+                row.get("proration_method"), days, days_in_month, getdate("1900-01-01"), month
+            )
+        weight = sum(weights.values())
+        remaining = flt(row.get("billable_months"), 6)
+        for index, (month, share) in enumerate(weights.items()):
+            value = remaining if index == len(weights) - 1 else flt(
+                flt(row.get("billable_months")) * share / weight, 6
+            ) if weight else 0
+            allocated[month] = value
+            remaining = flt(remaining - value, 6)
+        return allocated
+
+    @staticmethod
+    def _incremental_months(method, assignment, begins, ends, suspensions, blocked, history,
+                            rate, quantity):
+        """Charge cumulative rounded entitlement less the quantity already charged.
+
+        Calendar days and quantities answer different questions. Removing paid days
+        alone still rounds every partition up. This calculation keeps one entitlement
+        for each assignment/rate/quantity/month across all billing passes.
+        """
+        current = BillingService._billable_segments(assignment, begins, ends, suspensions, blocked)
+        stretches = coverage_intervals.from_dicts(current)
+        live_days = coverage_intervals.days(stretches)
+        total, written = 0.0, []
+        matching = [row for row in history
+                    if row.get("service_assignment") == assignment.name
+                    and flt(row.get("unit_rate"), 6) == flt(rate, 6)
+                    and flt(row.get("quantity"), 6) == flt(quantity, 6)
+                    and row.get("proration_method") == method]
+        start = getdate(assignment.effective_start_date)
+        for first, last, days_in_month in BillingService._calendar_months(begins, ends):
+            month = first.replace(day=1)
+            window = [(month, month.replace(day=days_in_month))]
+            new = coverage_intervals.intersect(stretches, window)
+            if not new:
+                continue
+            previous, known, charged = [], [], 0.0
+            for row in matching:
+                parts = coverage_intervals.intersect(BillingService._billed_stretches(row), window)
+                if flt(row.get("billable_months")) >= 0:
+                    previous.extend(parts)
+                    known.extend(parts)
+                charged += BillingService._month_quantities(row).get(month, 0)
+            # Imported/baseline coverage has days but no local charged quantity. Treat
+            # its rounded share as paid; never invent an extra full-month allowance.
+            unknown = coverage_intervals.subtract(
+                coverage_intervals.intersect(blocked or [], window), known
+            )
+            prior_days = coverage_intervals.merge(previous + unknown)
+            charged += BillingService._months_for_days(
+                method, coverage_intervals.days(unknown), days_in_month, start, month
+            )
+            earned = BillingService._months_for_days(
+                method, coverage_intervals.days(coverage_intervals.merge(prior_days + new)),
+                days_in_month, start, month,
+            )
+            incremental = max(flt(earned - max(charged, 0), 6), 0)
+            total += incremental
+            for index, (opens, closes) in enumerate(new):
+                written.append({"from": str(opens), "to": str(closes), "month": str(month),
+                                "charged_months": incremental if index == 0 else 0})
+        return flt(total, 6), live_days, written
 
     @staticmethod
     def _covered_window(assignment, period_start, period_end, suspensions=None, blocked=None):
@@ -1689,6 +1829,9 @@ class BillingService:
         invoiced_by_assignment = BillingService._invoiced_in(
             [row.name for row in assignments], period_start, period_end, exclude_run
         )
+        history = [] if ignore_coverage else BillingService._quantity_history(
+            [row.name for row in assignments], exclude_run
+        )
         lines = []
 
         for assignment in assignments:
@@ -1795,8 +1938,9 @@ class BillingService:
                 rate_discount = flt(rate_discount)
                 discount = min(rate_discount + run_discount, 100.0)
 
-                months, billable_days = BillingService._billable_months(
-                    method, assignment, begins, ends, suspensions, blocked
+                months, billable_days, segments = BillingService._incremental_months(
+                    method, assignment, begins, ends, suspensions, blocked,
+                    history, rate=rate, quantity=line_quantity,
                 )
 
                 if paid_basis_here is not None:
@@ -1809,9 +1953,6 @@ class BillingService:
                         # given back by somebody, not quietly billed as a negative line
                         continue
                 covered_from, covered_to = BillingService._covered_window(
-                    assignment, begins, ends, suspensions, blocked
-                )
-                segments = BillingService._billable_segments(
                     assignment, begins, ends, suspensions, blocked
                 )
                 # what the line was owed before anything was taken off it, so a stretch
@@ -1905,7 +2046,7 @@ class BillingService:
                         "period_days": period_days,
                         "covered_from": covered_from,
                         "covered_to": covered_to,
-                        "billable_months": flt(months, 3),
+                        "billable_months": flt(months, 6),
                         "gross_amount": flt(gross, 2),
                         "discount_percent": flt(discount, 2),
                         "discount_source": discount_source,
@@ -1925,6 +2066,9 @@ class BillingService:
                         **snapshot,
                     }
                 )
+
+                if not exception_code:
+                    history.append(lines[-1])
 
         return lines, terms
 
@@ -2300,7 +2444,7 @@ class BillingService:
         scope = {row.service_assignment for row in doc.lines}
         # a discount somebody typed is a decision, not a calculation: it is not recomputed
         manual = {
-            row.service_assignment: flt(row.discount_percent)
+            BillingService._segment_id(row): flt(row.discount_percent)
             for row in doc.lines
             if row.discount_source == "Manual"
         }
@@ -2314,10 +2458,17 @@ class BillingService:
         )
         lines = [line for line in lines if line["service_assignment"] in scope]
 
+        rebuilt_ids = {BillingService._segment_id(line) for line in lines}
+        if set(manual) - rebuilt_ids:
+            raise ValidationError(
+                "A manually discounted segment changed coverage or pricing. Review "
+                "the changed segment in a new billing run; no discount was moved to another row.",
+                "VALIDATION_ERROR",
+            )
         doc.lines = []
         for line in lines:
-            if line["service_assignment"] in manual:
-                discount = manual[line["service_assignment"]]
+            if BillingService._segment_id(line) in manual:
+                discount = manual[BillingService._segment_id(line)]
                 line = {
                     **line,
                     "discount_percent": discount,
@@ -2425,7 +2576,7 @@ class BillingService:
         return BillingService.get_run(doc.name)
 
     @staticmethod
-    def set_line_discount(name=None, service_assignment=None, discount_percent=0):
+    def set_line_discount(name=None, service_assignment=None, discount_percent=0, segment_id=None):
         """Take something off one person or one machine, inside a run not yet frozen.
 
         Approving a run freezes its figures, so a discount belongs before that — afterwards
@@ -2437,14 +2588,17 @@ class BillingService:
 
         discount = flt(discount_percent)
 
-        if discount < 0 or discount > 100:
+        if not math.isfinite(discount) or discount < 0 or discount > 100:
             raise ValidationError(
                 "A discount runs from 0 to 100 percent.", "VALIDATION_ERROR"
             )
 
-        row = next(
-            (line for line in doc.lines if line.service_assignment == service_assignment), None
-        )
+        candidates = [line for line in doc.lines
+                      if (not service_assignment or line.service_assignment == service_assignment)
+                      and (not segment_id or BillingService._segment_id(line) == segment_id)]
+        if len(candidates) > 1:
+            raise ValidationError("Select the specific billing segment to discount.", "VALIDATION_ERROR")
+        row = candidates[0] if candidates else None
 
         if not row:
             raise NotFoundError(
@@ -2452,7 +2606,7 @@ class BillingService:
             )
 
         row.discount_percent = discount
-        row.discount_source = "Manual" if discount else None
+        row.discount_source = "Manual"
         row.amount = flt(flt(row.gross_amount) * (1 - discount / 100.0), 2)
 
         doc.save()
@@ -2683,6 +2837,13 @@ class BillingService:
             "items": [{**item, "delivery_date": delivery} for item in items],
         }
 
+        # A new order has no operator-entered schedule. Honor the customer's ERP
+        # template first; only an absent template takes the MSP default. The draft
+        # invoice can then carry an explicit template or installment schedule unchanged.
+        payload["payment_terms_template"] = (
+            frappe.db.get_value("Customer", doc.customer, "payment_terms")
+            or BillingService._payment_terms_template()
+        )
         if doc.currency:
             payload["currency"] = doc.currency
 
@@ -2752,6 +2913,46 @@ class BillingService:
         )
 
     @staticmethod
+    def _invoice_group_key(row):
+        return (row.service_item, flt(row.unit_rate, 2), flt(row.discount_percent, 2),
+                row.service_assignment if row.assignment_scope == "Customer" else None)
+
+    @staticmethod
+    def _invoice_item_of(line):
+        stored = line.get("billable_segments_json") or []
+        stored = frappe.parse_json(stored) if isinstance(stored, str) else stored
+        return next((part.get("sales_invoice_item") for part in stored if part.get("sales_invoice_item")), None)
+
+    @staticmethod
+    def _link_invoice_lines(run, order, invoice, grouped):
+        """Retain the native accounting row behind each billing segment.
+
+        ERPNext maps a Sales Order Item to `so_detail` on the invoice. Store that
+        immutable invoice row reference beside the coverage; never match a future
+        return to the first service row with the same price.
+        """
+        if len(order.items) != len(grouped):
+            raise ValidationError("ERPNext changed the order's line grouping. Review the draft before invoicing.", "VALIDATION_ERROR")
+        invoice_rows = {item.so_detail: item.name for item in invoice.items if item.so_detail}
+        mapped = {}
+        for group, order_item in zip(grouped, order.items):
+            if not invoice_rows.get(order_item.name):
+                raise ValidationError("The invoice has no matching order row. Review the draft before invoicing.", "VALIDATION_ERROR")
+            native = next(item for item in invoice.items if item.name == invoice_rows[order_item.name])
+            if flt(native.qty, 6) != flt(grouped[group]["months"], 6):
+                raise ValidationError("ERPNext rounded the billed quantity. Review the invoice quantity precision before retrying.", "VALIDATION_ERROR")
+            mapped[group] = invoice_rows[order_item.name]
+        for line in run.lines:
+            key = BillingService._invoice_group_key(line)
+            if line.exception_code or key not in mapped:
+                continue
+            stored = frappe.parse_json(line.billable_segments_json) if line.billable_segments_json else []
+            stored = [part for part in stored if not part.get("sales_invoice_item")]
+            stored.append({"sales_invoice_item": mapped[key]})
+            frappe.db.set_value("MSP Billing Run Line", line.name, "billable_segments_json",
+                                frappe.as_json(stored), update_modified=False)
+
+    @staticmethod
     def _invoice_groups(doc):
         """One invoice line per service and rate: quantity is the number of months billed.
 
@@ -2769,20 +2970,8 @@ class BillingService:
             if not months:
                 continue
 
-            # a service the company itself holds is sold by its own quantity, so two
-            # successive periods of different sizes are two different things to read on the
-            # invoice. People and machines keep the grouping they have always had
-            period = (
-                row.service_assignment if row.assignment_scope == "Customer" else None
-            )
-
             bucket = grouped.setdefault(
-                (
-                    row.service_item,
-                    flt(row.unit_rate, 2),
-                    flt(row.discount_percent, 2),
-                    period,
-                ),
+                BillingService._invoice_group_key(row),
                 {
                     "months": 0.0,
                     "amount": 0.0,
@@ -2814,16 +3003,22 @@ class BillingService:
         """
         BillingService._guard_admin()
 
-        if not frappe.db.exists("MSP Billing Run", name):
+        locked = frappe.db.sql(
+            "select name, sales_invoice, sales_order, docstatus, status "
+            "from `tabMSP Billing Run` where name = %(run)s for update",
+            {"run": name}, as_dict=True,
+        )
+        if not locked:
             raise NotFoundError(f"Billing Run {name} not found.", "NOT_FOUND")
 
-        doc = frappe.get_doc("MSP Billing Run", name)
-
+        # The locking read is current even under a repeatable-read transaction. It is
+        # the creation claim, held until the order, invoice and links commit together.
+        doc = frappe.get_doc("MSP Billing Run", name, for_update=True)
+        for field in ("sales_invoice", "sales_order", "docstatus", "status"):
+            setattr(doc, field, locked[0].get(field))
         if doc.sales_invoice:
-            raise ValidationError(
-                f"Billing Run {name} is already invoiced as {doc.sales_invoice}.",
-                "VALIDATION_ERROR",
-            )
+            frappe.db.commit()
+            return BillingService.get_run(name)
 
         if doc.docstatus != 1 or doc.status not in ("Approved", "Invoice Drafted"):
             raise ValidationError(
@@ -2863,7 +3058,7 @@ class BillingService:
                 ),
                 # the headcount behind the line, printed in its own column
                 "msp_billed_count": None if company_only else bucket["targets"],
-                "qty": flt(bucket["months"], 3),
+                "qty": flt(bucket["months"], 6),
                 "uom": BILLING_UOM,
                 "conversion_factor": 1,
                 "rate": flt(flt(rate, 2) * (1 - flt(discount) / 100.0), 2),
@@ -2896,8 +3091,14 @@ class BillingService:
             doc.currency, company_currency, company, exchange_rate
         )
 
-        order = BillingService._create_order(doc, items, company, conversion_rate, dimensions)
+        if doc.sales_order:
+            order = frappe.get_doc("Sales Order", doc.sales_order, for_update=True)
+            if order.docstatus != 1 or order.customer != doc.customer:
+                raise ValidationError("The existing order needs accounting review before its invoice can be created.", "VALIDATION_ERROR")
+        else:
+            order = BillingService._create_order(doc, items, company, conversion_rate, dimensions)
         invoice = BillingService._invoice_from_order(order, conversion_rate, dimensions)
+        BillingService._link_invoice_lines(doc, order, invoice, grouped)
 
         doc.db_set("sales_order", order.name)
         doc.db_set("sales_invoice", invoice.name)
@@ -3302,10 +3503,12 @@ class BillingService:
         )
 
         for row in lines:
+            row["segment_id"] = BillingService._segment_id(row)
             row["segments"] = (
-                frappe.parse_json(row.billable_segments_json)
-                if row.billable_segments_json
-                else []
+                [{"from": part["from"], "to": part["to"]}
+                 for part in frappe.parse_json(row.billable_segments_json)
+                 if part.get("from") and part.get("to")]
+                if row.billable_segments_json else []
             )
 
         # what the ledger says about the document, and whether the run still agrees with it
@@ -3376,6 +3579,7 @@ class BillingService:
             if doc.sales_invoice
             else None,
             "invoice_submitted": posted,
+            "notification": BillingService._notification_of(doc.name),
             "invoice_docstatus": found["invoice_docstatus"],
             "accounting_state": found["accounting_state"],
             # a document somebody amended: shown so the replacement can be found, never
@@ -3651,22 +3855,23 @@ class BillingService:
         if not name or not frappe.db.exists("MSP Billing Run", name):
             raise NotFoundError(f"Billing Run {name} not found.", "NOT_FOUND")
 
-        doc = frappe.get_doc("MSP Billing Run", name)
+        doc = frappe.get_doc("MSP Billing Run", name, for_update=True)
 
         if not doc.sales_invoice:
             raise ValidationError(
                 f"Billing Run {name} has no invoice yet.", "INVALID_TRANSITION"
             )
 
-        invoice = frappe.get_doc("Sales Invoice", doc.sales_invoice)
+        invoice = frappe.get_doc("Sales Invoice", doc.sales_invoice, for_update=True)
         # posting is authorised above, at `_guard_admin`; the invoice itself is an ERPNext
         # record no MSP role holds rights on
         invoice.flags.ignore_permissions = True
 
         if invoice.docstatus == 1:
-            raise ValidationError(
-                f"{invoice.name} is already submitted.", "INVALID_TRANSITION"
-            )
+            frappe.db.commit()
+            return BillingService.get_run(name)
+        if invoice.docstatus != 0:
+            raise ValidationError(f"{invoice.name} is not a draft invoice.", "INVALID_TRANSITION")
 
         gaps = BillingService._accounting_gaps(invoice.company)
 
@@ -3683,14 +3888,9 @@ class BillingService:
 
         # ERPNext recomputes the due date from the payment terms at validate, so setting the
         # date directly would be overwritten: the template is what actually grants the delay
-        template = BillingService._payment_terms_template()
-
-        if template:
-            invoice.payment_terms_template = template
-            # both are cleared so ERPNext derives them from the template rather than
-            # keeping the posting date it fell back on when the draft was made
-            invoice.payment_schedule = []
-            invoice.due_date = None
+        if not (invoice.get("payment_terms_template") or invoice.get("payment_schedule")
+                or invoice.get("due_date")):
+            invoice.payment_terms_template = BillingService._payment_terms_template()
 
         erpnext_bridge.submit(invoice)
 
@@ -3699,15 +3899,30 @@ class BillingService:
         accounting.mark_posted(doc.name)
         frappe.db.commit()
 
-        # whoever was chosen on the way in, checked against this customer's own addresses;
-        # nothing chosen means nothing sent, and there is never a fallback
+        # Accounting is committed. A mail failure must never turn this response into
+        # a posting failure or encourage the operator to create another invoice.
+        outcome = {"state": "Skipped", "to": [], "cc": [],
+                   "error": "Notification was not requested.", "invoice": invoice.name}
         if frappe.utils.cint(notify):
-            chosen = frappe.parse_json(recipients) if isinstance(recipients, str) else recipients
-            BillingService._notify_customer(
-                doc, invoice, BillingService._invoice_groups(doc), chosen=chosen
-            )
-
-        return BillingService.get_run(name)
+            try:
+                chosen = frappe.parse_json(recipients) if isinstance(recipients, str) else recipients
+                outcome = BillingService._notify_customer(
+                    doc, invoice, BillingService._invoice_groups(doc), chosen=chosen
+                )
+            except Exception:
+                frappe.log_error(title="Posted invoice notification failed", message=frappe.get_traceback())
+                outcome = {"state": "Failed", "to": [], "cc": [], "invoice": invoice.name,
+                           "error": "The invoice was posted, but its notice could not be queued. "
+                                    "Open the invoice to review recipients and send it again."}
+        try:
+            doc.add_comment("Comment", "[invoice-notice] " + html.escape(frappe.as_json(outcome)))
+            frappe.db.commit()
+        except Exception:
+            frappe.log_error(title="Invoice notice audit failed", message=frappe.get_traceback())
+            outcome["audit_error"] = "The notification outcome could not be saved."
+        result = BillingService.get_run(name)
+        result["notification"] = outcome
+        return result
 
     @staticmethod
     def net_billed_periods(customer):
@@ -3872,8 +4087,9 @@ class BillingService:
 
         if not email:
             return None, f"{contact} has no email address: no invoice notice was sent."
-
-        return email, None
+        if not frappe.utils.validate_email_address(email, throw=False):
+            return None, f"{contact} has no valid email address: no invoice notice was sent."
+        return email.strip(), None
 
     @staticmethod
     def portal_accounts(customer):
@@ -3965,19 +4181,11 @@ class BillingService:
         to = [address for address in wanted if address == email]
         copies = [address for address in wanted if address != email]
 
-        # a customer that names no billing contact is written to at the addresses somebody
-        # chose, which are its own: a copy with nobody to copy is simply the recipient
-        if not to:
-            return copies, []
-
-        # #21 asks for one recipient and no copies. The product decision to let somebody
-        # name copies alongside the contact is held behind a switch until that requirement
-        # is updated, so the screen can offer it while the server still writes to the
-        # contact alone.
-        if copies and not allow_cc and not BillingService._manual_cc_enabled():
-            copies = []
-
-        return to, copies
+        if not allow_cc:
+            # Posting always uses the designated contact alone. A portal account and
+            # the historical CC setting cannot replace that accounting designation.
+            return to[:1], []
+        return (to, copies) if to else (copies, [])
 
     @staticmethod
     def _manual_cc_enabled():
@@ -3990,7 +4198,7 @@ class BillingService:
     def _notify_customer(doc, invoice, grouped, chosen=None):
         """Tell the customer that an invoice was issued for the period.
 
-        The named billing contact is who it is addressed to; anyone else chosen is copied.
+        The designated accounting contact is its only recipient. Manual sends are separate.
         """
         from nexgen_msp.utils import notifications
 
@@ -4012,10 +4220,10 @@ class BillingService:
             # thing an administrator has to know, and there is deliberately no fallback
             frappe.log_error(title="MSP invoice notice skipped", message=refusal)
             doc.add_comment("Comment", refusal)
-            return
+            return {"state": "Skipped", "invoice": invoice.name, "to": [], "cc": [], "error": refusal}
 
         period = BillingService._period_label(doc)
-        currency = doc.currency or ""
+        currency = invoice.get("currency") or doc.currency or ""
 
         # the currency decides how many decimals the figure has, here as in the mail somebody
         # sends by hand: a 23.48 that reads 23 is not the amount the run came to
@@ -4025,11 +4233,14 @@ class BillingService:
                 frappe.db.get_value("Item", service_item, "item_name") or service_item,
                 money(bucket["amount"]),
             )
-            for (service_item, _rate, _discount), bucket in grouped.items()
+            for (service_item, _rate, _discount, _period), bucket in grouped.items()
         ]
-        rows.append(("Total", money(doc.total_amount)))
+        if invoice.get("items"):
+            rows = [(item.item_name or item.item_code, money(item.amount)) for item in invoice.items]
+        total = invoice.get("grand_total")
+        rows.append(("Total", money(total if total is not None else doc.total_amount)))
 
-        notifications.send(
+        queued = notifications.send(
             "MSP Invoice Issued",
             recipients,
             {
@@ -4043,12 +4254,35 @@ class BillingService:
             reference_doctype="MSP Billing Run",
             reference_name=doc.name,
             cc=copies,
+            occurrence=f"invoice-posted:{invoice.name}",
         )
+        return {"state": "Queued" if queued else "Failed", "invoice": invoice.name,
+                "to": recipients, "cc": copies, "attempt": getattr(queued, "name", None),
+                "error": None if queued else "The invoice was posted, but its notice was not queued. "
+                         "Open the invoice to review recipients and send it again."}
 
-        if copies:
-            doc.add_comment(
-                "Comment", f"Invoice notice sent to {recipients[0]}, copied to {', '.join(copies)}."
-            )
+    @staticmethod
+    def _notification_of(run):
+        """The latest notice outcome, separate from the invoice's financial status."""
+        rows = frappe.get_all("Comment", filters={
+            "reference_doctype": "MSP Billing Run", "reference_name": run,
+            "content": ["like", "%[invoice-notice]%"],
+        }, fields=["content"], order_by="creation desc", limit_page_length=1)
+        if not rows:
+            return None
+        try:
+            outcome = frappe.parse_json(html.unescape(rows[0].content.split("[invoice-notice] ", 1)[1]))
+        except (ValueError, IndexError, TypeError):
+            return None
+        if outcome.get("attempt"):
+            queued = frappe.db.get_value("Email Queue", outcome["attempt"], ["status", "error"], as_dict=True)
+            if queued:
+                outcome["state"] = {"Sent": "Sent", "Error": "Failed", "Expired": "Failed"}.get(queued.status, outcome["state"])
+                if outcome["state"] == "Failed":
+                    outcome["error"] = queued.error or "The email queue reports a notification failure. Review the invoice and resend."
+                elif outcome["state"] == "Sent":
+                    outcome["error"] = None
+        return outcome
 
     @staticmethod
     def breakdown(name=None, guard=True):
@@ -4527,11 +4761,12 @@ class BillingService:
         # as a whole, or one line's credit would eat another line's entitlement.
         credited = frappe.db.sql(
             """
-            select brl.service_assignment, brl.billable_months as months,
+            select brl.service_assignment, brl.billable_months as months, brl.amount,
                    brl.covered_from, brl.covered_to, brl.billable_segments_json
             from `tabMSP Billing Run Line` brl
             join `tabMSP Billing Run` br on br.name = brl.parent
             where br.credit_note_of = %(run)s and br.docstatus != 2
+            for update
             """,
             {"run": name},
             as_dict=True,
@@ -4542,7 +4777,8 @@ class BillingService:
         for row in credited:
             given.setdefault(row.service_assignment, []).append(
                 {
-                    "months": flt(row.months),
+                    "months": flt(row.months), "amount": flt(row.amount),
+                    "source_line": BillingService._credit_source(row),
                     "stretches": BillingService._billed_stretches(row),
                 }
             )
@@ -4606,8 +4842,8 @@ class BillingService:
             touching = [
                 entry
                 for entry in given.get(line["service_assignment"], [])
-                if not entry["stretches"]
-                or coverage_intervals.intersect(entry["stretches"], mine)
+                if (entry["source_line"] == line.get("line") if entry["source_line"] else
+                    not entry["stretches"] or coverage_intervals.intersect(entry["stretches"], mine))
             ]
             done = abs(sum(entry["months"] for entry in touching))
             # the days of this line that have already gone back, so nothing proposes them
@@ -4618,29 +4854,38 @@ class BillingService:
                     for stretch in coverage_intervals.intersect(entry["stretches"], mine)
                 ]
             )
-            remaining = flt(billed - done, 2)
+            remaining = max(flt(billed - done, 6), 0)
 
+            undated = abs(sum(entry["months"] for entry in touching if not entry["stretches"]))
+            owed_back = BillingService._unused_after_billing(
+                line, detail["billing_period_start"], detail["billing_period_end"], method,
+                remaining + undated, ends, mine_credited, pauses,
+                governing.get("customer") or detail.get("customer"), governing,
+            ) if advance else None
+            # A monetary credit without dates has already consumed quantity on this
+            # source line. It cannot leave the same unused quantity proposed forever.
+            if owed_back and undated:
+                owed_back["months"] = min(max(flt(owed_back["months"] - undated, 6), 0), remaining)
+                components = owed_back.get("components") or []
+                weight = sum(part["months"] for part in components)
+                left = owed_back["months"]
+                for index, part in enumerate(components):
+                    part["months"] = left if index == len(components) - 1 else flt(
+                        owed_back["months"] * part["months"] / weight, 6
+                    ) if weight else 0
+                    left = flt(left - part["months"], 6)
+                if not owed_back["months"]:
+                    owed_back = None
             rows.append(
                 {
                     **line,
                     "credited_months": done,
                     "remaining_months": remaining,
+                    "remaining_amount": max(flt(abs(flt(line.get("amount"))) -
+                        abs(sum(entry["amount"] for entry in touching)), 2), 0),
                     # billed ahead of being served, and the service stopped in between:
                     # what is owed back is proposed, never applied on its own
-                    "owed_back": BillingService._unused_after_billing(
-                        line,
-                        detail["billing_period_start"],
-                        detail["billing_period_end"],
-                        method,
-                        remaining,
-                        ends,
-                        mine_credited,
-                        pauses,
-                        governing.get("customer") or detail.get("customer"),
-                        governing,
-                    )
-                    if advance
-                    else None,
+                    "owed_back": owed_back,
                 }
             )
 
@@ -4660,7 +4905,7 @@ class BillingService:
             "currency": detail["currency"],
             # how much of this run stopped being served before the period it was paid for
             "owed_back_months": flt(
-                sum(row["owed_back"]["months"] for row in rows if row.get("owed_back")), 3
+                sum(row["owed_back"]["months"] for row in rows if row.get("owed_back")), 6
             ),
         }
 
@@ -4929,12 +5174,14 @@ class BillingService:
             if key not in wanted:
                 continue
 
-            asked = wanted[key] or line["remaining_months"]
+            asked = flt(wanted[key] or line["remaining_months"], 6)
 
+            if not math.isfinite(asked):
+                raise ValidationError("Credit months must be a finite number.", "VALIDATION_ERROR")
             if asked <= 0:
                 continue
 
-            if asked > line["remaining_months"]:
+            if asked > line["remaining_months"] + 0.0000001:
                 raise ValidationError(
                     f"{line['user_name'] or line['service_name']} was billed "
                     f"{line['remaining_months']} month(s) that are still creditable, "
@@ -4982,13 +5229,12 @@ class BillingService:
             raise ValidationError("Nothing left to credit on these lines.", "VALIDATION_ERROR")
 
         def amount_of(line, months):
-            return flt(
-                -months
-                * flt(line["unit_rate"])
-                * flt(line["quantity"])
-                * (1 - flt(line.get("discount_percent")) / 100.0),
-                2,
-            )
+            remaining = flt(line.get("remaining_amount", abs(flt(line.get("amount")))))
+            if abs(months - flt(line["remaining_months"])) < 0.0000001:
+                return -remaining
+            original = abs(flt(line.get("amount")))
+            share = original * months / flt(line["billable_months"]) if flt(line["billable_months"]) else 0
+            return -min(flt(share, 2), remaining)
 
         # what the credit comes to, read the same way whether it is shown or written: a
         # preview that computes it differently is a preview of something else
@@ -5006,7 +5252,7 @@ class BillingService:
                         "billable_segments_json": frappe.as_json(mine)
                         if mine
                         else None,
-                        "months": flt(-months, 3),
+                        "months": flt(-months, 6),
                         "unit_rate": line["unit_rate"],
                         "discount_percent": flt(line.get("discount_percent")),
                         "amount": amount_of(line, months),
@@ -5074,7 +5320,7 @@ class BillingService:
                         "covered_to": window[1],
                         # the stretches actually given back: two of them with a hole between
                         # must never read later as one unbroken period credited
-                        "billable_segments_json": frappe.as_json(mine) if mine else None,
+                        "billable_segments_json": frappe.as_json(BillingService._credit_segments(line, months, mine)),
                         "billable_months": -months,
                         "unit_rate": line["unit_rate"],
                         "price_source": line["price_source"],
@@ -5272,6 +5518,36 @@ class BillingService:
         return BillingService.get_run(note.name)
 
     @staticmethod
+    def _credit_source(row):
+        stored = row.get("billable_segments_json") or []
+        stored = frappe.parse_json(stored) if isinstance(stored, str) else stored
+        return next((part.get("source_line") for part in stored if part.get("source_line")), None)
+
+    @staticmethod
+    def _credit_segments(line, months, segments):
+        """Keep the source line even when a monetary credit specifies no calendar dates."""
+        stored = list(segments or [])
+        stored.append({"source_line": line.get("line") or line.get("name")})
+        invoice_item = BillingService._invoice_item_of(line)
+        if invoice_item:
+            stored.append({"sales_invoice_item": invoice_item})
+        allocations = BillingService._month_quantities(line)
+        spans = coverage_intervals.from_dicts(segments or [])
+        if spans:
+            allocations = {}
+            for first, last, _days in BillingService._calendar_months(spans[0][0], spans[-1][1]):
+                held = coverage_intervals.intersect(spans, [(first, last)])
+                if held:
+                    allocations[first.replace(day=1)] = BillingService._unused_share(line.get("proration_method"), held)
+        weight = sum(abs(value) for value in allocations.values())
+        remainder = -flt(months, 6)
+        for index, (month, value) in enumerate(allocations.items()):
+            part = remainder if index == len(allocations) - 1 else -flt(months * abs(value) / weight, 6) if weight else 0
+            stored.append({"month": str(month), "charged_months": part})
+            remainder = flt(remainder - part, 6)
+        return stored
+
+    @staticmethod
     def _operation_key(contract, opens, closes, lines, reason):
         """One fingerprint for one decision: same days, same lines, same words."""
         import hashlib
@@ -5300,12 +5576,12 @@ class BillingService:
         to one cost centre, converted at one rate and issued on one set of terms is given
         back the same way, or the two documents never meet in the accounts.
         """
-        empty = {"document": {}, "item": {}, "taxes": []}
+        empty = {"document": {}, "item": {}, "rows": {}, "taxes": []}
 
         if not invoice:
             return empty
 
-        doc = frappe.get_doc("Sales Invoice", invoice)
+        doc = frappe.get_doc("Sales Invoice", invoice, for_update=True)
         document = {
             field: doc.get(field)
             for field in ("cost_center", "payment_terms_template", "taxes_and_charges", "po_no")
@@ -5325,28 +5601,29 @@ class BillingService:
         # each credited service answers its own line of the original: a charge split over
         # two cost centres must not give both back through the first one
         dimensions = [entry["fieldname"] for entry in AccountingDimensionService.catalogue(doc.company)]
-        per_item = {}
+        per_item, per_row = {}, {}
 
         for row in doc.items:
             carried = {
                 field: row.get(field)
-                for field in ["cost_center"] + dimensions
+                for field in ["income_account", "cost_center", "project", "item_tax_template"] + dimensions
                 if row.get(field)
             }
 
-            if not carried:
-                continue
+            carried["sales_invoice_item"] = row.name
+            per_row[row.name] = carried
 
             # one invoice can carry the same service twice, at two rates or on two cost
             # centres: the credit answers the line it came from, so the analytics are
             # keyed the way the charge grouped them
             key = (row.item_code, flt(row.rate, 2), flt(row.discount_percentage, 2))
-            per_item.setdefault(key, carried)
-            per_item.setdefault(row.item_code, carried)
+            per_item[key] = None if key in per_item else carried
+            per_item[row.item_code] = None if row.item_code in per_item else carried
 
         return {
             "document": document,
             "item": per_item,
+            "rows": per_row,
             "taxes": [
                 {
                     "charge_type": row.charge_type,
@@ -5354,6 +5631,10 @@ class BillingService:
                     "description": row.description,
                     "rate": flt(row.rate),
                     "cost_center": row.cost_center,
+                    "tax_amount": flt(row.tax_amount),
+                    **{field: row.get(field) for field in
+                       ["row_id", "included_in_print_rate", "included_in_paid_amount", "account_currency"] + dimensions
+                       if row.get(field) is not None},
                 }
                 for row in doc.get("taxes") or []
             ],
@@ -5371,7 +5652,7 @@ class BillingService:
             "item_code": service_item,
             "description": f"{ServiceDefinitionService.label_of(service_item)}"
             f" — credit for {period_label}",
-            "qty": flt(bucket["months"], 3),
+            "qty": flt(bucket["months"], 6),
             "uom": BILLING_UOM,
             "conversion_factor": 1,
             "rate": flt(flt(rate, 2) * (1 - flt(discount) / 100.0), 2),
@@ -5382,35 +5663,19 @@ class BillingService:
             item["price_list_rate"] = flt(rate, 2)
             item["discount_percentage"] = flt(discount, 2)
 
-        # the quantity a Sales Invoice Item can hold has three decimals, and a credit of
-        # one day out of a month needs more: three thousandths of a month given back at a
-        # thousand a month is thirty-three pounds, and the fourth decimal is another
-        # thirty-four pence. What the quantity cannot hold is carried by the rate, so the
-        # line still multiplies out to the money that is owed
-        money = frappe.get_precision("Sales Invoice Item", "amount")
-        priced = frappe.get_precision("Sales Invoice Item", "rate")
-        wanted = flt(flt(bucket["months"], 6) * flt(item["rate"]), money)
-        written = flt(flt(item["qty"]) * flt(item["rate"]), money)
-
-        if abs(wanted - written) >= 0.01:
-            carried = flt(wanted / flt(item["qty"]), priced) if flt(item["qty"]) else 0.0
-
-            if carried and abs(flt(flt(item["qty"]) * carried, money) - wanted) < 0.01:
-                item["rate"] = carried
-
-                if discount:
-                    item["price_list_rate"] = flt(carried / (1 - flt(discount) / 100.0), priced)
-            else:
-                # neither side of the multiplication can hold the remainder: a quantity that
-                # rounds away leaves nothing to multiply, and a rate kept to the currency's
-                # own decimals cannot carry a third of a penny either. The line is written
-                # as one of what it is worth, and the months it answers stay on the billing
-                # run line that produced it. A return keeps its money in the quantity and
-                # its rate positive, or ERPNext is handed a return shaped like a charge
-                item["qty"] = -1 if wanted < 0 else 1
-                item["rate"] = flt(abs(wanted), money)
-                item.pop("price_list_rate", None)
-                item.pop("discount_percentage", None)
+        money_precision = frappe.get_precision("Sales Invoice Item", "amount") or 2
+        rate_precision = frappe.get_precision("Sales Invoice Item", "rate") or 2
+        wanted = flt(bucket.get("amount", flt(bucket["months"]) * flt(item["rate"])), money_precision)
+        written = flt(item["qty"] * item["rate"], money_precision)
+        if written != wanted:
+            if not item["qty"]:
+                raise ValidationError("This credit quantity cannot be represented. Review it in ERPNext.", "VALIDATION_ERROR")
+            carried = flt(wanted / item["qty"], rate_precision)
+            if flt(item["qty"] * carried, money_precision) != wanted:
+                raise ValidationError("This credit cannot preserve the original amount at the configured precision. Review it in ERPNext.", "VALIDATION_ERROR")
+            item["rate"] = carried
+            if discount and discount < 100:
+                item["price_list_rate"] = flt(carried / (1 - flt(discount) / 100), rate_precision)
 
         return item
 
@@ -5441,10 +5706,12 @@ class BillingService:
         for row in doc.lines:
             months = flt(row.billable_months) * flt(row.quantity or 1)
             bucket = grouped.setdefault(
-                (row.service_item, flt(row.unit_rate, 2), flt(row.discount_percent, 2)),
-                {"months": 0.0},
+                (row.service_item, flt(row.unit_rate, 2), flt(row.discount_percent, 2),
+                 BillingService._invoice_item_of(row)),
+                {"months": 0.0, "amount": 0.0},
             )
             bucket["months"] += months
+            bucket["amount"] += flt(row.amount)
 
         company = (
             frappe.db.get_value("Sales Invoice", original, "company")
@@ -5473,45 +5740,36 @@ class BillingService:
         # anything invented here would land the money in a different place
         inherited = BillingService._accounting_of(original)
 
-        note = frappe.get_doc(
-            {
-                "doctype": "Sales Invoice",
-                "company": company,
-                "customer": doc.customer,
-                "debit_to": receivable,
-                "posting_date": frappe.utils.today(),
-                "is_return": 1,
-                "return_against": original or None,
-                "currency": doc.currency,
-                "remarks": doc.credit_note_reason,
-                **inherited["document"],
-                "items": [
-                    {
-                        **BillingService._credited_item(
-                            service_item, rate, discount, bucket, period_label, income_account
-                        ),
-                        **(
-                            inherited["item"].get(
-                                (
-                                    service_item,
-                                    flt(flt(rate, 2) * (1 - flt(discount) / 100.0), 2),
-                                    flt(discount, 2),
-                                )
-                            )
-                            or inherited["item"].get(service_item, {})
-                        ),
-                    }
-                    for (service_item, rate, discount), bucket in grouped.items()
-                ],
-                "taxes": inherited["taxes"],
-            }
-        )
+        items = [{**BillingService._credited_item(service_item, rate, discount, bucket, period_label, income_account),
+                  **({"sales_invoice_item": invoice_item} if invoice_item else {})}
+                 for (service_item, rate, discount, invoice_item), bucket in grouped.items()]
+        taxes = inherited["taxes"]
+        if original:
+            # Every return against an original is serialized with other MSP returns.
+            frappe.db.sql("select name from `tabSales Invoice` where name = %(invoice)s for update",
+                          {"invoice": original})
+            items, taxes = BillingService._return_against(original, items, inherited)
+        planned = [(item["item_code"], flt(item["qty"], 6),
+                    flt(item["qty"] * item["rate"], frappe.get_precision("Sales Invoice Item", "amount") or 2))
+                   for item in items]
+        note = frappe.get_doc({
+            "doctype": "Sales Invoice", "company": company, "customer": doc.customer,
+            "debit_to": receivable, "posting_date": frappe.utils.today(), "set_posting_time": 1,
+            "is_return": 1, "return_against": original or None, "currency": doc.currency,
+            "remarks": doc.credit_note_reason, "ignore_pricing_rule": 1,
+            **inherited["document"], "items": items, "taxes": taxes,
+        })
 
         # crediting is authorised above at `_guard_admin`; the return itself is an ERPNext
         # record no MSP role writes by hand. Resolving the party account needs read on the
         # chart of accounts, which the role carries since
         # `patches/administrator_reads_accounts`.
         note.insert(ignore_permissions=True)
+        written = [(item.item_code, flt(item.qty, 6),
+                    flt(item.amount, frappe.get_precision("Sales Invoice Item", "amount") or 2))
+                   for item in note.items]
+        if written != planned:
+            raise ValidationError("ERPNext changed the return quantity or amount. Review the original invoice and precision settings before retrying.", "VALIDATION_ERROR")
 
         doc.db_set("sales_invoice", note.name)
         doc.db_set("status", "Invoice Drafted")
@@ -6371,3 +6629,87 @@ class BillingService:
             "catch_up_lines": sum(e["catch_up"]["lines"] for e in due),
             "owed_back_lines": sum(e["owed_back"]["lines"] for e in due),
         }
+
+    @staticmethod
+    def _return_against(original, items, inherited):
+        """Bound each native ERPNext return row by its original quantity and amount.
+
+        `sales_invoice_item` is ERPNext's supported row reference. Ambiguous legacy
+        grouping is refused for accounting review instead of choosing another account.
+        Draft returns reserve entitlement as well as submitted returns.
+        """
+        invoice = frappe.get_doc("Sales Invoice", original, for_update=True)
+        if invoice.get("discount_amount"):
+            raise ValidationError("This invoice has a document-level discount. Prepare its return in ERPNext so the original discount allocation is preserved.", "VALIDATION_ERROR")
+        returned = frappe.db.sql(
+            """select sii.sales_invoice_item, sii.item_code, sum(abs(sii.qty)) as quantity,
+                      sum(abs(sii.amount)) as amount
+               from `tabSales Invoice Item` sii join `tabSales Invoice` si on si.name = sii.parent
+               where si.return_against = %(invoice)s and si.is_return = 1 and si.docstatus < 2
+               group by sii.sales_invoice_item, sii.item_code for update""",
+            {"invoice": original}, as_dict=True,
+        )
+        by_name = {row.name: row for row in invoice.items}
+        requested_net = 0.0
+        for item in items:
+            key = (item["item_code"], flt(item["rate"], 2), flt(item.get("discount_percentage"), 2))
+            source = (inherited["rows"].get(item["sales_invoice_item"]) if item.get("sales_invoice_item")
+                      else inherited["item"].get(key))
+            if not source:
+                raise ValidationError(f"The original row for {item['item_code']} is ambiguous or its rate changed. Review the original invoice before creating this credit.", "VALIDATION_ERROR")
+            original_row = by_name[source["sales_invoice_item"]]
+            if (original_row.item_code != item["item_code"] or
+                    flt(original_row.rate, 2) != flt(item["rate"], 2)):
+                raise ValidationError("The invoice row's pricing changed. Reconcile it before creating the credit.", "VALIDATION_ERROR")
+            if not source.get("income_account"):
+                raise ValidationError("The original invoice row has no revenue account.", "VALIDATION_ERROR")
+            used = [row for row in returned if row.sales_invoice_item == original_row.name or
+                    (not row.sales_invoice_item and row.item_code == original_row.item_code)]
+            left_qty = max(flt(original_row.qty) - sum(flt(row.quantity) for row in used), 0)
+            left_amount = max(abs(flt(original_row.amount)) - sum(flt(row.amount) for row in used), 0)
+            asked_amount = abs(flt(item["qty"] * item["rate"], frappe.get_precision("Sales Invoice Item", "amount") or 2))
+            if abs(item["qty"]) > left_qty + 0.0000001 or asked_amount > left_amount + 0.0000001:
+                raise ValidationError(f"The credit exceeds the remaining original quantity or amount for {item['item_code']}. Reconcile prior ERPNext returns first.", "VALIDATION_ERROR")
+            item.update(source)
+            requested_net += abs(flt(original_row.net_amount or original_row.amount)) * abs(item["qty"]) / flt(original_row.qty)
+        prior_net = flt(frappe.db.sql(
+            """select coalesce(sum(abs(net_total)), 0) from `tabSales Invoice`
+               where return_against = %(invoice)s and is_return = 1 and docstatus < 2 for update""",
+            {"invoice": original},
+        )[0][0])
+        prior_taxes = frappe.db.sql(
+            """select tax.idx, tax.account_head, sum(tax.tax_amount) as amount
+               from `tabSales Taxes and Charges` tax join `tabSales Invoice` si on si.name = tax.parent
+               where si.return_against = %(invoice)s and si.is_return = 1 and si.docstatus < 2
+               group by tax.idx, tax.account_head for update""", {"invoice": original}, as_dict=True,
+        )
+        tax_precision = frappe.get_precision("Sales Taxes and Charges", "tax_amount") or 2
+        taxes = []
+        for index, row in enumerate(inherited["taxes"], 1):
+            tax = dict(row)
+            if tax["charge_type"] == "Actual":
+                previous = sum(flt(entry.amount) for entry in prior_taxes
+                               if entry.idx == index and entry.account_head == tax["account_head"])
+                tax["tax_amount"] = BillingService._fixed_tax_credit(
+                    flt(tax["tax_amount"]), abs(flt(invoice.net_total)), prior_net,
+                    requested_net, previous, tax_precision,
+                )
+            else:
+                # Percentage taxes are recalculated by ERPNext from the inherited rate,
+                # row dependency, inclusivity and accounting dimensions.
+                tax.pop("tax_amount", None)
+            taxes.append(tax)
+        return items, taxes
+
+    @staticmethod
+    def _fixed_tax_credit(original_tax, original_net, prior_net, requested_net, prior_tax, precision=2):
+        """Allocate Actual tax by cumulative returned net value, including the last cent."""
+        if original_net <= 0:
+            raise ValidationError("A fixed tax on a zero-value invoice needs accounting review.", "VALIDATION_ERROR")
+        fraction = min(max((prior_net + requested_net) / original_net, 0), 1)
+        target = flt(original_tax * fraction, precision)
+        remaining = max(abs(original_tax) - abs(prior_tax), 0)
+        value = flt(-target - prior_tax, precision)
+        if value * original_tax > 0:
+            return 0.0
+        return (-1 if original_tax >= 0 else 1) * min(abs(value), remaining)

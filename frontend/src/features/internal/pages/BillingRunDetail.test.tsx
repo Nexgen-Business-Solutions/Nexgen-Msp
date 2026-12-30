@@ -15,6 +15,7 @@ vi.mock('@/lib/api/internal', async (importOriginal) => {
     runBillingAction: vi.fn(),
     getInvoiceRecipients: vi.fn(),
     getInvoiceDimensions: vi.fn(),
+    setBillingLineDiscount: vi.fn(),
   };
 });
 
@@ -377,5 +378,38 @@ describe('a line the document no longer agrees with', () => {
     ).toBeInTheDocument();
     // and no quantity story is told, because the quantities agree
     expect(screen.queryByText(/run says 3/)).not.toBeInTheDocument();
+  });
+});
+
+
+describe('billing correction visibility', () => {
+  it('discounts the selected segment of an assignment', async () => {
+    const base = { idx: 1, service_assignment: 'SA-1', service_name: 'Managed service', service_item: 'Service',
+      assignment_scope: 'Customer', quantity: 1, billable_months: 0.5, covered_from: '2026-09-01', covered_to: '2026-09-15',
+      unit_rate: 100, gross_amount: 50, amount: 50, discount_percent: 0, exception_code: null, segments: [] };
+    const current = view({ can_discount_lines: true, moves: [], lines: [
+      { ...base, segment_id: 'segment-one' },
+      { ...base, idx: 2, segment_id: 'segment-two', unit_rate: 200, covered_from: '2026-09-16', covered_to: '2026-09-30' },
+    ] } as never);
+    vi.mocked(internal.getBillingRunView).mockResolvedValue(current);
+    vi.mocked(internal.setBillingLineDiscount).mockResolvedValue(current);
+    draw();
+    const second = await screen.findByLabelText('Discount for Managed service, 2026-09-16 to 2026-09-30');
+    fireEvent.change(second, { target: { value: '20' } });
+    fireEvent.blur(second);
+    await waitFor(() => expect(internal.setBillingLineDiscount).toHaveBeenCalledWith({
+      name: NAME, service_assignment: 'SA-1', segment_id: 'segment-two', discount_percent: 20,
+    }));
+  });
+
+  it('shows a posted invoice with an email-only recovery action after notice failure', async () => {
+    vi.mocked(internal.getBillingRunView).mockResolvedValue(view({ moves: [], notification: {
+      state: 'Failed', invoice: 'R-SINV-2026-00022', to: [], cc: [], error: 'The invoice was posted, but its notice could not be queued.',
+    } }));
+    draw();
+    expect(await screen.findByText('Invoice notification: Failed')).toBeInTheDocument();
+    expect(screen.getByText(/The invoice was posted, but its notice could not be queued/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review invoice and send email' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Submit invoice' })).not.toBeInTheDocument();
   });
 });
