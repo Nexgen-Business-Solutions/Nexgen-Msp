@@ -121,6 +121,44 @@ A local `semgrep ci` attempt was rejected by automatic approval review because i
 
 The final candidate must pass the complete `Frontend`, `Isolated regressions`, `Server`, `Frappe Linter`, and `Vulnerable Dependency Check` checks. Native ERPNext accounting and whole-browser journeys have separate acceptance boundaries. All 44 journey records remain unaccepted until exact-role, exact-candidate evidence is attached. No production deployment, live financial transaction, account change, merge, issue closure, or project-board update was performed as part of this source implementation.
 
+
+### Corrective candidate and subsequent source review
+
+Candidate `8c97f3004820e69e2ca2f67aa1cf8a426b8c9cca` again passed the
+86-file / 890-test frontend suite, frontend lint, TypeScript and production build,
+and 112 isolated backend plus 12 Desk regressions in
+[run 52830051967](https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52830051967).
+Fresh install, migration replay and release identity also passed. The native suite
+stopped after 227 tests with one quiet-hours fixture failure. The fixture has now
+been corrected to interpret Frappe's naive clock in the site's timezone before
+conversion, retaining the original assertions. The next native run collects the
+complete suite rather than stopping at its first failure.
+
+The offline full static scan executed successfully but failed its finding gate:
+1,014 matches. The full inventory is retained, concrete new defects were reviewed
+and corrected, and the original pull-request differential scope was restored
+using the exact event base/head inside the isolated scanner. Differential success
+will not mean the inherited full-scan debt has disappeared.
+
+Follow-up corrections cover notification savepoints and Unknown receipts,
+invitation feedback, related/execution/raw request visibility and hidden conflict
+references. Frappe's independent DocShare fallback is handled by a
+[read-only legacy inventory and release gate](msp-share-preflight.md), with new
+incompatible grants refused. Existing permission data remains unchanged.
+
+The [frontend dependency review](frontend-dependency-review.md) records public
+advisory evidence, supported upgrades, removed unused packages and two remaining
+moderate development-tool matches. The separate JavaScript comparison has no
+network calls; normal public package downloads remain necessary. An earlier
+Python-only vulnerability check does not establish frontend clearance.
+
+The integrated follow-up passes **185 isolated backend regressions** locally.
+This includes separate stored-child ownership checks for direct child saves and
+parent-save row grafts; native Frappe validation is still required.
+
+These later source changes require their own exact-candidate CI and native
+results. All 44 whole-journey acceptance records remain unaccepted.
+
 ## Acceptance and roadmap references
 
 The [static-analysis follow-up](static-analysis-review.md) preserves the completed

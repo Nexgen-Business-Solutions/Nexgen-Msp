@@ -137,8 +137,45 @@ and candidate functions with transaction-boundary doubles: runtime creation of a
 missing template committed the caller's pending work; a swallowed post-insert
 queue exception could leave queue writes staged despite a reported failure; and
 an empty queue result could be treated as success. These are concrete defects,
-separate from the five intentional boundaries above. Their correction and real
-queue/savepoint validation must be recorded before notification acceptance.
+separate from the five intentional boundaries above.
+
+The correction keeps runtime template initialization inside its caller's
+transaction. Queue attempts have their own savepoint and callback boundary: a
+confirmed uncommitted failure rolls back that attempt; an intervening commit or
+uncertain rollback returns an explicit, falsey `UncertainDelivery` receipt.
+Empty queue results fail. Queue grouping retains a traceable receipt, and
+immediate sends run after commit. Comment sweeps preserve unresolved Unknown
+state and neither resend those recipients nor count them as confirmed sends.
+
+Invoice and invitation interfaces distinguish Queued, Failed and Unknown.
+Account creation remains successful independently of invitation delivery. The
+invoice composer retains its attempt identity across close/reopen after an
+uncertain response and directs the user to review before resending. Eight new
+native queue/savepoint tests and four invitation tests are committed; their
+real-site execution remains a CI gate. Isolated regressions and independent
+source/UI review support these bounded corrections, not native acceptance.
+
+## Additional request boundary review
+
+The request visibility review was extended to execution-plan reads, requested
+record snapshots and locked execution writes. These apply the existing parent
+request rule before returning or changing child work. Duplicate-holder,
+existing-service and add-service conflict errors continue to block duplicate
+work while withholding references to hidden requests.
+
+Raw Frappe request-family document and query hooks now honor the explicit
+permission user, plus both stored and candidate parent/state. The document hook checks both stored and submitted record fields. A separate
+child-ownership guard checks the current stored parent for direct child saves
+and for existing row names carried inside a parent save. It covers Request
+Line, Subject, Action Group and Work Order Checklist Item, including payloads
+that falsely mark an existing child as new. Six isolated regressions pass; the
+four new native methods still need the real Frappe run. These restrictions preserve staff reach across customer companies and
+leave the framework Administrator boundary explicit. Native generic API tests
+remain required, including Frappe's separate explicit-share fallback.
+
+The [frontend dependency review](frontend-dependency-review.md) records a separate
+public-advisory comparison. The Python dependency check alone does not cover
+JavaScript dependencies.
 
 ## Offline PR gate
 

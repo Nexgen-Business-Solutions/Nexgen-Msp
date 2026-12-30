@@ -19,6 +19,26 @@ Separate agents reviewed code outside their authored packages. This is an indepe
 | New service creation could query stale state after waiting for a target lock | An ordinary read missed an assignment another transaction had just opened | Use a current locking overlap query after the existing target lock. Duplicate-open and inclusive-date regressions pass. |
 | Bench rewrote an obsolete dependency lock | Clean-source readiness correctly failed even though source SHA, schema and browser hashes agreed | Keep the npm lock as the canonical graph and make the root build restore it before compiling. The alternative Yarn lock is no longer tracked. |
 
+
+## Follow-up review of the corrective candidate
+
+| Review finding | Correction and current evidence |
+| --- | --- |
+| Related histories and execution APIs returned private request details | Apply the existing parent visibility rule at histories, requested records, execution reads/writes and raw request-family hooks. Hidden pending operations still block duplicates while their identifiers and conflict references are redacted. Isolated regressions pass; generic native API coverage remains required. |
+| A runtime template setup committed the caller's transaction, and some queue failures left an uncertain outcome | Keep runtime template creation inside the outer transaction. Roll back only a definitively uncommitted attempt and its callbacks; return an explicit Unknown receipt after an intervening commit or uncertain rollback. Eight native queue/savepoint tests are committed and still require the real Frappe run. |
+| Invoice and invitation UI treated incomplete delivery outcomes ambiguously | Keep invoice posting/account creation independent of notification queueing. Preserve manual-send attempt identity after an uncertain response; show Queued, Failed or Unknown without automatically resending. Independent UI review and focused regressions support the correction. |
+| Frappe DocShare could override both document and list permission hooks | Refuse new incompatible shares for the exact 14 protected MSP DocTypes, preserve unrelated ERP sharing and the framework Administrator, and block migration/release readiness if the read-only legacy inventory is nonempty. No existing permission row is changed. Independent source review and eight isolated share tests pass; six native share tests remain required. |
+| The dependency check covered Python while frontend installation reported advisories | Remove unused libraries and update affected supported dependency lines. Compare the lockfile locally with downloaded public advisory JSON, without an audit upload. The recorded snapshot leaves two moderate development-tool matches and no high/critical matches; compatibility and browser acceptance remain separate gates. |
+| The first local advisory comparator could silently mis-handle unsupported data | Independent review reproduced five failing cases. Validate the complete advisory interval/version record before matching, reject linked packages, and preserve scoped/nested/aliased identities. All nine comparator tests now pass. |
+
+The child-row follow-up adds separate before-validation guards for both direct
+child saves and parent saves containing existing child names. The stored owner
+tuple is checked under a current lock for all four request/work-order child
+types. Six isolated regressions passed after reproducing 11 failed assertions;
+normal owned-row edits and the framework Administrator convention are retained.
+Four native methods cover both denial paths, valid edits and portal draft
+recomposition, and remain part of the real Frappe acceptance gate.
+
 ## Evidence boundaries
 
 - The isolated suite executes production functions with controlled Frappe/database boundaries. It demonstrates the specified calculations, guards and error handling; it does not reproduce MariaDB isolation or ERP document hooks.
