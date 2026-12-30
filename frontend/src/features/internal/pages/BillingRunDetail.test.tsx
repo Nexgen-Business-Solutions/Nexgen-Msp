@@ -412,4 +412,17 @@ describe('billing correction visibility', () => {
     expect(screen.getByRole('button', { name: 'Review invoice and send email' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Submit invoice' })).not.toBeInTheDocument();
   });
+
+  it('keeps an unknown notice outcome separate from queued success and resend guidance', async () => {
+    vi.mocked(internal.getBillingRunView).mockResolvedValue(view({ moves: [], notification: {
+      state: 'Unknown', invoice: 'R-SINV-2026-00022', to: ['accounts@example.test'], cc: [],
+    } } as never));
+    draw();
+    expect(await screen.findByText('Invoice notification: Unknown')).toBeInTheDocument();
+    expect(screen.getByText(/Review notification history and the email queue before deciding whether to resend/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review notifications' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Review invoice and send email' })).not.toBeInTheDocument();
+    expect(screen.queryByText('The notice is queued for the accounting contact.')).not.toBeInTheDocument();
+    expect(internal.runBillingAction).not.toHaveBeenCalled();
+  });
 });

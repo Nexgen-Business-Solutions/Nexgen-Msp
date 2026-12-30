@@ -644,7 +644,7 @@ class TestWhenItWasWrittenIsAnInstant(CommentCase):
 
 
 class TestWhatAMessageOwesIsSettledOneWayOrAnother(CommentCase):
-	"""Owed means a send that failed. Everything else is an answer, not a wait."""
+	"""Definite failures retry; Unknown remains unresolved until its dispatch is reviewed."""
 
 	def rule_of(self, written):
 		return frappe.db.get_value(COMMENT, written["name"], "notification_rule")
@@ -681,6 +681,14 @@ class TestWhatAMessageOwesIsSettledOneWayOrAnother(CommentCase):
 		)
 
 		for address in RequestCommentService._company_side(frappe.get_doc(REQUEST, name)):
+			queued = notifications.hand_to_queue(
+				[address],
+				"[MSP Request] New comment",
+				"<p>Already handed over.</p>",
+				reference_doctype=REQUEST,
+				reference_name=name,
+			)
+			self.assertTrue(queued.name, "Settled requires an actual native queue receipt")
 			NotificationDispatchService.record_event(
 				rule_key="request_comment_for_customer",
 				revision=1,
@@ -689,7 +697,7 @@ class TestWhatAMessageOwesIsSettledOneWayOrAnother(CommentCase):
 				template_name="MSP Request Comment For Customer",
 				subject="[MSP Request] New comment",
 				occurrence=f"event:comment:{written['name']}",
-				queue_id=None,
+				queue_id=queued.name,
 				business_doctype=REQUEST,
 				business_name=name,
 			)

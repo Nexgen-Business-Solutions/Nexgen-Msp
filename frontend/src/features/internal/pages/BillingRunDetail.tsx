@@ -229,11 +229,19 @@ export default function BillingRunDetail() {
 
       {data.notification && (
         <Banner title={`Invoice notification: ${data.notification.state}`}>
-          {data.notification.error || (data.notification.state === 'Sent' ? 'The email queue reports the notice sent.' : 'The notice is queued for the accounting contact.')}
+          {data.notification.error || (data.notification.state === 'Unknown'
+            ? 'Review notification history and the email queue before deciding whether to resend.'
+            : data.notification.state === 'Sent'
+              ? 'The email queue reports the notice sent.'
+              : data.notification.state === 'Queued'
+                ? 'The notice is queued for the accounting contact.'
+                : 'The notice was not queued.')}
           {data.notification.audit_error && <p>{data.notification.audit_error}</p>}
           {data.invoice_submitted && data.sales_invoice && (
-            <button type="button" className="ml-2 font-semibold underline" onClick={() => navigate(`/msp/billing/invoices/${encodeURIComponent(data.sales_invoice as string)}`)}>
-              Review invoice and send email
+            <button type="button" className="ml-2 font-semibold underline" onClick={() => navigate(data.notification?.state === 'Unknown'
+              ? '/msp/notifications'
+              : `/msp/billing/invoices/${encodeURIComponent(data.sales_invoice as string)}`)}>
+              {data.notification.state === 'Unknown' ? 'Review notifications' : 'Review invoice and send email'}
             </button>
           )}
         </Banner>

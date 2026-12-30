@@ -486,7 +486,7 @@ class NotificationTemplateService:
 		screen that was fine at eighteen rows becomes unusable at a hundred.
 		"""
 		NotificationTemplateService._guard()
-		notifications.ensure_templates()
+		notifications.ensure_templates(_commit=False)
 
 		names = dict(frappe.get_all("MSP Notification Rule", fields=["name", "display_name"], as_list=True))
 		drafts = {

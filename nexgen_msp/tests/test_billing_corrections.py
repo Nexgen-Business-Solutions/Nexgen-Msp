@@ -176,8 +176,9 @@ class TestAccountingCorrectionIntegration(CreditCase):
 		):
 			result = BillingService.submit_invoice(run, notify=1)
 		self.assertTrue(result["invoice_submitted"])
-		self.assertEqual(result["notification"]["state"], "Failed")
-		self.assertEqual(BillingService.get_run(run)["notification"]["state"], "Failed")
+		self.assertEqual(result["notification"]["state"], "Unknown")
+		self.assertEqual(BillingService.get_run(run)["notification"]["state"], "Unknown")
+		self.assertIn("before deciding whether to resend", result["notification"]["error"])
 		invoice.reload()
 		self.assertEqual(
 			[(str(row.due_date), row.invoice_portion) for row in invoice.payment_schedule], before

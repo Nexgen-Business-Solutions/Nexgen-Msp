@@ -57,6 +57,7 @@ export default function SalesInvoiceDetail() {
   const [attempt, setAttempt] = useState('');
   const [queued, setQueued] = useState<string | null>(null);
   const [mailError, setMailError] = useState<string | null>(null);
+  const [mailWarning, setMailWarning] = useState<{ invoice: string; message: string } | null>(null);
   const sending = useSendInvoiceEmail();
   const contracts = useMspContracts(reconciling ? {} : { status: '__none__' });
 
@@ -115,7 +116,7 @@ export default function SalesInvoiceDetail() {
                   setQueued(null);
                   setMailError(null);
                   sending.reset();
-                  setAttempt(crypto.randomUUID());
+                  if (mailWarning?.invoice !== data.name) setAttempt(crypto.randomUUID());
                   setMailing(true);
                 }}
                 className={btn}
@@ -349,7 +350,9 @@ export default function SalesInvoiceDetail() {
         requireRecipient
         busy={sending.isLoading}
         result={queued}
-        error={mailError || (sending.error instanceof Error ? sending.error.message : null)}
+        warning={mailWarning?.invoice === data.name ? mailWarning.message : null}
+        onReviewDelivery={() => navigate('/msp/notifications')}
+        error={mailWarning?.invoice === data.name ? null : mailError || (sending.error instanceof Error ? sending.error.message : null)}
         onCancel={() => setMailing(false)}
         onConfirm={async (_recipients, draft) => {
           if (!draft) return;
@@ -362,9 +365,17 @@ export default function SalesInvoiceDetail() {
               setAttempt(crypto.randomUUID());
               return;
             }
+            if (sent.state !== 'Queued' && sent.state !== 'Sent') {
+              setMailWarning({ invoice: data.name, message: sent.error || 'Review notification history and the email queue before deciding whether to resend.' });
+              // Keep the same request ID. An ambiguous response is not permission
+              // to create another delivery, including after closing this dialog.
+              return;
+            }
             setQueued(`${sent.state} for ${sent.to.join(', ')}${sent.cc.length ? `, copied to ${sent.cc.join(', ')}` : ''}. Delivery status is shown in Previous sends.`);
           } catch {
-            // An interrupted response reuses the same request ID on retry.
+            setMailWarning({ invoice: data.name, message: 'The response was interrupted and the delivery outcome is uncertain. Review notification history and the email queue before deciding whether to resend.' });
+            // A lost response may follow a committed queue entry. Keep this attempt
+            // across close/reopen and read its history before any new delivery.
           }
         }}
       />

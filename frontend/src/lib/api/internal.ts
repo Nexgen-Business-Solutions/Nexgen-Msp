@@ -1493,7 +1493,7 @@ export type BillingRunDetail = {
   invoice_status: string | null;
   invoice_submitted: boolean;
   notification?: {
-    state: 'Queued' | 'Sent' | 'Skipped' | 'Failed';
+    state: 'Queued' | 'Sent' | 'Skipped' | 'Failed' | 'Unknown';
     invoice: string;
     to: string[];
     cc: string[];

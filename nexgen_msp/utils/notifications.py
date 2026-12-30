@@ -331,7 +331,7 @@ def shipped_html(template_name):
 	return SHELL.format(app_name=APP_NAME, tagline=APP_TAGLINE, body=spec["body"], year="{{ year }}")
 
 
-def ensure_templates():
+def ensure_templates(_commit=True):
 	"""Create every template this app sends, so a fresh site is never mute.
 
 	Create, and nothing else. This used to reassign the subject and the HTML of templates
@@ -355,7 +355,8 @@ def ensure_templates():
 		doc.insert(ignore_permissions=True)
 		created.append(name)
 
-	if created:
+	# Migration owns its transaction; rendering inside a business operation does not.
+	if created and _commit:
 		frappe.db.commit()
 
 	return created
@@ -391,7 +392,7 @@ def render(name, context):
 	name and not as markup. The subject is a line of text and is filled as written.
 	"""
 	if not frappe.db.exists("Email Template", name):
-		ensure_templates()
+		ensure_templates(_commit=False)
 
 	template = frappe.get_doc("Email Template", name)
 	context = {
@@ -529,6 +530,96 @@ def _record_event_send(
 		)
 
 
+class UncertainDelivery:
+	"""An internal receipt that must never imply success or a safe automatic retry."""
+
+	def __init__(self, error):
+		self.error = error
+		self.name = None
+
+	def __bool__(self):
+		return False
+
+
+def delivery_state(receipt):
+	if isinstance(receipt, UncertainDelivery):
+		return "Unknown"
+	return "Queued" if receipt else "Failed"
+
+
+def _queue_id(receipt):
+	name = receipt if isinstance(receipt, str) else getattr(receipt, "name", None)
+	return name if isinstance(name, str) and name else None
+
+
+class _QueueAttempt:
+	"""A queue-only savepoint, including callbacks that SQL rollback does not remove.
+
+	This is not a general nested transaction manager. Queue creation is deferred and
+	must not commit its caller. If an extension settles that transaction anyway, or
+	the savepoint cannot be rolled back, its outcome remains Unknown.
+	"""
+
+	def __init__(self):
+		self.name = "msp_notice_" + frappe.generate_hash(length=12)
+		self.started = False
+		self.settled = False
+		self.callbacks = []
+		self.marker = self._settled
+
+	def _settled(self):
+		self.settled = True
+
+	def begin(self):
+		managers = [
+			frappe.db.before_commit,
+			frappe.db.after_commit,
+			frappe.db.before_rollback,
+			frappe.db.after_rollback,
+		]
+		deferred = getattr(frappe.local, "deferred_enqueue_after_commit", None)
+		if deferred is not None and all(deferred is not manager for manager in managers):
+			managers.append(deferred)
+		self.callbacks = [(manager, len(manager)) for manager in managers]
+		frappe.db.savepoint(self.name)
+		self.started = True
+		frappe.db.after_commit.add(self.marker)
+		frappe.db.after_rollback.add(self.marker)
+
+	def remove_markers(self):
+		if not self.started or self.settled:
+			return
+		for manager, count in self.callbacks:
+			if manager is frappe.db.after_commit or manager is frappe.db.after_rollback:
+				for callback in manager.cut(count):
+					if callback is not self.marker:
+						manager.add(callback)
+
+	def finish(self):
+		if self.settled:
+			return False
+		frappe.db.release_savepoint(self.name)
+		self.remove_markers()
+		return True
+
+	def rollback(self):
+		if not self.started:
+			return True
+		if self.settled:
+			return False
+		try:
+			frappe.db.rollback(save_point=self.name)
+			# Keep every caller callback. A rolled-back queue must not be sent by a
+			# later commit through a callback created during this attempt.
+			for manager, count in self.callbacks:
+				manager.truncate(count)
+			frappe.db.release_savepoint(self.name)
+			return True
+		except Exception:
+			self.remove_markers()
+			return False
+
+
 def send(
 	name,
 	recipients,
@@ -543,8 +634,8 @@ def send(
 ):
 	"""Queue a branded email. Never let a mail failure break the operation that triggered it.
 
-	What comes back is the queued row when there is one, so a caller that has to trace its
-	own mail can; it is still only ever read as "something was queued" or "nothing was".
+	Return the queue row on success, False after a confirmed uncommitted failure, or
+	a falsey UncertainDelivery requiring review. Retry callers must inspect delivery_state.
 
 	`occurrence` is a stable identifier for this business event, chosen by the caller, so
 	that the same event retried is recognised as the same delivery. Left out, every call is
@@ -602,18 +693,25 @@ def send(
 		if not recipients and not cc and not bcc:
 			return False
 
+	attempt = _QueueAttempt()
+	groups = []
+	tried = []
+	occurrence = f"event:{occurrence}" if occurrence else f"event:{frappe.generate_hash(length=12)}"
 	try:
+		attempt.begin()
 		# the template the settings name, which is the one an administrator chose. Today the
 		# registry permits exactly one per notification, so this is the same template the
 		# caller passed — and it stays right the day a second one is registered, instead of
 		# silently sending the old one
 		template_name = (settings or {}).get("template_name") or name
-		occurrence = f"event:{occurrence}" if occurrence else f"event:{frappe.generate_hash(length=12)}"
 		sent = None
-
-		for group in _by_language(template_name, recipients, cc, bcc, customer, context):
+		groups = _by_language(template_name, recipients, cc, bcc, customer, context)
+		for group in groups:
+			tried.append(group)
 			queued = _hand_over(group, reference_doctype, reference_name, attachments, now)
-			sent = sent or queued or True
+			if not _queue_id(queued):
+				raise RuntimeError("The email queue did not return an accepted message.")
+			sent = sent or queued
 
 			if settings:
 				_record_event_send(
@@ -627,10 +725,36 @@ def send(
 					occurrence=occurrence,
 				)
 
-		return sent or True
+		if not sent:
+			raise RuntimeError("No recipients accepted this message.")
+		if attempt.finish():
+			return sent
 	except Exception:
-		frappe.log_error(title=f"{name} could not be sent", message=frappe.get_traceback())
-		return False
+		failure = frappe.get_traceback()
+		rolled_back = attempt.rollback()
+		frappe.log_error(title=f"{name} could not be sent", message=failure)
+		if rolled_back:
+			return False
+
+	# A commit outside this boundary, or an unsuccessful rollback, leaves delivery
+	# uncertain. Preserve the existing dispatch contract: Unknown is reviewed, never
+	# automatically retried. Ordinary known failures above remain safely retryable.
+	if settings:
+		for group in tried:
+			_record_event_send(
+				settings,
+				name,
+				group,
+				group["subject"],
+				None,
+				reference_doctype,
+				reference_name,
+				occurrence=occurrence,
+			)
+	return UncertainDelivery(
+		"Whether this notification was queued could not be confirmed. "
+		"Review notification history and the email queue before deciding whether to resend."
+	)
 
 
 def _hand_over(group, reference_doctype, reference_name, attachments, now):
@@ -684,6 +808,9 @@ def hand_to_queue(
 			attachments=attachments or None,
 			message_id=message_id,
 			now=now,
+			# Keep one traceable queue entry per language group, including >100 To
+			# recipients. Native bulk fallback returns None and duplicates each copy.
+			is_notification=True,
 		)
 
 	from frappe.email.doctype.email_queue.email_queue import QueueBuilder
@@ -699,9 +826,15 @@ def hand_to_queue(
 		reference_name=reference_name,
 		attachments=attachments or None,
 		message_id=message_id,
+		is_notification=True,
 	)
 
-	return builder.process(send_now=now)
+	# Match frappe.sendmail: even an immediate notification runs only after the
+	# transaction commits. Inline send can commit the caller and lose its locks.
+	queued = builder.process(send_now=False)
+	if now and queued:
+		frappe.db.after_commit.add(queued.send)
+	return queued
 
 
 def _company_of(reference_doctype, reference_name):

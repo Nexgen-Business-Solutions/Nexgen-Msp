@@ -481,12 +481,13 @@ class RequestCommentService:
 			frappe.db.commit()
 			return True
 
-		if not RequestCommentService._tell(doc, comment):
-			# nothing of ours was written, and the row is let go rather than held for the
-			# rest of a sweep that still has other messages to deliver
+		receipt = RequestCommentService._tell(doc, comment)
+		if not receipt:
+			# Failed sends remain owed. Unknown also keeps notified=0 until its
+			# dispatch is resolved, while the recorded recipients are never resent.
 			frappe.db.commit()
 
-			return False
+			return receipt
 
 		frappe.db.set_value(COMMENT, comment.name, "notified", 1, update_modified=False)
 		frappe.db.commit()
@@ -530,8 +531,9 @@ class RequestCommentService:
 				# history, which another worker may have written to since. Each delivery
 				# starts its own transaction so that what it reads is what is committed
 				frappe.db.commit()
-				RequestCommentService._deliver(request, frappe.get_doc(COMMENT, row["name"]))
-				done += 1
+				settled = RequestCommentService._deliver(request, frappe.get_doc(COMMENT, row["name"]))
+				if settled is True:
+					done += 1
 			except Exception:
 				# never rolled back: this runs inside whatever else the tick is doing, and
 				# undoing that to report one mail would cost more than the mail
@@ -629,17 +631,24 @@ class RequestCommentService:
 		# a person who is named is told so, once: the mail that says they were named is the
 		# whole comment as well, so it replaces the ordinary one rather than following it
 		recipients = [address for address in recipients if address not in named]
+		unconfirmed = (
+			notifications.UncertainDelivery(
+				"An earlier notification is still Unknown. Review its dispatch before retrying."
+			)
+			if RequestCommentService._unconfirmed(comment)
+			else None
+		)
 
 		# nobody left to write to: either this message was addressed to its own author, or
 		# an earlier attempt already handed every address of it to the queue
 		if not recipients and not named:
-			return True
+			return unconfirmed if unconfirmed is not None else True
 
 		context = RequestCommentService._context(doc, comment)
 		handed = True
 
 		if recipients:
-			handed = notifications.send(
+			receipt = notifications.send(
 				template,
 				recipients,
 				context,
@@ -651,6 +660,9 @@ class RequestCommentService:
 				# comment already handed to the queue, which is what makes a retry a retry
 				exclude=[comment.author_user, *told],
 			)
+			if notifications.delivery_state(receipt) == "Unknown":
+				unconfirmed = receipt
+			handed = bool(receipt)
 
 		if named:
 			# the mention is its own delivery, so a comment whose first mail went out and
@@ -659,20 +671,39 @@ class RequestCommentService:
 			left = [address for address in named if address not in already]
 
 			if left:
-				handed = (
-					notifications.send(
-						registry.rule(MENTION)["template_name"],
-						left,
-						context,
-						reference_doctype=REQUEST,
-						reference_name=doc.name,
-						occurrence=f"mention:{comment.name}",
-						exclude=[comment.author_user, *already],
-					)
-					and handed
+				receipt = notifications.send(
+					registry.rule(MENTION)["template_name"],
+					left,
+					context,
+					reference_doctype=REQUEST,
+					reference_name=doc.name,
+					occurrence=f"mention:{comment.name}",
+					exclude=[comment.author_user, *already],
 				)
+				if notifications.delivery_state(receipt) == "Unknown":
+					unconfirmed = receipt
+				handed = bool(receipt) and handed
 
-		return handed
+		return unconfirmed if unconfirmed is not None else handed
+
+	@staticmethod
+	def _unconfirmed(comment):
+		"""An ambiguous receipt blocks completion as well as automatic resend."""
+		return bool(
+			frappe.db.exists(
+				"MSP Notification Dispatch",
+				{
+					"event_occurrence_key": (
+						"in",
+						(
+							f"event:comment:{comment.name}",
+							f"event:mention:{comment.name}",
+						),
+					),
+					"status": "Unknown",
+				},
+			)
+		)
 
 	@staticmethod
 	def _named_to_tell(doc, comment):

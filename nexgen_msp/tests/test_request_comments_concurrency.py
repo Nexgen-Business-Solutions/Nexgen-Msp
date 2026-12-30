@@ -133,4 +133,8 @@ class TestTwoWorkersOnOneComment(TwoWorkerCase):
 		self.assertEqual(
 			self.queued_to(self.asker), before, "an address already handed over is not written again"
 		)
-		self.assertEqual(frappe.db.get_value(COMMENT, written["name"], "notified"), 1)
+		self.assertEqual(
+			frappe.db.get_value(COMMENT, written["name"], "notified"),
+			0,
+			"Unknown has blocked resend, but remains unresolved until its dispatch is reviewed",
+		)

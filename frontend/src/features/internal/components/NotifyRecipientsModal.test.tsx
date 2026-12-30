@@ -133,6 +133,15 @@ describe('manual invoice composer', () => {
     expect(within(history).getByText('copy@example.test')).toBeInTheDocument();
     expect(within(history).getByText('Mail unavailable')).toBeInTheDocument();
   });
+  it('explains an Unknown previous send even when no error text was stored', async () => {
+    vi.mocked(internal.getInvoiceEmailRecipients).mockResolvedValue(invoice({ attempts: [{
+      invoice: 'INV-1', request_id: 'uncertain-1', state: 'Unknown', to: ['accounts@example.test'], cc: [],
+    }] }) as never);
+    show(true);
+    const history = await screen.findByRole('region', { name: 'Previous sends' });
+    expect(within(history).getByText('Unknown')).toBeInTheDocument();
+    expect(within(history).getByText(/Review notification history and the email queue before deciding whether to resend/)).toBeInTheDocument();
+  });
   it('keeps the send disabled during an in-flight request', async () => {
     show(true, { busy: true });
     expect(await screen.findByRole('button', { name: 'Sending…' })).toBeDisabled();

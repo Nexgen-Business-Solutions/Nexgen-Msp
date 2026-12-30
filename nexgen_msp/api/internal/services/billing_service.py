@@ -3881,12 +3881,12 @@ class BillingService:
 			except Exception:
 				frappe.log_error(title="Posted invoice notification failed", message=frappe.get_traceback())
 				outcome = {
-					"state": "Failed",
+					"state": "Unknown",
 					"to": [],
 					"cc": [],
 					"invoice": invoice.name,
-					"error": "The invoice was posted, but its notice could not be queued. "
-					"Open the invoice to review recipients and send it again.",
+					"error": "The invoice was posted, but its notification outcome could not be confirmed. "
+					"Review notification history and the email queue before deciding whether to resend.",
 				}
 		try:
 			doc.add_comment("Comment", "[invoice-notice] " + html.escape(frappe.as_json(outcome)))
@@ -4224,14 +4224,20 @@ class BillingService:
 			cc=copies,
 			occurrence=f"invoice-posted:{invoice.name}",
 		)
+		state = notifications.delivery_state(queued)
 		return {
-			"state": "Queued" if queued else "Failed",
+			"state": state,
 			"invoice": invoice.name,
 			"to": recipients,
 			"cc": copies,
 			"attempt": getattr(queued, "name", None),
-			"error": None
-			if queued
+			"error": (
+				"The invoice was posted, but its notification outcome could not be confirmed. "
+				"Review notification history and the email queue before deciding whether to resend."
+			)
+			if state == "Unknown"
+			else None
+			if state == "Queued"
 			else "The invoice was posted, but its notice was not queued. "
 			"Open the invoice to review recipients and send it again.",
 		}

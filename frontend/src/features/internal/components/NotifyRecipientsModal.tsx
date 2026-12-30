@@ -19,7 +19,9 @@ type Props = {
   requireRecipient?: boolean;
   busy?: boolean;
   result?: string | null;
+  warning?: string | null;
   error?: string | null;
+  onReviewDelivery?: () => void;
   onCancel: () => void;
   onConfirm: (recipients: string[], draft?: InvoiceEmailDraft) => void;
 };
@@ -39,7 +41,7 @@ const fieldClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm 
 const NotifyRecipientsModal: React.FC<Props> = ({
   open, run, invoice, confirmLabel, title = 'Notify the accounting contact',
   subtitle = 'Posting sends its notice only to the designated accounting contact.',
-  requireRecipient = false, busy, result, error, onCancel, onConfirm,
+  requireRecipient = false, busy, result, warning, error, onReviewDelivery, onCancel, onConfirm,
 }) => {
   const ofRun = useInvoiceRecipients(open && !invoice ? run : undefined);
   const ofInvoice = useInvoiceEmailRecipients(open && invoice ? invoice : undefined);
@@ -81,7 +83,7 @@ const NotifyRecipientsModal: React.FC<Props> = ({
         : !subject.trim() || subject.length > 200 || /[\r\n]/.test(subject) ? 'Enter a subject of 1–200 characters on one line.'
           : !message.trim() || message.length > 20000 ? 'Enter a message of 1–20000 characters.' : null;
   const nobody = invoice ? !wanted.length : !chosen.length;
-  const disabled = busy || query.isLoading || Boolean(query.error) || !query.data || Boolean(result)
+  const disabled = busy || query.isLoading || Boolean(query.error) || !query.data || Boolean(result) || Boolean(warning)
     || (invoice ? Boolean(validation) : requireRecipient && nobody);
   const change = (setter: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setter(event.target.value);
@@ -167,6 +169,10 @@ const NotifyRecipientsModal: React.FC<Props> = ({
           ) : <p className="text-sm text-amber-800">{named?.refusal || 'No billing contact is named for this company.'} Posting will skip the notice. You can send the posted invoice manually after reviewing a recipient.</p>}
           {!invoice && nobody && <p className="text-xs text-slate-500">Nobody is ticked, so no notice goes out. The invoice is posted all the same.</p>}
           {error && <p role="alert" className="flex gap-2 text-sm text-red-700"><AlertCircle size={16} />{error}</p>}
+          {warning && <div role="alert" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="flex gap-2"><AlertCircle size={16} className="shrink-0" />{warning}</p>
+            {onReviewDelivery && <button type="button" onClick={onReviewDelivery} className="font-semibold underline">Review notifications</button>}
+          </div>}
           {result && <p role="status" className="flex gap-2 text-sm text-emerald-800"><Check size={16} />{result}</p>}
           {!!document?.attempts.length && (
             <section aria-label="Previous sends"><h3 className="mb-2 text-xs font-semibold uppercase text-slate-500">Previous sends</h3>
@@ -177,7 +183,9 @@ const NotifyRecipientsModal: React.FC<Props> = ({
                   {!!attempt.cc.length && <p className="break-words">CC: <BusinessText>{attempt.cc.join(', ')}</BusinessText></p>}
                   {attempt.subject && <p><BusinessText>{attempt.subject}</BusinessText></p>}
                   <p className="text-slate-500"><BusinessText>{attempt.by}</BusinessText> · {String(attempt.on || '').slice(0, 16)}</p>
-                  {attempt.error && <p className="text-red-700">{attempt.error}</p>}
+                  {attempt.state === 'Unknown'
+                    ? <p className="text-amber-900">{attempt.error || 'Review notification history and the email queue before deciding whether to resend.'}</p>
+                    : attempt.error && <p className="text-red-700">{attempt.error}</p>}
                 </div>
               ))}</div>
             </section>

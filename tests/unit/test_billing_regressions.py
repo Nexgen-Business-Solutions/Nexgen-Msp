@@ -102,6 +102,14 @@ class BillingBoundary(unittest.TestCase):
 		self.notifications.summary_table = lambda rows: str(rows)
 		self.notifications.portal_url = lambda route: route
 		self.notifications.render = Mock(return_value=("Invoice INV-1", "<p>Your invoice is ready.</p>"))
+		notice_tree = ast.parse((ROOT / "nexgen_msp/utils/notifications.py").read_text())
+		notice_tree.body = [
+			node
+			for node in notice_tree.body
+			if isinstance(node, (ast.ClassDef, ast.FunctionDef))
+			and node.name in ("UncertainDelivery", "delivery_state", "_queue_id")
+		]
+		exec(compile(notice_tree, "notifications receipt", "exec"), self.notifications.__dict__)
 		self.pdf = Row(render=Mock(return_value=b"%PDF-example"))
 		utilities_package = types.ModuleType("nexgen_msp.utils")
 		utilities_package.notifications = self.notifications
@@ -244,6 +252,17 @@ class BillingBoundary(unittest.TestCase):
 			(["accounts@example.test"], []),
 		)
 
+	def test_automatic_notice_does_not_describe_an_unknown_queue_as_safe_to_resend(self):
+		self.B.billing_contact_email = lambda _: ("accounts@example.test", None)
+		self.notifications.send.return_value = self.notifications.UncertainDelivery("Review the queue.")
+		run = self.run_doc()
+		run.lines = [self.line()]
+		result = self.B._notify_customer(run, Row(name="INV-1"), self.B._invoice_groups(run))
+		self.assertEqual(result["state"], "Unknown")
+		self.assertIn("before", result["error"])
+		self.assertNotIn("send it again", result["error"])
+		self.assertIsNone(result["attempt"])
+
 	def test_posting_preserves_explicit_terms_and_reports_mail_failure(self):
 		run = self.run_doc()
 		schedule = [
@@ -266,7 +285,7 @@ class BillingBoundary(unittest.TestCase):
 		self.B.get_run = lambda name: {"name": name, "invoice_submitted": invoice.docstatus == 1}
 		result = self.B.submit_invoice("RUN-1")
 		self.assertTrue(result["invoice_submitted"])
-		self.assertEqual(result["notification"]["state"], "Failed")
+		self.assertEqual(result["notification"]["state"], "Unknown")
 		self.assertIs(invoice.payment_schedule, schedule)
 		self.assertEqual(invoice.payment_terms_template, "Contract 50/50")
 		self.assertEqual(invoice.due_date, "2026-11-15")
