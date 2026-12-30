@@ -34,7 +34,7 @@ class InvoiceMailCase(InvoiceCase):
 		made = CustomerService.add_billing_contact(
 			customer=self.customer,
 			full_name="Accounts Payable",
-			email=email or f"zztest.pay{self.tag}@example.invalid",
+			email=email or f"zztest.pay{self.tag}@example.test",
 		)
 		self.track("Contact", made["contact"])
 
@@ -420,19 +420,19 @@ class TestReviewedManualInvoiceSend(InvoiceMailCase):
 		result = InvoiceEmailService.send(
 			name=name,
 			request_id="reviewed-manual",
-			to=["new@example.invalid", "NEW@example.invalid"],
-			cc=["copy@example.invalid", "new@example.invalid"],
+			to=["new@example.test", "NEW@example.test"],
+			cc=["copy@example.test", "new@example.test"],
 			subject="Reviewed invoice",
 			message="Please review the attached invoice.",
 		)
 		self.assertEqual(result["state"], "Queued")
-		self.assertEqual(result["to"], ["new@example.invalid"])
-		self.assertEqual(result["cc"], ["copy@example.invalid"])
+		self.assertEqual(result["to"], ["new@example.test"])
+		self.assertEqual(result["cc"], ["copy@example.test"])
 		queue = self.queued_for(name)
 		self.assertEqual(len(queue), 1)
 		self.assertIn("Reviewed invoice", queue[0]["message"])
 		self.assertIn(f"Invoice-{name}.pdf", queue[0]["message"])
 		self.assertEqual(frappe.db.get_value("Customer", self.customer, "msp_billing_contact"), before)
 		stored = InvoiceEmailService.history(name)["attempts"]
-		self.assertEqual(stored[0]["cc"], ["copy@example.invalid"])
+		self.assertEqual(stored[0]["cc"], ["copy@example.test"])
 		self.assertEqual(stored[0]["subject"], "Reviewed invoice")
