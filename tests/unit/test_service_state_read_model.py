@@ -85,6 +85,30 @@ class ServiceStateReadModelTests(unittest.TestCase):
 
 		self.assertEqual(self.assignments.current_state(Document())["billing_status"], "Billable")
 
+	def test_future_resume_accepts_non_mapping_child_documents(self):
+		# Frappe Document exposes get(), but no __getitem__. Lifecycle outcomes pass
+		# actual suspension child documents, whereas SQL readers pass dictionaries.
+		class ChildDocument:
+			def __init__(self, **fields):
+				self.__dict__.update(fields)
+
+			def get(self, key, filters=None, limit=None, default=None):
+				return self.__dict__.get(key, default)
+
+		pause = ChildDocument(suspended_on="2026-12-01", resumed_on="2027-01-04")
+		state = self.assignments.current_state(self.row(), [pause])
+		self.assertEqual(state["operational_status"], "Suspended")
+		self.assertEqual(state["suspended_from"], "2026-12-01")
+		self.assertEqual(
+			state["scheduled_changes"],
+			[{"action": "resume", "effective_date": "2027-01-04", "status": "Active"}],
+		)
+		resumed = self.assignments.current_state(self.row(), [pause], on_date="2027-01-04")
+		self.assertEqual(resumed["operational_status"], "Active")
+		self.assertIsNone(resumed["suspended_from"])
+		self.assertEqual(resumed["scheduled_changes"], [])
+		self.assertEqual(pause.resumed_on, "2027-01-04", "Reading must preserve the dated decision")
+
 	def test_future_start_is_not_counted_as_running_or_offered_for_setup(self):
 		row = self.row()
 		row["effective_start_date"] = "2027-01-04"

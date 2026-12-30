@@ -160,7 +160,7 @@ def current_state(row, pauses=None, on_date=None):
 		pause.get("suspended_on")
 		for pause in pauses
 		if pause.get("suspended_on")
-		and (not pause.get("resumed_on") or frappe.utils.getdate(pause["resumed_on"]) > day)
+		and (not pause.get("resumed_on") or frappe.utils.getdate(pause.get("resumed_on")) > day)
 	]
 	return {
 		"operational_status": status,
