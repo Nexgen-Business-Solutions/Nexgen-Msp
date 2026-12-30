@@ -171,6 +171,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
 
     return buildServiceAssignmentRowActions({
       status: service.operational_status,
+      datedChange: service.dated_change,
       canWrite: canAct,
       // a machine they gave back is acted on from its next holder's page, not from here
       currentHolding: Boolean(service.current_holding),
@@ -350,12 +351,16 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
                     <ServiceState
                       status={service.operational_status}
                       suspendedFrom={service.suspended_from}
+                      scheduledChanges={service.scheduled_changes}
                     />
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <div className="flex justify-end">
                       {canAct && service.operational_status !== 'Ended' && (
-                        <RowActionsMenu actions={serviceActions(service, deviceOf(service))} />
+                        <RowActionsMenu
+                          actions={serviceActions(service, deviceOf(service))}
+                          disabledReason={service.dated_change ? 'A change to this service is already set for a day to come.' : undefined}
+                        />
                       )}
                     </div>
                   </td>

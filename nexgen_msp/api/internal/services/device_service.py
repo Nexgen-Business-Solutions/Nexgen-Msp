@@ -5,7 +5,7 @@ from nexgen_msp.api.internal.services.service_definition_service import (
 )
 
 from nexgen_msp.api.internal.services.contract_service import ContractService
-from nexgen_msp.utils import billing_marks
+from nexgen_msp.utils import assignments, billing_marks
 from nexgen_msp.utils import device_holders as holders
 from nexgen_msp.utils import identifiers
 from nexgen_msp.utils import operations
@@ -68,11 +68,11 @@ class DeviceService:
         return {
             "active_devices": count("device.status = 'Active'"),
             "devices_without_services": count(
-                """device.status = 'Active'
+                f"""device.status = 'Active'
                    and not exists (
                        select 1 from `tabMSP Service Assignment` sa
                        where sa.managed_device = device.name
-                         and sa.operational_status in %(open)s
+                         and {assignments.status_sql()} in %(open)s
                    )"""
             ),
             "devices_in_stock": count("device.status = 'Stock'"),
@@ -105,10 +105,10 @@ class DeviceService:
         if coverage == "no_service":
             conditions.append("device.status = 'Active'")
             conditions.append(
-                """not exists (
+                f"""not exists (
                     select 1 from `tabMSP Service Assignment` sa
                     where sa.managed_device = device.name
-                      and sa.operational_status in %(open)s
+                      and {assignments.status_sql()} in %(open)s
                 )"""
             )
         elif coverage in ("stock", "unassigned"):
@@ -180,29 +180,29 @@ class DeviceService:
                 holder.lifecycle_status as user_status,
                 (select count(*) from `tabMSP Service Assignment` sa
                     where sa.managed_device = device.name
-                      and sa.operational_status = 'Active') as active_services,
+                      and {assignments.status_sql()} = 'Active') as active_services,
                 (select count(*) from `tabMSP Service Assignment` sa
                     where sa.managed_device = device.name
-                      and sa.operational_status != 'Active') as inactive_services,
+                      and {assignments.status_sql()} != 'Active') as inactive_services,
                 (select group_concat(distinct coalesce(item.item_name, sa.service_item)
                         order by item.item_name separator ', ')
                     from `tabMSP Service Assignment` sa
                     left join `tabItem` item on item.name = sa.service_item
                     where sa.managed_device = device.name
-                      and sa.operational_status in %(open)s) as services,
+                      and {assignments.status_sql()} in %(open)s) as services,
                 (select group_concat(distinct coalesce(item.item_name, sa.service_item)
                         order by item.item_name separator ', ')
                     from `tabMSP Service Assignment` sa
                     left join `tabItem` item on item.name = sa.service_item
                     where sa.managed_device = device.name
-                      and sa.operational_status not in %(open)s) as inactive_service_names,
+                      and {assignments.status_sql()} not in %(open)s) as inactive_service_names,
                 (select r.note from `tabMSP Remark` r
                     where r.parent = device.name and r.parenttype = 'MSP Managed Device'
                     order by r.idx desc limit 1) as remarks,
                 exists (
                     select 1 from `tabMSP Service Assignment` sa
                     where sa.managed_device = device.name
-                      and sa.operational_status in %(open)s
+                      and {assignments.status_sql()} in %(open)s
                 ) as has_services
             {base_from}
             {where}
@@ -257,9 +257,9 @@ class DeviceService:
             raise NotFoundError(f"Managed Device {device} not found.", "NOT_FOUND")
 
         open_items = frappe.db.sql_list(
-            """
+            f"""
             select sa.service_item from `tabMSP Service Assignment` sa
-            where sa.managed_device = %(device)s and sa.operational_status in %(open)s
+            where sa.managed_device = %(device)s and {assignments.status_sql()} in %(open)s
             """,
             {"device": device, "open": OPEN_ASSIGNMENT_STATUSES},
         )
@@ -445,12 +445,14 @@ class DeviceService:
             from `tabMSP Service Assignment` sa
             left join `tabItem` item on item.name = sa.service_item
             where sa.managed_device = %(device)s
-            order by field(sa.operational_status, 'Ended', 'Cancelled') asc,
+            order by field({assignments.status_sql()}, 'Ended', 'Cancelled') asc,
                      sa.effective_start_date desc
             """,
             {"device": device},
             as_dict=True,
         )
+
+        assignments.decorate_current_state(services)
 
         requests = frappe.db.sql(
             f"""
@@ -972,7 +974,7 @@ class DeviceService:
             raise ValidationError("customer is required.", "VALIDATION_ERROR")
 
         rows = frappe.db.sql(
-            """
+            f"""
             select
                 d.name, d.hostname, d.device_type, d.status, d.serial_number,
                 d.assigned_client_user, d.assigned_date,
@@ -986,7 +988,7 @@ class DeviceService:
                 (select count(*)
                    from `tabMSP Service Assignment` sa
                   where sa.managed_device = d.name
-                    and sa.operational_status in %(open)s) as open_services
+                    and {assignments.status_sql()} in %(open)s) as open_services
             from `tabMSP Managed Device` d
             left join `tabMSP Client User` cu on cu.name = d.assigned_client_user
             where d.customer = %(customer)s

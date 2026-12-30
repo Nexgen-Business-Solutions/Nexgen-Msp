@@ -1,3 +1,4 @@
+import ServiceState from '../components/ServiceState';
 import { useState } from 'react';
 import BusinessText from '@/shared/components/BusinessText';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -817,7 +818,7 @@ export default function CustomerContract() {
                       {row.uom && <p className="text-xs text-slate-400">Sold in {row.uom}</p>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <StatusBadge value={row.operational_status} />
+                      <ServiceState status={row.operational_status} scheduledChanges={row.scheduled_changes} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-500">
                       {row.billing_status}
@@ -828,12 +829,7 @@ export default function CustomerContract() {
                     <td className="px-4 py-3 text-right">
                       <RowActionsMenu
                         disabledReason={
-                          // the reason explains why the acts on a running service are gone,
-                          // so it is only given when those are the acts in question: a
-                          // pending service can still be cancelled, and saying nothing is
-                          // available would take that away too
-                          row.dated_change &&
-                          ['Active', 'Suspended'].includes(row.operational_status)
+                          row.dated_change
                             ? 'A change to this service is already set for a day to come.'
                             : undefined
                         }
@@ -874,7 +870,7 @@ export default function CustomerContract() {
                             icon: Trash2,
                             danger: true,
                             onClick: () => setCancellingHeld(row),
-                            disabled: row.operational_status !== 'Pending Setup',
+                            disabled: row.operational_status !== 'Pending Setup' || row.dated_change,
                           },
                         ]}
                       />

@@ -177,6 +177,9 @@ class ServiceLifecycleService:
             )
 
         on_date = ServiceLifecycleService._day(effective_date, _within_request)
+        assignments.assert_transition_day(
+            doc, doc.get("suspension_log"), on_date, within_request=bool(_within_request)
+        )
         ServiceLifecycleService._after_start(doc, on_date)
         notes = ServiceLifecycleService._after_invoices(doc, on_date, confirm_billed, notes)
 
@@ -234,6 +237,9 @@ class ServiceLifecycleService:
             )
 
         on_date = ServiceLifecycleService._day(effective_date, _within_request)
+        assignments.assert_transition_day(
+            doc, doc.get("suspension_log"), on_date, within_request=bool(_within_request)
+        )
         suspended_on = frappe.utils.getdate(running.suspended_on)
 
         if on_date < suspended_on:
@@ -291,6 +297,9 @@ class ServiceLifecycleService:
         # the change, whose own date is what the backdating rule is read against
         end_on = UserService._end_date_for(
             doc, effective_date, allow_past=_replaced, within_request=_within_request
+        )
+        assignments.assert_transition_day(
+            doc, doc.get("suspension_log"), end_on, within_request=bool(_within_request)
         )
         request = UserService._checked_request(source_request, doc.customer)
 
@@ -363,6 +372,9 @@ class ServiceLifecycleService:
             )
 
         on_date = ServiceLifecycleService._day(effective_date, _within_request)
+        assignments.assert_transition_day(
+            doc, doc.get("suspension_log"), on_date, within_request=bool(_within_request)
+        )
 
         wanted_item = service_item or doc.service_item
         wanted_quantity = doc.quantity if quantity is None else frappe.utils.flt(quantity)
@@ -548,6 +560,8 @@ class ServiceLifecycleService:
         if not frappe.db.exists("MSP Service Assignment", assignment):
             raise NotFoundError(f"Service Assignment {assignment} not found.", "NOT_FOUND")
 
+        # Serialize competing direct lifecycle writes before reading the stored decision.
+        frappe.db.sql("select name from `tabMSP Service Assignment` where name = %s for update", assignment)
         return frappe.get_doc("MSP Service Assignment", assignment)
 
     @staticmethod
@@ -999,8 +1013,7 @@ class ServiceLifecycleService:
             "assignment_scope": doc.assignment_scope,
             "client_user": doc.client_user,
             "managed_device": doc.managed_device,
-            "operational_status": doc.operational_status,
-            "billing_status": doc.billing_status,
+            **assignments.current_state(doc, doc.get("suspension_log")),
             "quantity": doc.quantity,
             "effective_start_date": doc.effective_start_date,
             "effective_end_date": doc.effective_end_date,

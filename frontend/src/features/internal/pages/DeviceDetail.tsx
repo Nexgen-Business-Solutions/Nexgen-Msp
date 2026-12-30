@@ -116,10 +116,10 @@ const asDeviceRow = (data: DeviceDetailData): DeviceRow => ({
   user_department: null,
   user_status: null,
   active_services: data.services.filter(
-    (row) => !['Ended', 'Cancelled'].includes(row.operational_status)
+    (row) => row.operational_status === 'Active'
   ).length,
   inactive_services: data.services.filter((row) =>
-    ['Ended', 'Cancelled'].includes(row.operational_status)
+    row.operational_status !== 'Active'
   ).length,
   has_services: 0,
   manufacturer: data.device.manufacturer,
@@ -221,6 +221,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
 
     return buildServiceAssignmentRowActions({
       status: row.operational_status,
+      datedChange: row.dated_change,
       canWrite: canAct,
       onSuspend: act('Suspend'),
       onResume: act('Resume'),
@@ -528,12 +529,16 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
                     <ServiceState
                       status={row.operational_status}
                       suspendedFrom={row.suspended_from}
+                      scheduledChanges={row.scheduled_changes}
                     />
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <div className="flex justify-end">
                       {canAct && (
-                      <RowActionsMenu actions={serviceActions(row)} />
+                      <RowActionsMenu
+                        actions={serviceActions(row)}
+                        disabledReason={row.dated_change ? 'A change to this service is already set for a day to come.' : undefined}
+                      />
                       )}
                     </div>
                   </td>

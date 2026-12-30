@@ -594,6 +594,20 @@ describe('the row menus are the shared builders, item for item', () => {
     expect(await openedShape(row)).toEqual(expectedShape(serviceMenu(status)));
   });
 
+  it('shows a future resume while suppressing a duplicate operation', async () => {
+    await renderPage(detail({ services: [portfolio({
+      operational_status: 'Suspended',
+      billing_status: 'On Hold',
+      recorded_operational_status: 'Active',
+      dated_change: true,
+      scheduled_changes: [{ action: 'resume', effective_date: '2099-12-01', status: 'Active' }],
+    })] }));
+    const row = screen.getByText('Microsoft 365').closest('tr') as HTMLElement;
+    expect(within(row).getByText('SUSPENDED')).toBeInTheDocument();
+    expect(within(row).getByText('Resumes on 2099-12-01')).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'More options' })).toBeDisabled();
+  });
+
   it('renders no menu for a service on a machine they gave back, as the builder says', async () => {
     await renderPage(
       detail({

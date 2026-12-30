@@ -49,6 +49,13 @@ describe('buildServiceAssignmentRowActions', () => {
     }
   );
 
+  it.each(['Active', 'Suspended', 'Pending Setup'])(
+    'offers no operation for %s while a dated change is pending',
+    (status) => {
+      expect(shown(buildServiceAssignmentRowActions(context({ status, datedChange: true })))).toEqual([]);
+    }
+  );
+
   it('treats a missing current holding flag as the current holding', () => {
     const actions = buildServiceAssignmentRowActions(context({ currentHolding: undefined }));
 

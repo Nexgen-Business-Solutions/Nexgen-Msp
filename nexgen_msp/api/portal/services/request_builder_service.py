@@ -345,9 +345,11 @@ class RequestBuilderService:
             "managed_device": device["name"] if device else None,
             "hostname": device["hostname"] if device else None,
             "pending_request": pending[0] if pending else None,
+            "dated_change": bool(row.get("dated_change")),
+            "scheduled_changes": row.get("scheduled_changes") or [],
             "allowed_operations": (
                 []
-                if pending
+                if pending or row.get("dated_change")
                 else RequestBuilderService._operations_for(
                     operations.for_service_state(row["operational_status"])
                 )

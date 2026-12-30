@@ -292,42 +292,14 @@ class ServiceAvailabilityService:
             order_by="effective_start_date asc",
         )
 
-        pauses = {}
-
-        if rows:
-            for pause in frappe.get_all(
-                "MSP Service Suspension",
-                filters={
-                    "parenttype": "MSP Service Assignment",
-                    "parent": ("in", [row["name"] for row in rows]),
-                },
-                fields=["parent", "suspended_on", "resumed_on"],
-                order_by="parent asc, suspended_on asc",
-            ):
-                pauses.setdefault(pause.parent, []).append(pause)
-
+        assignments.decorate_current_state(rows)
         held = []
-
         for row in rows:
-            reads = assignments.status_as_of(
-                row["operational_status"], row.get("effective_end_date"), pauses.get(row["name"])
-            )
-
-            # a period that ran out is history and belongs on the timeline, not here; one
-            # closed for a day still to come is being provided until that day
-            if row["operational_status"] == "Ended" and reads == "Ended":
+            # Expired periods stay in history; future ends remain in the current portfolio.
+            if row["operational_status"] == "Ended":
                 continue
-
             row["item_name"] = ServiceLifecycleService._label(row["service_item"])
             row["service_scope"] = ServiceDefinitionService.scope_of(row["service_item"])
-            # read before the status is overwritten, or the comparison answers itself
-            dated = reads != row["operational_status"] or bool(
-                row.get("effective_end_date")
-                and frappe.utils.getdate(row["effective_end_date"])
-                > frappe.utils.getdate(frappe.utils.today())
-            )
-            row["operational_status"] = reads
-            row["dated_change"] = dated
             held.append(row)
 
         return held

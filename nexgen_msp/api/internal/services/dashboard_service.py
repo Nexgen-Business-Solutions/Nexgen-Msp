@@ -7,7 +7,7 @@ from nexgen_msp.api.internal.services.request_service import (
     OPEN_STATUSES,
     RequestService,
 )
-from nexgen_msp.utils import request_targets
+from nexgen_msp.utils import assignments, request_targets
 from nexgen_msp.utils.assignments import OPEN_ASSIGNMENT_STATUSES
 
 
@@ -28,16 +28,16 @@ HOLDER = "coalesce(holder.full_name, device_holder.full_name)"
 KPI_SOURCES = {
     "billable_services": {
         "title": "Billable services",
-        "description": "Every assignment currently flagged as billable.",
+        "description": "Every assignment currently being provided and billable.",
         "fields": [
             ("customer", "Customer", "sa.customer"),
             ("user_name", "User", HOLDER),
             ("service", "Service", "coalesce(item.item_name, sa.service_item)"),
             ("hostname", "Device", "device.hostname"),
             ("since", "Since", "sa.effective_start_date"),
-            ("status", "Status", "sa.operational_status"),
+            ("status", "Status", assignments.status_sql(date_sql="%(today)s")),
         ],
-        "body": ASSIGNMENT_JOIN + " where sa.billing_status = 'Billable' ",
+        "body": ASSIGNMENT_JOIN + f" where {assignments.status_sql(date_sql='%(today)s')} = 'Active' ",
         "order_by": "sa.customer asc, sa.effective_start_date desc",
         "key": "sa.name",
         "route": "concat('/msp/users/', coalesce(holder.name, device_holder.name))",
@@ -51,11 +51,11 @@ KPI_SOURCES = {
             ("service", "Service", "coalesce(item.item_name, sa.service_item)"),
             ("hostname", "Device", "device.hostname"),
             ("since", "Started", "sa.effective_start_date"),
-            ("status", "Status", "sa.operational_status"),
+            ("status", "Status", assignments.status_sql(date_sql="%(today)s")),
         ],
         "body": ASSIGNMENT_JOIN
         + """
-            where sa.effective_start_date >= %(month_start)s
+            where sa.effective_start_date between %(month_start)s and %(today)s
               and sa.operational_status != 'Cancelled'
         """,
         "order_by": "sa.effective_start_date desc",
@@ -71,9 +71,9 @@ KPI_SOURCES = {
             ("service", "Service", "coalesce(item.item_name, sa.service_item)"),
             ("hostname", "Device", "device.hostname"),
             ("left_on", "Ended", "sa.effective_end_date"),
-            ("status", "Status", "sa.operational_status"),
+            ("status", "Status", assignments.status_sql(date_sql="%(today)s")),
         ],
-        "body": ASSIGNMENT_JOIN + " where sa.effective_end_date >= %(month_start)s ",
+        "body": ASSIGNMENT_JOIN + " where sa.effective_end_date between %(month_start)s and %(today)s ",
         "order_by": "sa.effective_end_date desc",
         "key": "sa.name",
         "route": "concat('/msp/users/', coalesce(holder.name, device_holder.name))",
@@ -245,22 +245,26 @@ class DashboardService:
     def _portfolio():
         month_start = frappe.utils.get_first_day(frappe.utils.today())
 
-        added = frappe.db.count(
-            "MSP Service Assignment",
-            {"effective_start_date": (">=", month_start), "operational_status": ("!=", "Cancelled")},
-        )
-        removed = frappe.db.count(
-            "MSP Service Assignment", {"effective_end_date": (">=", month_start)}
-        )
+        totals = frappe.db.sql(
+            f"""
+            select sum({assignments.status_sql()} = 'Active') as active,
+                   sum(sa.effective_start_date between %(month_start)s and %(today)s
+                       and sa.operational_status != 'Cancelled') as added,
+                   sum(sa.effective_end_date between %(month_start)s and %(today)s) as removed
+            from `tabMSP Service Assignment` sa
+            """,
+            {"month_start": month_start, "today": frappe.utils.today()},
+            as_dict=True,
+        )[0]
 
         by_service = frappe.db.sql(
-            """
+            f"""
             select coalesce(item.item_name, sa.service_item) as service,
                    count(*) as total,
-                   sum(sa.billing_status = 'Billable') as billable
+                   sum({assignments.status_sql()} = 'Active') as billable
             from `tabMSP Service Assignment` sa
             left join `tabItem` item on item.name = sa.service_item
-            where sa.operational_status in %(open)s
+            where {assignments.status_sql()} in %(open)s
             group by 1
             order by total desc
             """,
@@ -273,14 +277,10 @@ class DashboardService:
             "client_users": frappe.db.count("MSP Client User"),
             "active_client_users": frappe.db.count("MSP Client User", {"lifecycle_status": "Active"}),
             "devices": frappe.db.count("MSP Managed Device", {"status": "Active"}),
-            "active_services": frappe.db.count(
-                "MSP Service Assignment", {"operational_status": "Active"}
-            ),
-            "billable_services": frappe.db.count(
-                "MSP Service Assignment", {"billing_status": "Billable"}
-            ),
-            "added_this_month": added,
-            "removed_this_month": removed,
+            "active_services": int(totals.active or 0),
+            "billable_services": int(totals.active or 0),
+            "added_this_month": int(totals.added or 0),
+            "removed_this_month": int(totals.removed or 0),
             "by_service": by_service,
             "rated_services": frappe.db.count(
                 "MSP Service Assignment", {"agreed_rate": (">", 0)}
@@ -310,6 +310,7 @@ class DashboardService:
 
         params = {
             "month_start": frappe.utils.get_first_day(frappe.utils.today()),
+            "today": frappe.utils.today(),
         }
 
         total = frappe.db.sql(f"select count(*) {source['body']}", params)[0][0]

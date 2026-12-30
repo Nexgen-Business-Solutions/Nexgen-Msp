@@ -1,5 +1,7 @@
 import frappe
 
+from nexgen_msp.utils import assignments
+
 from nexgen_msp.utils.meta import select_options
 
 from nexgen_msp.utils import access, permissions, request_targets, stamps
@@ -622,10 +624,10 @@ class RequestService:
                 )
 
         for row in frappe.db.sql(
-            """
+            f"""
             select coalesce(sa.client_user, holder.client_user) as client_user,
                    sa.name, sa.assignment_scope, sa.managed_device, device.hostname,
-                   sa.operational_status,
+                   {assignments.status_sql()} as operational_status,
                    coalesce(item.item_name, sa.service_item) as service_name
             from `tabMSP Service Assignment` sa
             left join `tabItem` item on item.name = sa.service_item
@@ -635,7 +637,7 @@ class RequestService:
              and holder.parenttype = 'MSP Managed Device'
              and holder.is_current = 1
             where coalesce(sa.client_user, holder.client_user) in %(people)s
-              and sa.operational_status in ('Active', 'Suspended', 'Pending Setup')
+              and {assignments.status_sql()} in ('Active', 'Suspended', 'Pending Setup')
             order by service_name
             """,
             {"people": people},

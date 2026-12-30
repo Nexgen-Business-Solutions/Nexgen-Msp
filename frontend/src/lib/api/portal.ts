@@ -1,3 +1,4 @@
+import type { DatedServiceState } from './serviceState';
 import type {
   DeviceDetail as DeviceFile,
   UserDetail as UserFile,
@@ -88,7 +89,7 @@ export type ManagedDevice = {
   interfaces?: { interface_type: string; mac_address: string }[];
 };
 
-export type ServiceAssignment = {
+export type ServiceAssignment = DatedServiceState & {
   name: string;
   service_item: string;
   assignment_scope: string;
@@ -385,7 +386,7 @@ export type PortalUserDevice = {
 
 export type PortalUserDeviceHistory = PortalUserDevice & { holder_record: string };
 
-export type PortalUserService = {
+export type PortalUserService = DatedServiceState & {
   name: string;
   service_item: string;
   service_name: string;
@@ -462,7 +463,7 @@ export type SubscribedService = {
   ended: number;
 };
 
-export type ServiceRow = {
+export type ServiceRow = DatedServiceState & {
   name: string;
   client_user: string | null;
   user_name: string | null;
@@ -710,7 +711,7 @@ export type RequestOperation = {
   description?: string | null;
 };
 
-export type ServiceState = {
+export type ServiceState = DatedServiceState & {
   held: boolean;
   live?: boolean;
   status?: string;

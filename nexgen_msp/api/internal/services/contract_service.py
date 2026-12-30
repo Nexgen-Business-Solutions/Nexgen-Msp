@@ -4,7 +4,7 @@ from nexgen_msp.api.internal.services.service_definition_service import (
     ServiceDefinitionService,
 )
 
-from nexgen_msp.utils import access
+from nexgen_msp.utils import access, assignments
 from nexgen_msp.utils.errors import NotFoundError, ValidationError
 from nexgen_msp.utils.assignments import OPEN_ASSIGNMENT_STATUSES
 
@@ -359,7 +359,7 @@ class ContractService:
         ContractService._guard_admin()
 
         rows = frappe.db.sql(
-            """
+            f"""
             select
                 c.name as customer,
                 c.msp_free_of_charge,
@@ -372,11 +372,10 @@ class ContractService:
                 live.billing_frequency,
                 live.currency,
                 (select count(*) from `tabMSP Service Assignment` sa
-                    where sa.customer = c.name and sa.billing_status = 'Billable'
-                      and sa.operational_status in %(open)s) as billable_assignments,
+                    where sa.customer = c.name and {assignments.status_sql()} = 'Active') as billable_assignments,
                 (select count(distinct sa.service_item) from `tabMSP Service Assignment` sa
                     where sa.customer = c.name
-                      and sa.operational_status in %(open)s) as services_used,
+                      and {assignments.status_sql()} in %(open)s) as services_used,
                 (select count(distinct ip.item_code) from `tabItem Price` ip
                     where ip.customer = c.name and ip.selling = 1 and ip.price_list_rate > 0
                       and (ip.valid_from is null or ip.valid_from <= curdate())
@@ -385,10 +384,7 @@ class ContractService:
                 -- dated ahead has not happened yet, and one in force is not being provided
                 (select count(*) from `tabMSP Service Assignment` sa
                     where sa.customer = c.name
-                      and (
-                        sa.operational_status in ('Active', 'Suspended')
-                        or (sa.operational_status = 'Ended' and sa.effective_end_date > curdate())
-                      )
+                      and {assignments.status_sql()} in ('Active', 'Suspended')
                       and (sa.effective_start_date is null or sa.effective_start_date <= curdate())
                       and not exists (
                         select 1 from `tabMSP Service Suspension` sus
@@ -453,16 +449,16 @@ class ContractService:
             eligibility = {row.service_item: row for row in doc.service_eligibility}
 
         usage = frappe.db.sql(
-            """
+            f"""
             select
                 sa.service_item,
                 coalesce(item.item_name, sa.service_item) as service_name,
                 count(*) as open_assignments,
-                sum(sa.billing_status = 'Billable') as billable_assignments
+                sum({assignments.status_sql()} = 'Active') as billable_assignments
             from `tabMSP Service Assignment` sa
             left join `tabItem` item on item.name = sa.service_item
             where sa.customer = %(customer)s
-              and sa.operational_status in %(open)s
+              and {assignments.status_sql()} in %(open)s
             group by sa.service_item, service_name
             order by open_assignments desc
             """,

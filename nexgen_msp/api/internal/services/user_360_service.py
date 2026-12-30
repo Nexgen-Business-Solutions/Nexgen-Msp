@@ -29,7 +29,7 @@ from nexgen_msp.api.internal.services.service_definition_service import (
 from nexgen_msp.api.internal.services.service_availability_service import (
     ServiceAvailabilityService,
 )
-from nexgen_msp.utils import billing_marks
+from nexgen_msp.utils import assignments, billing_marks
 from nexgen_msp.utils import remarks as remarks_util
 from nexgen_msp.utils import request_intents, request_targets
 from nexgen_msp.utils.assignments import OPEN_ASSIGNMENT_STATUSES
@@ -100,9 +100,12 @@ class User360Service:
             "user": User360Service._identity(person, internal=internal),
             "summary": {
                 "current_devices": len(devices),
-                "active_personal_services": len(personal["current"]),
+                "active_personal_services": sum(
+                    row["operational_status"] == "Active" for row in personal["current"]
+                ),
                 "active_device_services": sum(
-                    len(slot["services"]["current"]) for slot in devices
+                    row["operational_status"] == "Active"
+                    for slot in devices for row in slot["services"]["current"]
                 ),
                 "open_requests": len(requests),
                 "attention_count": len(attention) if internal else 0,
@@ -203,28 +206,22 @@ class User360Service:
     def _personal_services(person, internal):
         """Only what was issued to the person. A machine's services are the machine's."""
         rows = frappe.db.sql(
-            """
+            f"""
             select sa.name, sa.service_item,
                    coalesce(item.item_name, sa.service_item) as service_name,
                    sa.operational_status, sa.billing_status, sa.quantity,
-                   -- a pause takes effect on its own day, which can be a day to come:
-                   -- the status says Suspended the moment it is recorded, and only this
-                   -- says from when
-                   (select max(pause.suspended_on)
-                      from `tabMSP Service Suspension` pause
-                     where pause.parent = sa.name
-                       and ifnull(pause.resumed_on, '') = '') as suspended_from,
                    sa.effective_start_date, sa.effective_end_date, sa.source_request
             from `tabMSP Service Assignment` sa
             left join `tabItem` item on item.name = sa.service_item
             where sa.client_user = %(user)s and sa.assignment_scope = 'User'
-              and sa.operational_status in %(open)s
+              and {assignments.status_sql()} in %(open)s
             order by sa.effective_start_date desc
             """,
             {"user": person.name, "open": OPEN_ASSIGNMENT_STATUSES},
             as_dict=True,
         )
 
+        assignments.decorate_current_state(rows)
         pending = User360Service._pending_on([row["name"] for row in rows], internal)
         billed = User360Service._billed_through([row["name"] for row in rows])
 
@@ -297,10 +294,6 @@ class User360Service:
         fields = """
             sa.name, sa.service_item, sa.assignment_scope, sa.managed_device,
             sa.operational_status, sa.billing_status, sa.quantity,
-            (select max(pause.suspended_on)
-               from `tabMSP Service Suspension` pause
-              where pause.parent = sa.name
-                and ifnull(pause.resumed_on, '') = '') as suspended_from,
             sa.effective_start_date, sa.effective_end_date, sa.source_request
         """
         rows = []
@@ -374,6 +367,7 @@ class User360Service:
         if not rows:
             return []
 
+        assignments.decorate_current_state(rows)
         names = list({row["name"] for row in rows})
         items = [row["service_item"] for row in rows]
         labels = ServiceDefinitionService.labels_by_item(items)
@@ -412,9 +406,6 @@ class User360Service:
             "association_from": since,
             "association_until": until,
             "operational_status": row.operational_status,
-            # a pause takes effect on its own day, and the status says Suspended from the
-            # moment it is recorded: this is the only thing that says from when
-            "suspended_from": row.get("suspended_from"),
             "billing_status": row.billing_status,
             "quantity": row.quantity,
             "effective_start_date": row.effective_start_date,
@@ -425,29 +416,22 @@ class User360Service:
     @staticmethod
     def _closed_personal_services(person):
         rows = frappe.db.sql(
-            """
+            f"""
             select sa.name, sa.service_item,
                    coalesce(item.item_name, sa.service_item) as service_name,
-                   sa.operational_status, sa.quantity,
-                   -- a pause takes effect on its own day, which can be a day to come:
-                   -- the status says Suspended the moment it is recorded, and only this
-                   -- says from when
-                   (select max(pause.suspended_on)
-                      from `tabMSP Service Suspension` pause
-                     where pause.parent = sa.name
-                       and ifnull(pause.resumed_on, '') = '') as suspended_from,
+                   sa.operational_status, sa.billing_status, sa.quantity,
                    sa.effective_start_date, sa.effective_end_date, sa.source_request
             from `tabMSP Service Assignment` sa
             left join `tabItem` item on item.name = sa.service_item
             where sa.client_user = %(user)s and sa.assignment_scope = 'User'
-              and sa.operational_status not in %(open)s
+              and {assignments.status_sql()} not in %(open)s
             order by sa.effective_end_date desc, sa.effective_start_date desc
             """,
             {"user": person.name, "open": OPEN_ASSIGNMENT_STATUSES},
             as_dict=True,
         )
 
-        return rows
+        return assignments.decorate_current_state(rows)
 
     @staticmethod
     def _pending_on(assignments, internal=True):
@@ -505,9 +489,9 @@ class User360Service:
         )
         row["pending_request"] = asked
 
-        if asked:
-            # somebody is already changing it; offering a second, contradictory ask here is
-            # the very thing Phase 3 refuses at the door
+        if asked or row.get("dated_change"):
+            # A pending request or dated transition already determines what happens next.
+            # Do not offer a second, contradictory operation.
             row["allowed_actions"] = []
 
         return row
@@ -550,8 +534,7 @@ class User360Service:
 
         running = {}
         history = {}
-
-        for row in frappe.db.sql(
+        services = frappe.db.sql(
             """
             select sa.name, sa.managed_device, sa.service_item,
                    coalesce(item.item_name, sa.service_item) as service_name,
@@ -560,45 +543,21 @@ class User360Service:
             from `tabMSP Service Assignment` sa
             left join `tabItem` item on item.name = sa.service_item
             where sa.managed_device in %(devices)s and sa.assignment_scope = 'Device'
-              and sa.operational_status in %(open)s
             order by sa.effective_start_date desc
             """,
-            {"devices": names, "open": OPEN_ASSIGNMENT_STATUSES},
+            {"devices": names},
             as_dict=True,
-        ):
-            running.setdefault(row.managed_device, []).append(row)
-
-        pending = User360Service._pending_on(
-            [row["name"] for rows in running.values() for row in rows], internal
         )
-        billed = User360Service._billed_through(
-            [row["name"] for rows in running.values() for row in rows]
-        )
+        assignments.decorate_current_state(services)
+        service_names = [row["name"] for row in services]
+        pending = User360Service._pending_on(service_names, internal)
+        billed = User360Service._billed_through(service_names)
 
-        for rows in running.values():
-            for row in rows:
-                User360Service._describe_service(row, pending)
-                row["last_billed_on"] = billed.get(row["name"])
-
-        # The page is used by the MSP team and customer administrators, not by the
-        # individual holder. Keep the machine's closed service history visible after a
-        # transfer, while keeping it separate from what is running now.
-        for row in frappe.db.sql(
-            """
-            select sa.name, sa.managed_device, sa.service_item,
-                   coalesce(item.item_name, sa.service_item) as service_name,
-                   sa.operational_status, sa.billing_status, sa.quantity,
-                   sa.effective_start_date, sa.effective_end_date, sa.source_request
-            from `tabMSP Service Assignment` sa
-            left join `tabItem` item on item.name = sa.service_item
-            where sa.managed_device in %(devices)s and sa.assignment_scope = 'Device'
-              and sa.operational_status not in %(open)s
-            order by sa.effective_end_date desc, sa.effective_start_date desc
-            """,
-            {"devices": names, "open": OPEN_ASSIGNMENT_STATUSES},
-            as_dict=True,
-        ):
-            history.setdefault(row.managed_device, []).append(row)
+        for row in services:
+            User360Service._describe_service(row, pending)
+            row["last_billed_on"] = billed.get(row["name"])
+            collection = running if row.operational_status in OPEN_ASSIGNMENT_STATUSES else history
+            collection.setdefault(row.managed_device, []).append(row)
 
         return [
             {

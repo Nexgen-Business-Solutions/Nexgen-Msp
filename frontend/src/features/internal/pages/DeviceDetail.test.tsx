@@ -238,6 +238,21 @@ describe('the service row menu is the shared builder, item for item', () => {
     expect(shape).toEqual(expectedShape(builder(status)));
   });
 
+  it('shows a future resume while suppressing a duplicate operation', async () => {
+    const data = withServices('Suspended');
+    Object.assign(data.services[0], {
+      billing_status: 'On Hold',
+      recorded_operational_status: 'Active',
+      dated_change: true,
+      scheduled_changes: [{ action: 'resume', effective_date: '2099-12-01', status: 'Active' }],
+    });
+    await renderDetail(data);
+    const row = screen.getByText('Microsoft 365 Suspended').closest('tr') as HTMLElement;
+    expect(within(row).getByText('SUSPENDED')).toBeInTheDocument();
+    expect(within(row).getByText('Resumes on 2099-12-01')).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'More options' })).toBeDisabled();
+  });
+
   it.each(['Ended', 'Pending Setup'])(
     'renders no menu for a %s service, whose builder items are all disabled',
     async (status) => {

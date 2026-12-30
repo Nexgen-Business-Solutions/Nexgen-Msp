@@ -327,7 +327,10 @@ class TestAPauseSaysFromWhen(TestUserServiceTimeline):
 
         row = self.only(self.alice, assignment)
 
-        self.assertEqual(row["operational_status"], "Suspended")
+        self.assertEqual(row["operational_status"], "Active")
+        self.assertEqual(row["recorded_operational_status"], "Suspended")
+        self.assertTrue(row["dated_change"])
+        self.assertEqual(row["allowed_actions"], [])
         self.assertEqual(frappe.utils.getdate(row["suspended_from"]), self.day(20))
 
     def test_a_pause_already_in_force_carries_its_day_too(self):

@@ -16,6 +16,7 @@ from nexgen_msp.nexgen_msp.doctype.msp_request.msp_request import (
 )
 from nexgen_msp.utils import (
     approval,
+    assignments,
     billing_marks,
     operations,
     permissions,
@@ -122,12 +123,12 @@ KPI_SOURCES = {
             ("service", "Service", "coalesce(item.item_name, sa.service_item)"),
             ("hostname", "Device", "device.hostname"),
             ("since", "Since", "sa.effective_start_date"),
-            ("status", "Status", "sa.operational_status"),
+            ("status", "Status", assignments.status_sql(date_sql="%(today)s")),
         ],
         "body": ASSIGNMENT_HOLDER_JOIN
-        + """
+        + f"""
             where sa.customer = %(customer)s
-              and sa.operational_status = 'Active'
+              and {assignments.status_sql(date_sql="%(today)s")} = 'Active'
         """,
         "order_by": "sa.effective_start_date desc, sa.name desc",
         "key": "sa.name",
@@ -267,6 +268,7 @@ class PortalService:
             {
                 "customer": customer,
                 "me": frappe.session.user,
+                "today": frappe.utils.today(),
             },
         )
         return rows[0][0] if rows else 0
@@ -284,6 +286,7 @@ class PortalService:
         params = {
             "customer": customer,
             "me": frappe.session.user,
+            "today": frappe.utils.today(),
         }
 
         rows = frappe.db.sql(
@@ -431,12 +434,12 @@ class PortalService:
         # what is running is read under whoever holds the machine now; what ended is read
         # under whoever held it while it ran, which is rarely the same person
         counts = frappe.db.sql(
-            """
+            f"""
             select
                 coalesce(sa.client_user, device.assigned_client_user) as person,
-                sum(sa.operational_status = 'Active') as active,
-                sum(sa.operational_status = 'Suspended') as suspended,
-                group_concat(distinct case when sa.operational_status = 'Active'
+                sum({assignments.status_sql()} = 'Active') as active,
+                sum({assignments.status_sql()} = 'Suspended') as suspended,
+                group_concat(distinct case when {assignments.status_sql()} = 'Active'
                     then coalesce(item.item_name, sa.service_item) end separator ', ') as services
             from `tabMSP Service Assignment` sa
             left join `tabMSP Managed Device` device on device.name = sa.managed_device
@@ -448,18 +451,18 @@ class PortalService:
             as_dict=True,
         )
         over = frappe.db.sql(
-            """
+            f"""
             select person, count(distinct assignment) as ended from (
                 select sa.client_user as person, sa.name as assignment
                 from `tabMSP Service Assignment` sa
-                where sa.operational_status = 'Ended' and sa.assignment_scope = 'User'
+                where {assignments.status_sql()} = 'Ended' and sa.assignment_scope = 'User'
                   and sa.client_user in %(people)s
                 union all
                 select h.client_user as person, sa.name as assignment
                 from `tabMSP Service Assignment` sa
                 join `tabMSP Device Holder` h
                   on h.parent = sa.managed_device and h.parenttype = 'MSP Managed Device'
-                where sa.operational_status = 'Ended' and sa.assignment_scope = 'Device'
+                where {assignments.status_sql()} = 'Ended' and sa.assignment_scope = 'Device'
                   and h.client_user in %(people)s
                   and (sa.effective_end_date is null or h.from_date is null
                        or sa.effective_end_date >= h.from_date)
@@ -605,7 +608,7 @@ class PortalService:
         if coverage == "no_service":
             # the card's own predicate, so the list is exactly what the card counted
             idle = frappe.db.sql_list(
-                """
+                f"""
                 select device.name
                 from `tabMSP Managed Device` device
                 where device.customer = %(customer)s
@@ -613,7 +616,7 @@ class PortalService:
                   and not exists (
                       select 1 from `tabMSP Service Assignment` sa
                       where sa.managed_device = device.name
-                        and sa.operational_status in ('Pending Setup', 'Active', 'Suspended')
+                        and {assignments.status_sql()} in ('Pending Setup', 'Active', 'Suspended')
                   )
                 """,
                 {"customer": filters["customer"]},
@@ -683,12 +686,12 @@ class PortalService:
             return
 
         counts = frappe.db.sql(
-            """
+            f"""
             select
                 sa.managed_device as device,
-                sum(sa.operational_status = 'Active') as active,
-                sum(sa.operational_status != 'Active') as inactive,
-                group_concat(distinct case when sa.operational_status = 'Active'
+                sum({assignments.status_sql()} = 'Active') as active,
+                sum({assignments.status_sql()} != 'Active') as inactive,
+                group_concat(distinct case when {assignments.status_sql()} = 'Active'
                     then coalesce(item.item_name, sa.service_item) end separator ', ') as services
             from `tabMSP Service Assignment` sa
             left join `tabItem` item on item.name = sa.service_item
@@ -711,15 +714,33 @@ class PortalService:
     def list_service_assignments(
         customer=None, search=None, status=None, client_user=None, start=0, page_length=20
     ):
-        filters = PortalService._base_filters(customer)
+        customer = PortalService._resolve_customer(customer)
+        start = max(0, frappe.utils.cint(start))
+        page_length = min(MAX_PAGE_LENGTH, max(1, frappe.utils.cint(page_length) or 20))
+        conditions = ["sa.customer = %(customer)s"]
+        params = {"customer": customer, "start": start, "page_length": page_length}
         if status:
-            filters["operational_status"] = status
+            conditions.append(f"{assignments.status_sql()} = %(status)s")
+            params["status"] = status
         if client_user:
-            filters["client_user"] = client_user
-
-        return PortalService._paginated(
-            "MSP Service Assignment", ASSIGNMENT_FIELDS, filters, search, ["service_item"], start, page_length
+            conditions.append("sa.client_user = %(client_user)s")
+            params["client_user"] = client_user
+        if search:
+            conditions.append("sa.service_item like %(search)s")
+            params["search"] = f"%{search}%"
+        where = " and ".join(conditions)
+        selected = ", ".join(f"sa.{field}" for field in ASSIGNMENT_FIELDS)
+        rows = frappe.db.sql(
+            f"select {selected} from `tabMSP Service Assignment` sa where {where} "
+            "order by sa.creation desc limit %(page_length)s offset %(start)s",
+            params, as_dict=True,
         )
+        total = frappe.db.sql(
+            f"select count(*) from `tabMSP Service Assignment` sa where {where}", params
+        )[0][0]
+        assignments.decorate_current_state(rows)
+        return {"rows": rows, "start": start, "page_length": page_length,
+                "total": total, "has_more": start + len(rows) < total}
 
     @staticmethod
     def list_requests(
@@ -831,7 +852,7 @@ class PortalService:
                 device.hostname, device.serial_number, device.device_type,
                 device.assigned_client_user as device_holder,
                 srl.requested_effective_date, srl.comment,
-                sa.operational_status as service_status,
+                {assignments.status_sql()} as service_status,
                 sa.effective_start_date as service_start_date,
                 sa_device.hostname as delivered_on
             from `tabMSP Request Line` srl
@@ -2942,13 +2963,13 @@ class PortalService:
 
         where = " and ".join(conditions)
 
-        base_from = """
+        base_from = f"""
             from `tabMSP Client User` cu
             left join `tabMSP Managed Device` d
                 on d.assigned_client_user = cu.name and d.status = 'Active'
             left join `tabMSP Service Assignment` sa
                 on (sa.client_user = cu.name or sa.managed_device = d.name)
-                and sa.operational_status in ('Pending Setup', 'Active', 'Suspended')
+                and {assignments.status_sql()} in ('Pending Setup', 'Active', 'Suspended')
         """
 
         rows = frappe.db.sql(
@@ -2991,14 +3012,14 @@ class PortalService:
         customer = PortalService._resolve_customer(customer)
 
         rows = frappe.db.sql(
-            """
+            f"""
             select
                 sa.service_item as service_item,
                 coalesce(i.item_name, sa.service_item) as item_name,
                 sa.assignment_scope as assignment_scope,
                 count(*) as total,
-                cast(sum(case when sa.operational_status = 'Active' then 1 else 0 end) as unsigned) as active,
-                cast(sum(case when sa.operational_status in ('Ended', 'Cancelled') then 1 else 0 end) as unsigned) as ended
+                cast(sum(case when {assignments.status_sql()} = 'Active' then 1 else 0 end) as unsigned) as active,
+                cast(sum(case when {assignments.status_sql()} in ('Ended', 'Cancelled') then 1 else 0 end) as unsigned) as ended
             from `tabMSP Service Assignment` sa
             left join `tabItem` i on i.name = sa.service_item
             where sa.customer = %s
@@ -3036,17 +3057,17 @@ class PortalService:
         )
 
         counted = frappe.db.sql(
-            """
+            f"""
             select
                 sa.service_item,
-                cast(sum(sa.operational_status = 'Active') as unsigned) as active,
-                cast(sum(sa.operational_status = 'Suspended') as unsigned) as suspended,
-                cast(sum(sa.operational_status = 'Pending Setup') as unsigned) as pending_setup,
-                cast(sum(sa.operational_status = 'Ended') as unsigned) as ended,
-                cast(sum(sa.operational_status = 'Cancelled') as unsigned) as cancelled,
+                cast(sum({assignments.status_sql()} = 'Active') as unsigned) as active,
+                cast(sum({assignments.status_sql()} = 'Suspended') as unsigned) as suspended,
+                cast(sum({assignments.status_sql()} = 'Pending Setup') as unsigned) as pending_setup,
+                cast(sum({assignments.status_sql()} = 'Ended') as unsigned) as ended,
+                cast(sum({assignments.status_sql()} = 'Cancelled') as unsigned) as cancelled,
                 cast(count(*) as unsigned) as total
             from `tabMSP Service Assignment` sa
-            where sa.customer = %(customer)s and sa.operational_status != 'Draft'
+            where sa.customer = %(customer)s and {assignments.status_sql()} != 'Draft'
             group by sa.service_item
             """,
             {"customer": customer},
@@ -3125,7 +3146,7 @@ class PortalService:
             values["service_item"] = service_item
 
         if status:
-            conditions.append("sa.operational_status = %(status)s")
+            conditions.append(f"{assignments.status_sql()} = %(status)s")
             values["status"] = status
 
         if department:
@@ -3205,6 +3226,7 @@ class PortalService:
         )
         total = counted[0][0] if counted else 0
 
+        assignments.decorate_current_state(rows)
         return {
             "rows": rows,
             "start": start,
@@ -3581,9 +3603,10 @@ class PortalService:
                 as_dict=True,
             ),
             "statuses": frappe.db.sql_list(
-                """
-                select distinct operational_status from `tabMSP Service Assignment`
-                where customer = %(customer)s and operational_status is not null
+                f"""
+                select distinct {assignments.status_sql()} as operational_status
+                from `tabMSP Service Assignment` sa
+                where sa.customer = %(customer)s and sa.operational_status is not null
                 order by operational_status asc
                 """,
                 {"customer": customer},
@@ -3924,7 +3947,8 @@ class PortalService:
                     {billing_marks.BILLED_TO} as last_billed_on
                 from `tabMSP Service Assignment` sa
                 where {" and ".join(conditions + [clause, "sa.assignment_scope = %(kind)s"])}
-                order by (sa.operational_status not in ('Ended', 'Cancelled')) desc,
+                order by ({assignments.status_sql()} in ('Active', 'Suspended')) desc,
+                         ({assignments.status_sql()} not in ('Ended', 'Cancelled')) desc,
                          sa.effective_start_date desc
                 limit 1
                 """,
@@ -3935,6 +3959,7 @@ class PortalService:
             if not row:
                 continue
 
+            assignments.decorate_current_state(row)
             live = row[0].operational_status not in ("Ended", "Cancelled")
 
             if live:
@@ -3961,7 +3986,10 @@ class PortalService:
             "held_by": held_by,
             "live": live,
             "status": found.operational_status,
-            "billing_status": found.billing_status,
+            **{key: found.get(key) for key in (
+                "billing_status", "recorded_operational_status", "recorded_billing_status",
+                "state_as_of", "dated_change", "scheduled_changes",
+            )},
             "since": found.effective_start_date,
             "until": found.effective_end_date,
             "last_billed_on": found.last_billed_on,

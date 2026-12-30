@@ -249,22 +249,19 @@ def open_assignment_for(customer, service_item, scope, target):
 	elif scope != COMPANY_SCOPE:
 		return None
 
-	from nexgen_msp.utils.assignments import OPEN_ASSIGNMENT_STATUSES
+	from nexgen_msp.utils import assignments
 
-	filters = {
-		"customer": customer,
-		"service_item": service_item,
-		"assignment_scope": scope,
-		"operational_status": ("in", OPEN_ASSIGNMENT_STATUSES),
-	}
-
-	# a scope with a target field is asked about that target; the company has none, and the
-	# customer named above is the whole of the question
+	conditions = ["sa.customer = %(customer)s", "sa.service_item = %(service_item)s",
+	              "sa.assignment_scope = %(scope)s", f"{assignments.status_sql()} in %(open)s"]
+	params = {"customer": customer, "service_item": service_item, "scope": scope,
+	          "open": assignments.OPEN_ASSIGNMENT_STATUSES}
 	if scope in TARGET_FIELD:
-		filters[TARGET_FIELD[scope]] = target
-
-	found = frappe.get_all(ASSIGNMENT, filters=filters, pluck="name", limit=1)
-
+		conditions.append(f"sa.{TARGET_FIELD[scope]} = %(target)s")
+		params["target"] = target
+	found = frappe.db.sql_list(
+		f"select sa.name from `tabMSP Service Assignment` sa where {' and '.join(conditions)} limit 1",
+		params,
+	)
 	return found[0] if found else None
 
 
@@ -456,7 +453,8 @@ def validate_action_against_state(doc, row):
 		current = frappe.db.get_value(
 			ASSIGNMENT,
 			assignment,
-			["customer", "assignment_scope", "client_user", "managed_device", "operational_status", "service_item"],
+			["customer", "assignment_scope", "client_user", "managed_device", "operational_status", "service_item",
+             "effective_start_date", "effective_end_date", "billing_status"],
 			as_dict=True,
 		)
 
@@ -508,14 +506,22 @@ def validate_action_against_state(doc, row):
 				)
 			)
 
-		permitted = allowed_actions(current.operational_status)
+		from nexgen_msp.utils import assignments
+
+		pauses = assignments.pauses_by_assignment([assignment])
+		state = assignments.current_state(current, pauses.get(assignment))
+		if state["dated_change"]:
+			frappe.throw(
+				_("Row {0}: this service already has a scheduled change. Wait until it takes effect before asking for another operation.").format(row.idx)
+			)
+		permitted = allowed_actions(state["operational_status"])
 
 		if action not in permitted:
 			frappe.throw(
 				_("Row {0}: {1} is {2}. {3} does not apply to a service in that state.").format(
 					row.idx,
 					frappe.bold(current.service_item),
-					_(current.operational_status.lower()),
+					_(state["operational_status"].lower()),
 					_(action),
 				)
 			)

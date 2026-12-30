@@ -160,12 +160,18 @@ describe('acting on a service the company holds', () => {
     expect(offered(menu)).toEqual(['Cancel pending service']);
   });
 
-  it('still offers to cancel a pending service carrying a dated change', async () => {
-    const menu = await openMenu(
-      heldService({ operational_status: 'Pending Setup', dated_change: true }),
-    );
-
-    expect(offered(menu)).toEqual(['Cancel pending service']);
+  it('does not cancel a provisioned service whose start is scheduled', async () => {
+    const row = heldService({
+      operational_status: 'Pending Setup',
+      recorded_operational_status: 'Active',
+      dated_change: true,
+      scheduled_changes: [{ action: 'activate', effective_date: '2099-12-01', status: 'Active' }],
+    });
+    await show(row);
+    expect(rowTrigger(row)).toBeDisabled();
+    expect(rowTrigger(row)).toHaveAccessibleDescription(DATED_REASON);
+    expect(screen.getByText('Starts on 2099-12-01')).toBeInTheDocument();
+    expect(screen.queryByText('Cancel pending service')).not.toBeInTheDocument();
   });
 });
 

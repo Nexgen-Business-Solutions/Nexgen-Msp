@@ -5,6 +5,7 @@ export interface ServiceAssignmentRowActionsContext {
   status: string;
   canWrite: boolean;
   currentHolding?: boolean;
+  datedChange?: boolean;
   onSuspend: () => void;
   onResume: () => void;
   onChange: () => void;
@@ -18,13 +19,14 @@ export const buildServiceAssignmentRowActions = ({
   status,
   canWrite,
   currentHolding = true,
+  datedChange = false,
   onSuspend,
   onResume,
   onChange,
   onEnd,
   excludeOperationCode,
 }: ServiceAssignmentRowActionsContext): EntityRowAction[] => {
-  if (!canWrite || !currentHolding) return [];
+  if (!canWrite || !currentHolding || datedChange) return [];
 
   return withoutOperation(
     [

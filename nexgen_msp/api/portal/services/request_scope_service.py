@@ -451,31 +451,11 @@ def _assignments(customer, people, devices):
         as_dict=True,
     )
 
-    pauses = {}
-
-    if rows:
-        for pause in frappe.get_all(
-            "MSP Service Suspension",
-            filters={
-                "parenttype": "MSP Service Assignment",
-                "parent": ("in", [row.assignment for row in rows]),
-            },
-            fields=["parent", "suspended_on", "resumed_on"],
-            order_by="parent asc, suspended_on asc",
-        ):
-            pauses.setdefault(pause.parent, []).append(pause)
+    pauses = assignments.pauses_by_assignment([row.assignment for row in rows])
 
     for row in rows:
         entry = dict(row)
-        # what it is doing today, not what it will do: a pause or a close decided for a
-        # day to come is on the record already, and what may be asked of a service is
-        # decided by the day the asking happens
-        entry["operational_status"] = assignments.status_as_of(
-            row.operational_status, row.effective_end_date, pauses.get(row.assignment)
-        )
-        # and a service already spoken for is nobody's to act on until that day comes: the
-        # lifecycle reads the record, not the calendar, and would refuse what is offered
-        entry["dated_change"] = entry["operational_status"] != row.operational_status
+        entry.update(assignments.current_state(row, pauses.get(row.assignment)))
         entry["status_since"] = _since(
             entry["operational_status"], row, pauses.get(row.assignment)
         )
@@ -1213,12 +1193,7 @@ def _company_open(customer):
         from `tabMSP Service Assignment` sa
         where sa.customer = %(customer)s
           and sa.assignment_scope = 'Customer'
-          -- the period in force today, and not the replacement waiting for its day. A
-          -- dated change leaves two rows for one service: the old one ending later and
-          -- the new one starting later. Both answered this question, and whichever the
-          -- database returned last became "what is running" — so a company still being
-          -- provided five of something could be shown as running eight
-          and (sa.effective_start_date is null or sa.effective_start_date <= %(today)s)
+          -- A scheduled start still holds the service and blocks a duplicate Add.
           and (
             sa.operational_status in %(open)s
             or (sa.operational_status = 'Ended' and sa.effective_end_date > %(today)s)
@@ -1233,33 +1208,24 @@ def _company_open(customer):
         as_dict=True,
     )
 
-    pauses = {}
-
-    if rows:
-        for pause in frappe.get_all(
-            "MSP Service Suspension",
-            filters={
-                "parenttype": "MSP Service Assignment",
-                "parent": ("in", [row.name for row in rows]),
-            },
-            fields=["parent", "suspended_on", "resumed_on"],
-            order_by="parent asc, suspended_on asc",
-        ):
-            pauses.setdefault(pause.parent, []).append(pause)
+    pauses = assignments.pauses_by_assignment([row.name for row in rows])
 
     found = {}
 
     for row in rows:
-        reads = assignments.status_as_of(
-            row.operational_status, row.effective_end_date, pauses.get(row.name)
-        )
+        dated = assignments.current_state(row, pauses.get(row.name))
+        reads = dated["operational_status"]
+        existing = found.get(row.service_item)
+        if existing and existing["status"] in ("Active", "Suspended") and reads == "Pending Setup":
+            continue
         found[row.service_item] = {
             "assignment": row.name,
             "service_item": row.service_item,
             "status": reads,
             # it still holds the service, so nothing may be added onto it, but the change it
             # already carries has not happened yet and the lifecycle would refuse a second one
-            "dated_change": reads != row.operational_status,
+            "dated_change": dated["dated_change"],
+            "scheduled_changes": dated["scheduled_changes"],
             "status_since": _since(reads, row, pauses.get(row.name)),
             # how much of it is running, which is what asking for a different quantity is
             # asked against. Deliberately not folded into the target counts: those count

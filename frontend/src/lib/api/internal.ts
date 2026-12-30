@@ -1,3 +1,4 @@
+import type { DatedServiceState } from './serviceState';
 import { download, get, post, postForm } from './client';
 import type {
   Paginated,
@@ -685,7 +686,7 @@ export type ContextDevice = {
   interfaces?: DeviceInterface[];
 };
 
-export type AssignmentInfo = {
+export type AssignmentInfo = DatedServiceState & {
   name: string;
   assignment_scope: string;
   managed_device: string | null;
@@ -821,7 +822,7 @@ export type UserDeviceHistory = Pick<
   'name' | 'hostname' | 'device_type' | 'status' | 'serial_number' | 'held_from' | 'held_until' | 'is_current'
 > & { holder_record: string };
 
-export type UserServiceRow = {
+export type UserServiceRow = DatedServiceState & {
   /** an Item MSP once sold with no MSP service definition on file; internal screens only */
   legacy_service?: boolean;
   name: string;
@@ -861,7 +862,7 @@ export type RemarkEntry = {
   idx: number;
 };
 
-export type UserServiceEntry = {
+export type UserServiceEntry = DatedServiceState & {
   name: string;
   service_item: string;
   service_name: string;
@@ -1187,7 +1188,7 @@ export type ServiceAvailabilityTarget = {
   customer: string;
 };
 
-export type ServiceAvailabilityCurrent = {
+export type ServiceAvailabilityCurrent = DatedServiceState & {
   name: string;
   service_item: string;
   item_name: string;

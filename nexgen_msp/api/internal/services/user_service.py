@@ -1,7 +1,7 @@
 import frappe
 
 from nexgen_msp.api.internal.services.contract_service import ContractService
-from nexgen_msp.utils import billing_marks
+from nexgen_msp.utils import assignments, billing_marks
 from nexgen_msp.utils import identifiers
 from nexgen_msp.utils import remarks as remarks_util
 from nexgen_msp.utils import request_targets
@@ -42,7 +42,7 @@ COVERAGE_FILTERS = (
 )
 
 # what the 360 view flags, said once in SQL so the register and the page agree
-NEEDS_ATTENTION = """(
+NEEDS_ATTENTION = f"""(
     exists (
         select 1 from `tabMSP Managed Device` device
         where device.assigned_client_user = cu.name
@@ -54,7 +54,7 @@ NEEDS_ATTENTION = """(
             exists (
                 select 1 from `tabMSP Service Assignment` sa
                 where sa.client_user = cu.name and sa.assignment_scope = 'User'
-                  and sa.operational_status in %(open)s
+                  and {assignments.status_sql()} in %(open)s
             )
             or exists (
                 select 1 from `tabMSP Device Holder` holder
@@ -66,12 +66,12 @@ NEEDS_ATTENTION = """(
 )"""
 
 # a person who left, whose own services were never closed
-DISABLED_WITH_PERSONAL_SERVICES = """(
+DISABLED_WITH_PERSONAL_SERVICES = f"""(
     cu.lifecycle_status in ('Disabled', 'Archived')
     and exists (
         select 1 from `tabMSP Service Assignment` sa
         where sa.client_user = cu.name and sa.assignment_scope = 'User'
-          and sa.operational_status in %(open)s
+          and {assignments.status_sql()} in %(open)s
     )
 )"""
 
@@ -198,11 +198,11 @@ class UserService:
 
         if service:
             conditions.append(
-                """exists (
+                f"""exists (
                     select 1 from `tabMSP Service Assignment` sa
                     left join `tabMSP Managed Device` sad on sad.name = sa.managed_device
                     where sa.service_item = %(service)s
-                      and sa.operational_status in %(open)s
+                      and {assignments.status_sql()} in %(open)s
                       and (sa.client_user = cu.name or sad.assigned_client_user = cu.name)
                 )"""
             )
@@ -219,23 +219,23 @@ class UserService:
         elif coverage == "no_service":
             conditions.append("cu.lifecycle_status = 'Active'")
             conditions.append(
-                """exists (
+                f"""exists (
                     select 1 from `tabMSP Managed Device` device
                     where device.assigned_client_user = cu.name and device.status = 'Active'
                       and not exists (
                           select 1 from `tabMSP Service Assignment` sa
                           where sa.managed_device = device.name
-                            and sa.operational_status in %(open)s
+                            and {assignments.status_sql()} in %(open)s
                       )
                 )"""
             )
         elif coverage == "no_personal_service":
             conditions.append("cu.lifecycle_status = 'Active'")
             conditions.append(
-                """not exists (
+                f"""not exists (
                     select 1 from `tabMSP Service Assignment` sa
                     where sa.client_user = cu.name and sa.assignment_scope = 'User'
-                      and sa.operational_status in %(open)s
+                      and {assignments.status_sql()} in %(open)s
                 )"""
             )
         elif coverage == "open_requests":
@@ -317,17 +317,17 @@ class UserService:
                     limit 1) as device_type,
                 (select count(*) from `tabMSP Service Assignment` sa
                     left join `tabMSP Managed Device` sad on sad.name = sa.managed_device
-                    where sa.operational_status = 'Active'
+                    where {assignments.status_sql()} = 'Active'
                       and (sa.client_user = cu.name or sad.assigned_client_user = cu.name))
                     as active_services,
                 -- theirs, and their machines': counted apart, because they are owned apart
                 (select count(*) from `tabMSP Service Assignment` sa
                     where sa.client_user = cu.name and sa.assignment_scope = 'User'
-                      and sa.operational_status in %(open)s) as personal_services,
+                      and {assignments.status_sql()} in %(open)s) as personal_services,
                 (select count(*) from `tabMSP Service Assignment` sa
                     join `tabMSP Managed Device` sad on sad.name = sa.managed_device
                     where sad.assigned_client_user = cu.name and sa.assignment_scope = 'Device'
-                      and sa.operational_status in %(open)s) as device_services,
+                      and {assignments.status_sql()} in %(open)s) as device_services,
                 (select count(*) from `tabMSP Managed Device` device
                     where device.assigned_client_user = cu.name) as current_devices,
                 (select count(distinct sr.name)
@@ -340,20 +340,20 @@ class UserService:
                 -- suspended is a state of now, so it follows the machine's current holder
                 (select count(distinct sa.name) from `tabMSP Service Assignment` sa
                     left join `tabMSP Managed Device` sad on sad.name = sa.managed_device
-                    where sa.operational_status = 'Suspended'
+                    where {assignments.status_sql()} = 'Suspended'
                       and (sa.client_user = cu.name or sad.assigned_client_user = cu.name))
                     as suspended_services,
                 -- what ended belongs to whoever held the machine while it ran, which is not
                 -- the same person as whoever holds it today
                 (select count(distinct sa.name) from `tabMSP Service Assignment` sa
-                    where sa.operational_status = 'Ended'
+                    where {assignments.status_sql()} = 'Ended'
                       and sa.assignment_scope = 'User'
                       and sa.client_user = cu.name)
                   + (select count(distinct sa.name) from `tabMSP Service Assignment` sa
                     join `tabMSP Device Holder` h
                       on h.parent = sa.managed_device and h.parenttype = 'MSP Managed Device'
                      and h.client_user = cu.name
-                    where sa.operational_status = 'Ended'
+                    where {assignments.status_sql()} = 'Ended'
                       and sa.assignment_scope = 'Device'
                       and (sa.effective_end_date is null or h.from_date is null
                            or sa.effective_end_date >= h.from_date)
@@ -362,7 +362,7 @@ class UserService:
                     as ended_services,
                 (select count(distinct sa.name) from `tabMSP Service Assignment` sa
                     left join `tabMSP Managed Device` sad on sad.name = sa.managed_device
-                    where sa.operational_status != 'Active'
+                    where {assignments.status_sql()} != 'Active'
                       and (sa.client_user = cu.name or sad.assigned_client_user = cu.name))
                     as inactive_services,
                 (select group_concat(distinct coalesce(item.item_name, sa.service_item)
@@ -370,7 +370,7 @@ class UserService:
                     from `tabMSP Service Assignment` sa
                     left join `tabItem` item on item.name = sa.service_item
                     left join `tabMSP Managed Device` sad on sad.name = sa.managed_device
-                    where sa.operational_status in %(open)s
+                    where {assignments.status_sql()} in %(open)s
                       and (sa.client_user = cu.name or sad.assigned_client_user = cu.name))
                     as services,
                 (select group_concat(distinct coalesce(item.item_name, sa.service_item)
@@ -378,7 +378,7 @@ class UserService:
                     from `tabMSP Service Assignment` sa
                     left join `tabItem` item on item.name = sa.service_item
                     left join `tabMSP Managed Device` sad on sad.name = sa.managed_device
-                    where sa.operational_status not in %(open)s
+                    where {assignments.status_sql()} not in %(open)s
                       and (sa.client_user = cu.name or sad.assigned_client_user = cu.name))
                     as inactive_service_names
             from `tabMSP Client User` cu

@@ -10,11 +10,11 @@ import ServiceState from './ServiceState';
 afterEach(cleanup);
 
 describe('ServiceState', () => {
-  it('says from when, for a pause that has not started', () => {
+  it('shows the current active state and a later pause', () => {
     render(<ServiceState status="Suspended" suspendedFrom="2099-12-01" />);
 
-    expect(screen.getByText('SUSPENDED')).toBeInTheDocument();
-    expect(screen.getByText('from 2099-12-01')).toBeInTheDocument();
+    expect(screen.getByText('ACTIVE')).toBeInTheDocument();
+    expect(screen.getByText('Suspends on 2099-12-01')).toBeInTheDocument();
   });
 
   it('says nothing more once the pause has taken effect', () => {
@@ -36,4 +36,21 @@ describe('ServiceState', () => {
     expect(screen.getByText('ACTIVE')).toBeInTheDocument();
     expect(screen.queryByText(/^from /)).not.toBeInTheDocument();
   });
+});
+
+it('shows a pending resume beside the current suspended state', () => {
+  render(<ServiceState status="Suspended" scheduledChanges={[
+    { action: 'resume', effective_date: '2099-12-01', status: 'Active' },
+  ]} />);
+  expect(screen.getByText('SUSPENDED')).toBeInTheDocument();
+  expect(screen.getByText('Resumes on 2099-12-01')).toBeInTheDocument();
+});
+
+it('explains a scheduled start without implying provisioning is unfinished', () => {
+  render(<ServiceState status="Pending Setup" scheduledChanges={[
+    { action: 'activate', effective_date: '2099-12-01', status: 'Active' },
+  ]} />);
+  expect(screen.getByText('SCHEDULED')).toBeInTheDocument();
+  expect(screen.getByText('Starts on 2099-12-01')).toBeInTheDocument();
+  expect(screen.queryByText('PENDING SETUP')).not.toBeInTheDocument();
 });

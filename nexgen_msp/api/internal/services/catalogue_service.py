@@ -16,7 +16,7 @@ from nexgen_msp.api.internal.services.service_definition_service import (
     SCOPES,
     ServiceDefinitionService,
 )
-from nexgen_msp.utils import catalogue as msp_items
+from nexgen_msp.utils import assignments, catalogue as msp_items
 from nexgen_msp.utils.assignments import OPEN_ASSIGNMENT_STATUSES
 from nexgen_msp.utils.catalogue import BILLING_UOM
 from nexgen_msp.utils.errors import NotFoundError, ValidationError
@@ -102,10 +102,10 @@ class CatalogueService:
                 item.is_stock_item, item.is_sales_item,
                 (select count(*) from `tabMSP Service Assignment` sa
                     where sa.service_item = item.name
-                      and sa.operational_status in %(open)s) as open_assignments,
+                      and {assignments.status_sql()} in %(open)s) as open_assignments,
                 (select count(distinct sa.customer) from `tabMSP Service Assignment` sa
                     where sa.service_item = item.name
-                      and sa.operational_status in %(open)s) as customers,
+                      and {assignments.status_sql()} in %(open)s) as customers,
                 (select count(*) from `tabMSP Service Eligibility` se
                     where se.service_item = item.name and se.is_eligible = 1
                       and se.negotiated_rate > 0) as priced_contracts
@@ -667,11 +667,11 @@ class CatalogueService:
         )
 
         customers = frappe.db.sql(
-            """
+            f"""
             select
                 sa.customer,
                 count(*) as open_assignments,
-                sum(sa.billing_status = 'Billable') as billable_assignments,
+                sum({assignments.status_sql()} = 'Active') as billable_assignments,
                 (select price.price_list_rate from `tabItem Price` price
                     where price.item_code = %(item)s and price.customer = sa.customer
                       and price.selling = 1
@@ -686,7 +686,7 @@ class CatalogueService:
                     order by price.valid_from desc limit 1) as discount_percent
             from `tabMSP Service Assignment` sa
             where sa.service_item = %(item)s
-              and sa.operational_status in %(open)s
+              and {assignments.status_sql()} in %(open)s
             group by sa.customer
             order by open_assignments desc
             """,
