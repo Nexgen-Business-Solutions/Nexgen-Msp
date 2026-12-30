@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
 
+env:
+  npm_config_audit: 'false'
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -101,3 +104,25 @@ jobs:
           pip install pip-audit
           cd ${GITHUB_WORKSPACE}
           pip-audit --desc on .
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install the locked frontend tools without an audit upload
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: frontend
+
+      - name: Compare frontend versions with public advisory data locally
+        run: |
+          # Only public advisory data is downloaded. No project metadata or
+          # source is submitted to an external dependency-analysis service.
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/github/advisory-database.git "$RUNNER_TEMP/public-advisories"
+          git -C "$RUNNER_TEMP/public-advisories" sparse-checkout set advisories/github-reviewed
+          git -C "$RUNNER_TEMP/public-advisories" rev-parse HEAD
+          node --test scripts/check_npm_advisories.test.mjs
+          node scripts/check_npm_advisories.mjs frontend/package-lock.json \
+            "$RUNNER_TEMP/public-advisories/advisories/github-reviewed"

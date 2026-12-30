@@ -1,0 +1,415 @@
+{
+  "public_advisory_revision": "bdd76e69c704729d194d158c914c20f90f7a456c",
+  "scope": "Local direct package/version comparison with public GitHub-reviewed npm advisories; not runtime exploitability or an npm audit result.",
+  "gate": "Fail for high, critical or unknown severity and comparison errors. Moderate matches remain reported.",
+  "before": {
+    "lockfile_sha256": "96d66fa7fbb680034b4fbf964bf5e1f6a79c904049d8b5a3c097ecfe971a90c0",
+    "reviewed_records": 39055,
+    "npm_records": 8078,
+    "installed_package_names": 516,
+    "comparison_errors": [],
+    "findings": [
+      {
+        "id": "GHSA-6j4f-fj2g-mc7p",
+        "package": "brace-expansion",
+        "version": "5.0.9",
+        "path": "node_modules/@typescript-eslint/typescript-estree/node_modules/brace-expansion",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+        "fixed": [
+          "5.0.10"
+        ]
+      },
+      {
+        "id": "GHSA-6j4f-fj2g-mc7p",
+        "package": "brace-expansion",
+        "version": "1.1.18",
+        "path": "node_modules/brace-expansion",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+        "fixed": [
+          "1.1.19"
+        ]
+      },
+      {
+        "id": "GHSA-q2hr-2g5m-vwhr",
+        "package": "brace-expansion",
+        "version": "5.0.9",
+        "path": "node_modules/@typescript-eslint/typescript-estree/node_modules/brace-expansion",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+        "fixed": [
+          "5.0.12"
+        ]
+      },
+      {
+        "id": "GHSA-q2hr-2g5m-vwhr",
+        "package": "brace-expansion",
+        "version": "1.1.18",
+        "path": "node_modules/brace-expansion",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+        "fixed": [
+          "1.1.21"
+        ]
+      },
+      {
+        "id": "GHSA-qhr7-859c-m2p7",
+        "package": "brace-expansion",
+        "version": "5.0.9",
+        "path": "node_modules/@typescript-eslint/typescript-estree/node_modules/brace-expansion",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+        "fixed": [
+          "5.0.11"
+        ]
+      },
+      {
+        "id": "GHSA-qhr7-859c-m2p7",
+        "package": "brace-expansion",
+        "version": "1.1.18",
+        "path": "node_modules/brace-expansion",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+        "fixed": [
+          "1.1.20"
+        ]
+      },
+      {
+        "id": "GHSA-ghv9-86vm-4v8m",
+        "package": "cross-spawn",
+        "version": "7.0.6",
+        "path": "node_modules/cross-spawn",
+        "development": true,
+        "severity": "critical",
+        "url": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
+        "fixed": [
+          "7.1.0"
+        ]
+      },
+      {
+        "id": "GHSA-m6qr-m48x-3xhh",
+        "package": "cross-spawn",
+        "version": "7.0.6",
+        "path": "node_modules/cross-spawn",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-m6qr-m48x-3xhh",
+        "fixed": [
+          "7.1.0"
+        ]
+      },
+      {
+        "id": "GHSA-w3gc-668g-rf8f",
+        "package": "cross-spawn",
+        "version": "7.0.6",
+        "path": "node_modules/cross-spawn",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-w3gc-668g-rf8f",
+        "fixed": [
+          "7.1.1"
+        ]
+      },
+      {
+        "id": "GHSA-6jcc-5g8w-32mx",
+        "package": "i18next",
+        "version": "24.2.3",
+        "path": "node_modules/i18next",
+        "development": false,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-6jcc-5g8w-32mx",
+        "fixed": [
+          "26.3.4"
+        ]
+      },
+      {
+        "id": "GHSA-2883-xcg3-v3hh",
+        "package": "js-yaml",
+        "version": "4.3.1",
+        "path": "node_modules/js-yaml",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-2883-xcg3-v3hh",
+        "fixed": [
+          "4.3.2"
+        ]
+      },
+      {
+        "id": "GHSA-c859-jr93-m5j4",
+        "package": "minimatch",
+        "version": "10.2.6",
+        "path": "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+        "fixed": [
+          "11.0.8"
+        ]
+      },
+      {
+        "id": "GHSA-g3hv-75wg-m249",
+        "package": "minimatch",
+        "version": "10.2.6",
+        "path": "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+        "fixed": [
+          "11.0.1"
+        ]
+      },
+      {
+        "id": "GHSA-2v37-7h3g-55p8",
+        "package": "nanoid",
+        "version": "3.3.17",
+        "path": "node_modules/nanoid",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-2v37-7h3g-55p8",
+        "fixed": [
+          "3.3.18"
+        ]
+      },
+      {
+        "id": "GHSA-wp8c-jm64-5g84",
+        "package": "parse5",
+        "version": "7.3.0",
+        "path": "node_modules/parse5",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-wp8c-jm64-5g84",
+        "fixed": [
+          "8.1.1"
+        ]
+      },
+      {
+        "id": "GHSA-jjmj-jmhj-qwj2",
+        "package": "react-router-dom",
+        "version": "6.30.4",
+        "path": "node_modules/react-router-dom",
+        "development": false,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-jjmj-jmhj-qwj2",
+        "fixed": [
+          "6.30.6"
+        ]
+      },
+      {
+        "id": "GHSA-337j-9hxr-rhxg",
+        "package": "react-router",
+        "version": "6.30.4",
+        "path": "node_modules/react-router",
+        "development": false,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-337j-9hxr-rhxg",
+        "fixed": [
+          "7.18.0"
+        ]
+      },
+      {
+        "id": "GHSA-7m2v-44vx-v55w",
+        "package": "react-router",
+        "version": "6.30.4",
+        "path": "node_modules/react-router",
+        "development": false,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-7m2v-44vx-v55w",
+        "fixed": [
+          "7.18.3"
+        ]
+      },
+      {
+        "id": "GHSA-wrjc-x8rr-h8h6",
+        "package": "react-router",
+        "version": "6.30.4",
+        "path": "node_modules/react-router",
+        "development": false,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-wrjc-x8rr-h8h6",
+        "fixed": [
+          "7.18.0"
+        ]
+      },
+      {
+        "id": "GHSA-x8j4-g9rr-8j87",
+        "package": "react-router",
+        "version": "6.30.4",
+        "path": "node_modules/react-router",
+        "development": false,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-x8j4-g9rr-8j87",
+        "fixed": [
+          "7.18.3"
+        ]
+      },
+      {
+        "id": "GHSA-rfgr-cjwv-66j6",
+        "package": "semver",
+        "version": "7.8.5",
+        "path": "node_modules/@typescript-eslint/typescript-estree/node_modules/semver",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-rfgr-cjwv-66j6",
+        "fixed": [
+          "7.8.6"
+        ]
+      },
+      {
+        "id": "GHSA-rfgr-cjwv-66j6",
+        "package": "semver",
+        "version": "6.3.1",
+        "path": "node_modules/semver",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-rfgr-cjwv-66j6",
+        "fixed": [
+          "6.3.2"
+        ]
+      },
+      {
+        "id": "GHSA-68fv-2mgg-jv7q",
+        "package": "source-map-js",
+        "version": "1.2.1",
+        "path": "node_modules/source-map-js",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-68fv-2mgg-jv7q",
+        "fixed": [
+          "1.2.2"
+        ]
+      },
+      {
+        "id": "GHSA-587h-7wmj-h5pm",
+        "package": "vite",
+        "version": "6.4.3",
+        "path": "node_modules/vite",
+        "development": true,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-587h-7wmj-h5pm",
+        "fixed": [
+          "6.4.4"
+        ]
+      },
+      {
+        "id": "GHSA-698v-4r3x-3vcv",
+        "package": "vite",
+        "version": "6.4.3",
+        "path": "node_modules/vite",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-698v-4r3x-3vcv",
+        "fixed": [
+          "6.4.4"
+        ]
+      },
+      {
+        "id": "GHSA-9jrq-w75r-8gcw",
+        "package": "vite",
+        "version": "6.4.3",
+        "path": "node_modules/vite",
+        "development": true,
+        "severity": "low",
+        "url": "https://github.com/advisories/GHSA-9jrq-w75r-8gcw",
+        "fixed": [
+          "6.4.4"
+        ]
+      },
+      {
+        "id": "GHSA-p4f5-76q4-ffq7",
+        "package": "vite",
+        "version": "6.4.3",
+        "path": "node_modules/vite",
+        "development": true,
+        "severity": "critical",
+        "url": "https://github.com/advisories/GHSA-p4f5-76q4-ffq7",
+        "fixed": [
+          "6.4.6"
+        ]
+      },
+      {
+        "id": "GHSA-r825-w8mm-5pxw",
+        "package": "vite",
+        "version": "6.4.3",
+        "path": "node_modules/vite",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-r825-w8mm-5pxw",
+        "fixed": [
+          "6.4.4"
+        ]
+      },
+      {
+        "id": "GHSA-rq7h-c2jc-7f22",
+        "package": "vite",
+        "version": "6.4.3",
+        "path": "node_modules/vite",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-rq7h-c2jc-7f22",
+        "fixed": [
+          "6.4.4"
+        ]
+      },
+      {
+        "id": "GHSA-4r6h-8v6p-xvw6",
+        "package": "xlsx",
+        "version": "0.18.5",
+        "path": "node_modules/xlsx",
+        "development": false,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-4r6h-8v6p-xvw6",
+        "fixed": []
+      },
+      {
+        "id": "GHSA-5pgg-2g8v-p4x9",
+        "package": "xlsx",
+        "version": "0.18.5",
+        "path": "node_modules/xlsx",
+        "development": false,
+        "severity": "high",
+        "url": "https://github.com/advisories/GHSA-5pgg-2g8v-p4x9",
+        "fixed": []
+      }
+    ]
+  },
+  "after": {
+    "lockfile_sha256": "a4d42a085f91bfa27c85704ef10560f82afb6020ea0b93e7db7ec62ffd36b34e",
+    "reviewed_records": 39055,
+    "npm_records": 8078,
+    "installed_package_names": 495,
+    "comparison_errors": [],
+    "findings": [
+      {
+        "id": "GHSA-c859-jr93-m5j4",
+        "package": "minimatch",
+        "version": "10.2.6",
+        "path": "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+        "fixed": [
+          "11.0.8"
+        ]
+      },
+      {
+        "id": "GHSA-g3hv-75wg-m249",
+        "package": "minimatch",
+        "version": "10.2.6",
+        "path": "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch",
+        "development": true,
+        "severity": "moderate",
+        "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+        "fixed": [
+          "11.0.1"
+        ]
+      }
+    ]
+  }
+}

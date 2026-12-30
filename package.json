@@ -5,9 +5,9 @@
   "main": "index.js",
   "scripts": {
     "test": "npm --prefix frontend test",
-    "postinstall": "npm --prefix frontend ci --include=dev",
+    "postinstall": "npm --prefix frontend ci --include=dev --no-audit",
     "dev": "npm --prefix frontend run dev",
-    "build": "npm --prefix frontend ci --include=dev && npm --prefix frontend run build"
+    "build": "npm --prefix frontend ci --include=dev --no-audit && npm --prefix frontend run build"
   },
   "keywords": [],
   "author": "",
