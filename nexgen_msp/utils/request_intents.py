@@ -551,6 +551,30 @@ def validate_action_against_state(doc, row):
 			)
 
 
+def _conflict_request_label(request, customer):
+	"""Name conflicting work only when the caller can read its parent request."""
+	from nexgen_msp.api.internal.services.request_service import RequestService
+	from nexgen_msp.utils import access
+	from nexgen_msp.utils.errors import NotFoundError
+
+	other = frappe.db.get_value(
+		"MSP Request",
+		{"name": request, "customer": customer},
+		["name", "status", "requester", "request_type", "refused_by_customer"],
+		as_dict=True,
+	)
+	if not other:
+		return _("another request")
+	if access.is_staff():
+		try:
+			RequestService._guard_request(other)
+		except NotFoundError:
+			return _("another request")
+	elif other.status == "Draft" and other.requester != frappe.session.user:
+		return _("another request")
+	return _("request {0}").format(request)
+
+
 def validate_no_open_conflict(doc, row):
 	"""One open request at a time may ask for something on the same service."""
 	if is_device_operation(row):
@@ -559,8 +583,8 @@ def validate_no_open_conflict(doc, row):
 
 			if other:
 				frappe.throw(
-					_("Row {0}: this Device already has a pending holder change in request {1}.").format(
-						row.idx, other
+					_("Row {0}: this Device already has a pending holder change in {1}.").format(
+						row.idx, _conflict_request_label(other, doc.customer)
 					)
 				)
 
@@ -573,8 +597,8 @@ def validate_no_open_conflict(doc, row):
 
 		if others:
 			frappe.throw(
-				_("Row {0}: {1} is already being changed by request {2}.").format(
-					row.idx, frappe.bold(assignment), others[0]
+				_("Row {0}: {1} is already being changed by {2}.").format(
+					row.idx, frappe.bold(assignment), _conflict_request_label(others[0], doc.customer)
 				)
 			)
 
@@ -599,8 +623,8 @@ def validate_no_open_conflict(doc, row):
 
 	if others:
 		frappe.throw(
-			_("Row {0}: {1} has already been asked for on that target by request {2}.").format(
-				row.idx, frappe.bold(row.requested_service), others[0]
+			_("Row {0}: {1} has already been asked for on that target by {2}.").format(
+				row.idx, frappe.bold(row.requested_service), _conflict_request_label(others[0], doc.customer)
 			)
 		)
 

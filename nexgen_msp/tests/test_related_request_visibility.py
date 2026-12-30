@@ -103,3 +103,25 @@ class TestRelatedRequestVisibility(MSPTestCase):
 		self.assertEqual(portal["pending_operation"]["requested_holder"], wanted)
 		self.assertEqual(internal["customer_operations"], [])
 		self.assertEqual(portal["customer_operations"], [])
+
+	def test_duplicate_holder_change_blocks_staff_without_revealing_private_request_id(self):
+		wanted = self.make_person(self.customer, "Future holder")
+		fields = {
+			"operation_code": "device.transfer",
+			"requested_holder": wanted,
+			"requested_service": None,
+		}
+		request = self.draft(self.author, **fields)
+		frappe.db.set_value("MSP Request", request, "status", "Awaiting Customer Approval")
+		frappe.db.commit()
+		for user, visible in ((self.tech, False), (self.reader, True)):
+			with self.subTest(user=user), self.assertRaises(frappe.ValidationError) as caught:
+				self.draft(user, **fields)
+			frappe.db.rollback()
+			self.assertIn("pending holder change", str(caught.exception))
+			if visible:
+				self.assertIn(request, str(caught.exception))
+			else:
+				self.assertNotIn(request, str(caught.exception))
+				self.assertIn("another request", str(caught.exception))
+		self.assertEqual(frappe.db.count("MSP Request", {"customer": self.customer}), 1)
