@@ -98,6 +98,7 @@ export type RequestDetailLine = {
 };
 
 export type RequestDetail = {
+  closure_summary?: import('./requestClosure').RequestClosure | null;
   name: string;
   customer: string;
   billing_run: string | null;

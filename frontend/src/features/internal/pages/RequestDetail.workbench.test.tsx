@@ -3112,3 +3112,28 @@ describe('what the page must never show', () => {
     expect(screen.queryByText(/invite/i)).not.toBeInTheDocument();
   });
 });
+
+
+describe('closing a request after work was performed', () => {
+  it('requires the unfinished-work disposition and sends it with the decision', async () => {
+    const work = plan({ action_groups: [actionGroup([
+      card({ name: 'DONE', status: 'Completed', display_status: 'Completed' }),
+      card({ name: 'WAIT', status: 'Blocked', display_status: 'Needs information' }),
+    ])] });
+    vi.mocked(internal.runRequestAction).mockResolvedValue(request({ status: 'Rejected' }));
+    await renderPage(request(), work);
+    await waitFor(() => expect(internal.getRequestExecutionPlan).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Reject', exact: true }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Reason' }), { target: { value: 'Vendor action unavailable' } });
+    expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'What happens to unfinished work?' }), {
+      target: { value: 'I will follow up with the vendor tomorrow.' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(internal.runRequestAction).toHaveBeenCalledWith({
+      name: 'SR-0001', action: 'reject', reason: 'Vendor action unavailable',
+      remaining_work_disposition: 'I will follow up with the vendor tomorrow.',
+    }));
+  });
+});

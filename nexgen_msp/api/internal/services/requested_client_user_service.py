@@ -42,6 +42,9 @@ class RequestedClientUserService:
         if not name or not frappe.db.exists(DOCTYPE, name):
             raise NotFoundError(f"Requested Client User {name} not found.", "NOT_FOUND")
 
+        from nexgen_msp.utils.request_locks import lock_parent
+
+        lock_parent(DOCTYPE, name)
         frappe.db.get_value(DOCTYPE, name, "name", for_update=True)
 
         return frappe.get_doc(DOCTYPE, name)

@@ -23,6 +23,7 @@ from nexgen_msp.utils import (
     request_targets,
 )
 from nexgen_msp.utils.errors import NotFoundError, ValidationError
+from nexgen_msp.utils.request_closure import read_closure
 
 # "no row like this yet", told apart from a row whose action group is None
 _UNSEEN = object()
@@ -877,6 +878,7 @@ class PortalService:
             "creation": doc.creation,
             "modified": doc.modified,
             "rejection_reason": doc.rejection_reason,
+            "closure_summary": read_closure(doc, public=True),
             "refused_by_customer": bool(doc.get("refused_by_customer")),
             "reviewed_on": doc.technical_approved_at,
             "can_decide": PortalService._may_decide(doc),

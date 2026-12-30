@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, PencilLine } from 'lucide-react';
 import { RequestApprovalBar, RequestPresentation } from '@/shared/request';
 import RequestComments from '@/shared/components/RequestComments';
+import RequestClosureSummary from '@/shared/components/RequestClosureSummary';
 import { getRequestComments, getRequestMentionable, postRequestComment } from '@/lib/api/portal';
 import { useDecideRequest, usePortalRequestPresentation, useServiceRequest } from '../hooks/usePortal';
 
@@ -44,7 +45,7 @@ export default function PortalRequestDetail() {
           <p className="text-xs text-slate-500">Reviewed by Nexgen on {fmtDate(data.reviewed_on)}</p>
         )}
 
-        {data.status === 'Rejected' && !scoped && (
+        {data.status === 'Rejected' && !scoped && !data.closure_summary && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-sm text-slate-700">
               This request was declined. You can correct it and send it again as a new request.
@@ -108,6 +109,8 @@ export default function PortalRequestDetail() {
           ) : undefined
         }
       />
+
+      <RequestClosureSummary summary={data.closure_summary} />
 
       {data.status !== 'Draft' && (
         <RequestComments

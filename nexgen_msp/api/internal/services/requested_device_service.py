@@ -57,7 +57,7 @@ def guard_request_work(doctype, doc, review=False):
         WORKABLE_STATUSES,
     )
 
-    status = frappe.db.get_value("MSP Request", doc.request, "status")
+    status = frappe.db.get_value("MSP Request", doc.request, "status", for_update=True)
 
     if review:
         if status in REVIEWABLE_STATUSES:
@@ -170,6 +170,9 @@ class RequestedDeviceService:
         if not name or not frappe.db.exists(DOCTYPE, name):
             raise NotFoundError(f"Requested Device {name} not found.", "NOT_FOUND")
 
+        from nexgen_msp.utils.request_locks import lock_parent
+
+        lock_parent(DOCTYPE, name)
         frappe.db.get_value(DOCTYPE, name, "name", for_update=True)
 
         return frappe.get_doc(DOCTYPE, name)

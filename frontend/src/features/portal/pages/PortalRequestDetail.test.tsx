@@ -225,3 +225,24 @@ describe('a request its requester may still modify', () => {
     expect(screen.getByRole('button', { name: 'Approve and send to Nexgen' })).toBeInTheDocument();
   });
 });
+
+
+describe('a partially fulfilled closed request', () => {
+  it('explains remaining work and does not offer to repeat the entire fulfilled request', async () => {
+    const shown = presentationFixture();
+    shown.request.status = 'Rejected';
+    await renderPage(detail({
+      status: 'Rejected', can_decide: false,
+      closure_summary: {
+        performed_work: [{ name: 'DONE', label: 'Add service', status: 'Completed' }],
+        prepared_entities: [],
+        remaining_work: [{ name: 'WAIT', label: 'Suspend service', status: 'Blocked' }],
+        remaining_work_disposition: 'Nexgen will contact the vendor.',
+        follow_up_owner_name: 'Support team', rolled_back: false, legacy: false,
+      },
+    }), shown);
+    expect(screen.getByRole('heading', { name: 'Closed with work already performed' })).toBeInTheDocument();
+    expect(screen.getByText('Suspend service')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit and resend' })).not.toBeInTheDocument();
+  });
+});

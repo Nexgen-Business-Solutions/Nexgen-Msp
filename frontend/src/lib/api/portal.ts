@@ -297,6 +297,7 @@ export type PortalRequestLine = {
 };
 
 export type PortalRequestDetail = {
+  closure_summary?: import('./requestClosure').RequestClosure | null;
   name: string;
   customer: string;
   request_type: string;

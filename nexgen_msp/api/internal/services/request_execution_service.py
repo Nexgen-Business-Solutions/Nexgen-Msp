@@ -2721,6 +2721,9 @@ class RequestExecutionService:
 		if not frappe.db.exists(WORK_ORDER, work_order):
 			raise NotFoundError(f"Work Order {work_order} not found.", "NOT_FOUND")
 
+		from nexgen_msp.utils.request_locks import lock_parent
+
+		parent = lock_parent(WORK_ORDER, work_order)
 		frappe.db.sql(
 			f"select name from `tab{WORK_ORDER}` where name = %s for update", work_order
 		)
@@ -2743,7 +2746,7 @@ class RequestExecutionService:
 		# that request does. Cancelling or refusing one leaves its open work orders where
 		# they are, so without this a row left behind could still be carried out — and
 		# carried out behind a decision somebody took to stop it
-		asked = frappe.db.get_value("MSP Request", order.request, "status")
+		asked = parent.status
 
 		if asked not in LIVE_REQUEST_STATUSES:
 			raise ValidationError(
@@ -3093,4 +3096,9 @@ class RequestExecutionService:
 		if not frappe.db.exists(WORK_ORDER, work_order):
 			raise NotFoundError(f"Work Order {work_order} not found.", "NOT_FOUND")
 
-		return frappe.get_doc(WORK_ORDER, work_order)
+		from nexgen_msp.utils.request_locks import lock_parent
+
+		parent = lock_parent(WORK_ORDER, work_order)
+		if parent.status not in LIVE_REQUEST_STATUSES:
+			raise ValidationError("This request is closed to further work.", "INVALID_TRANSITION")
+		return frappe.get_doc(WORK_ORDER, work_order, for_update=True)

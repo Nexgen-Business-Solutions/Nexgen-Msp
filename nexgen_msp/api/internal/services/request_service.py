@@ -518,6 +518,7 @@ class RequestService:
             else None,
             "reviewed_at": doc.technical_approved_at,
             "rejection_reason": doc.rejection_reason,
+            "closure_summary": RequestService._closure_summary(doc),
             "lines": lines,
             # the acts the customer built, so review reads their intent and not our lines
             "subjects": [
@@ -671,7 +672,7 @@ class RequestService:
         return facts
 
     @staticmethod
-    def run_action(name=None, action=None, reason=None):
+    def run_action(name=None, action=None, reason=None, remaining_work_disposition=None, follow_up_owner=None):
         """Move a request along its lifecycle, refusing transitions the role may not perform."""
         RequestService._guard_internal()
 
@@ -717,6 +718,15 @@ class RequestService:
             )
 
             RequestExecutionService.guard_completion(doc)
+
+        if action in ("reject", "cancel"):
+            from nexgen_msp.utils.request_closure import prepare_closure
+
+            closure = prepare_closure(
+                doc, reason, disposition=remaining_work_disposition, owner=follow_up_owner
+            )
+            if closure:
+                doc.closure_summary_json = frappe.as_json(closure)
 
         doc.status = spec["to"]
 
@@ -1188,6 +1198,12 @@ class RequestService:
         ]
 
     @staticmethod
+    def _closure_summary(doc):
+        from nexgen_msp.utils.request_closure import read_closure
+
+        return read_closure(doc)
+
+    @staticmethod
     def _notify_requester(doc, action, reason=None):
         """Tell the customer what became of their request. Never let mail break the transition."""
         from nexgen_msp.utils import notifications
@@ -1243,6 +1259,13 @@ class RequestService:
             return
 
         outcome, headline = decided[action]
+        closure = RequestService._closure_summary(doc)
+        if closure:
+            headline = "This request is closed after work was performed. Completed changes remain in place."
+            outcome = "closed after partial fulfilment"
+            follow_up = closure.get("remaining_work_disposition")
+            if follow_up:
+                reason = f"{reason or ''}\nRemaining work: {follow_up}".strip()
         context["outcome"] = outcome
         context["headline"] = headline
         context["reason_block"] = (
