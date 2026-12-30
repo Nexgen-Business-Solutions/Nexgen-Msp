@@ -329,8 +329,9 @@ beforeEach(() => {
 
 const addAlice = async () => {
   fireEvent.click(screen.getByRole('button', { name: /Existing user/ }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Add Alice Ndom' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Select existing user' });
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Add Alice Ndom' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
 };
 
 describe('The Request Builder, step by step', () => {
@@ -390,15 +391,18 @@ describe('The Request Builder, step by step', () => {
     await addAlice();
 
     fireEvent.click(screen.getByRole('button', { name: /Existing user/ }));
-    expect(await screen.findByRole('button', { name: 'Add Brice Mvondo' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add Alice Ndom' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    const people = await screen.findByRole('dialog', { name: 'Select existing user' });
+    expect(await within(people).findByRole('button', { name: 'Add Brice Mvondo' })).toBeInTheDocument();
+    expect(within(people).queryByRole('button', { name: 'Add Alice Ndom' })).not.toBeInTheDocument();
+    fireEvent.click(within(people).getByRole('button', { name: 'Done' }));
 
     fireEvent.click(screen.getByRole('button', { name: /^Department$/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Select department/ }));
+    const department = await screen.findByRole('dialog', { name: 'Add a Department' });
+    fireEvent.click(within(department).getByRole('button', { name: /Select department/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Purchasing' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Load Department' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Load Department' }));
+    const load = within(department).getByRole('button', { name: 'Load Department' });
+    await waitFor(() => expect(load).toBeEnabled());
+    fireEvent.click(load);
 
     expect(await screen.findAllByText('Alice Ndom')).toHaveLength(1);
     expect(await screen.findAllByText('Brice Mvondo')).toHaveLength(1);
@@ -1953,7 +1957,7 @@ describe('several machines for one person', () => {
     let row = await askAgain();
     expect(within(row).getByLabelText('Include Alice Ndom')).toBeChecked();
     await pick(row, 'ACI-LT-005');
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add action' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('1 asked')).toBeInTheDocument();
 
@@ -1969,7 +1973,7 @@ describe('several machines for one person', () => {
       'the same machine cannot be asked twice'
     ).toBeDisabled();
     fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Choose ACI-LT-006' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add action' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     row = await askAgain();
@@ -1982,12 +1986,12 @@ describe('several machines for one person', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'New device for Alice Ndom' }));
     fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add device' }));
     await waitFor(() => expect(within(row).getByText('NEW DEVICE')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add action' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     row = await askAgain();
     fireEvent.click(within(row).getByLabelText('Include Alice Ndom'));
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add action' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     const payload = await toReviewAndSubmit();
