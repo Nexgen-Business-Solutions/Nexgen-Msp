@@ -2301,6 +2301,12 @@ class TestACreditAndItsTopUpReachTheLedger(LedgerCase):
 	wrong way.
 	"""
 
+	def setUp(self):
+		super().setUp()
+		# The shared return fixture includes 3 * 7/30 and 5 * 8/30 units.
+		# Keep those six-decimal source quantities through native validation.
+		self.enterContext(native_quantity_precision(6))
+
 	def credited_and_raised(self):
 		from nexgen_msp.api.internal.services.billing import wizard
 
@@ -2516,6 +2522,7 @@ class TestASmallTopUpIsStillMoney(LedgerCase):
 		self.assertEqual(self.top_ups(again, service), [])
 		self.assertEqual(sum(flt(row.amount) for row in self.lines_for(again, service)), 0)
 
+	@native_quantity_precision(6, doctypes=("Sales Order Item", "Sales Invoice Item"))
 	def test_the_same_run_twice_charges_the_top_up_once(self):
 		service, start, end, run = self.raised(5.0, 5.005, 100000.0)
 
@@ -2525,6 +2532,14 @@ class TestASmallTopUpIsStillMoney(LedgerCase):
 		self.assertEqual(self.top_ups(twin, service), [], "a draft is already asking for it")
 
 		self.settle(run)
+		invoice = frappe.get_doc("Sales Invoice", frappe.db.get_value(RUN, run, "sales_invoice"))
+		order = frappe.get_doc("Sales Order", frappe.db.get_value(RUN, run, "sales_order"))
+		# .005 additional units for half a month need .0025 native units.
+		for document in (order, invoice):
+			self.assertEqual(len(document.items), 1)
+			self.assertEqual(document.items[0].qty, 0.0025)
+			self.assertEqual(document.items[0].rate, 100000.0)
+			self.assertEqual(document.items[0].amount, 250.0)
 		after = self.drawn(start=start, end=end)
 
 		self.assertEqual(self.top_ups(after, service), [], "and a posted one has been paid")
