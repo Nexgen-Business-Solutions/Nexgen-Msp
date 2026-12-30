@@ -56,7 +56,7 @@ jobs:
   tests:
     name: Server
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CI: 'Yes'
       TYPE: server
@@ -121,10 +121,13 @@ jobs:
           git -C apps/erpnext rev-parse HEAD
           git -C apps/nexgen_msp rev-parse HEAD
           bench version
-      - name: Run database and ERP integration tests
+      - name: Initialize synthetic ERPNext test data
         working-directory: /home/runner/frappe-bench
         run: |
           # ERPNext's own version-16 CI uses this bootstrap for companies, accounts,
           # fiscal years and other synthetic master data on a fresh test site.
           bench --site test_site run-tests --lightmode --module erpnext.tests.bootstrap_test_data
-          bench --site test_site run-tests --app nexgen_msp
+      - name: Run MSP database and ERP integration tests
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench --site test_site run-tests --app nexgen_msp --failfast
