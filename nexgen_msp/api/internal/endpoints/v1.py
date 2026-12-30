@@ -95,7 +95,11 @@ def list_customer_requests(customer=None, limit=30):
 @frappe.whitelist(methods=["POST"])
 @handle_errors
 def run_request_action(
-	name=None, action=None, reason=None, remaining_work_disposition=None, follow_up_owner=None
+	name=None,
+	action=None,
+	reason=None,
+	remaining_work_disposition: str | None = None,
+	follow_up_owner: str | None = None,
 ):
 	return RequestService.run_action(
 		name=name,
@@ -989,13 +993,13 @@ def _authority():
 
 @frappe.whitelist(methods=["GET", "POST"])
 @handle_errors
-def get_account_rights(user=None, customer=None):
+def get_account_rights(user=None, customer: str | None = None):
 	return _authority().get_account_rights(user=user, customer=customer)
 
 
 @frappe.whitelist(methods=["POST"])
 @handle_errors
-def set_account_rights(user=None, rights=None, customer=None):
+def set_account_rights(user=None, rights=None, customer: str | None = None):
 	return _authority().set_account_rights(user=user, rights=rights, customer=customer)
 
 
@@ -1516,14 +1520,20 @@ def get_sales_invoice_email_recipients(name=None):
 
 @frappe.whitelist(methods=["GET"])
 @handle_errors
-def download_sales_invoice_email_pdf(name=None):
+def download_sales_invoice_email_pdf(name: str | None = None):
 	return _invoice_email().preview_pdf(name=name)
 
 
 @frappe.whitelist(methods=["POST"])
 @handle_errors
 def send_sales_invoice_email(
-	name=None, recipients=None, request_id=None, to=None, cc=None, subject=None, message=None
+	name=None,
+	recipients=None,
+	request_id=None,
+	to: str | list[str] | tuple[str, ...] | None = None,
+	cc: str | list[str] | tuple[str, ...] | None = None,
+	subject: str | None = None,
+	message: str | None = None,
 ):
 	return _invoice_email().send(
 		name=name,
@@ -1968,7 +1978,9 @@ def reactivate_client_user(name=None):
 
 @frappe.whitelist(methods=["POST"])
 @handle_errors
-def set_billing_line_discount(name=None, service_assignment=None, discount_percent=0, segment_id=None):
+def set_billing_line_discount(
+	name=None, service_assignment=None, discount_percent=0, segment_id: str | None = None
+):
 	return _billing().set_line_discount(
 		name=name,
 		service_assignment=service_assignment,
