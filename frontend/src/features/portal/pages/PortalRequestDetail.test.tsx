@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as portal from '@/lib/api/portal';
 import * as presentationApi from '@/lib/api/requestPresentation';
@@ -8,6 +8,11 @@ import type { PortalRequestDetail as Detail } from '@/lib/api/portal';
 import type { RequestPresentation } from '@/lib/api/requestPresentation';
 import { presentationFixture } from '@/shared/request/presentation.fixture';
 import PortalRequestDetail from './PortalRequestDetail';
+import PortalCompanyWorkspace from '@/shared/layout/PortalCompanyWorkspace';
+import { usePortalFilters } from '../store/usePortalFilters';
+
+const session = vi.hoisted(() => ({ authenticated: true, user: 'manager@example.invalid', roles: ['MSP Customer Manager'], customers: ['ACI', 'KAKIVU'] }));
+vi.mock('@/shared/hooks/useSession', () => ({ useSession: () => ({ data: session }) }));
 
 vi.mock('@/lib/api/portal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/portal')>();
@@ -91,6 +96,31 @@ const renderPage = async (data: Detail, shown: RequestPresentation = awaiting())
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  usePortalFilters.getState().setCustomer(null);
+});
+
+it('restores the named request company context after an initial deep-link choice', async () => {
+  vi.mocked(portal.getRequest).mockResolvedValue(detail({ status: 'Draft' }));
+  vi.mocked(presentationApi.getPortalRequestPresentation).mockResolvedValue(awaiting());
+  const router = createMemoryRouter([
+    { path: '/msp', element: <PortalCompanyWorkspace session={session} />, children: [
+      { index: true, element: <h2>Company home</h2> },
+      { path: 'requests/:name', element: <PortalRequestDetail /> },
+    ] },
+  ], { initialEntries: ['/msp/requests/SR-2026-00544?view=activity#notes'] });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <RouterProvider router={router} />
+  </QueryClientProvider>);
+  expect(portal.getRequest).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Company workspace' }), { target: { value: 'KAKIVU' } });
+  await screen.findByRole('heading', { name: 'Request SR-2026-00544' });
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Company workspace' })).toHaveValue('ACI'));
+  expect(usePortalFilters.getState().customer).toBe('ACI');
+  expect(router.state.location.pathname).toBe('/msp/requests/SR-2026-00544');
+  expect(router.state.location.hash).toBe('#notes');
+  expect(new URLSearchParams(router.state.location.search).get('view')).toBe('activity');
+  expect(new URLSearchParams(router.state.location.search).get('company')).toBe('ACI');
+  expect(portal.getRequest).toHaveBeenCalledWith('SR-2026-00544', expect.anything());
 });
 
 describe('a request waiting for the viewer to approve it', () => {

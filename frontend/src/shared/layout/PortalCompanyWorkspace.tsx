@@ -32,7 +32,14 @@ export default function PortalCompanyWorkspace({ session }: { session: SessionCo
         onChange={(event) => {
           const next = event.target.value;
           if (next !== customer && companies.includes(next)) {
-            navigate(`/msp?company=${encodeURIComponent(next)}`);
+            if (!customer) {
+              const query = new URLSearchParams(location.search);
+              query.set('company', next);
+              navigate({ pathname: location.pathname, search: query.toString(), hash: location.hash },
+                { replace: true, state: location.state });
+            } else {
+              navigate(`/msp?company=${encodeURIComponent(next)}`);
+            }
           }
         }}
       >

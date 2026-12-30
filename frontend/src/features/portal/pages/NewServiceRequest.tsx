@@ -103,23 +103,23 @@ export default function NewServiceRequest() {
   const writtenFor = onBehalf ? builder.sourceCustomer : null;
 
   useEffect(() => {
-    if (!onBehalf && builder.sourceCustomer && params.has('company') && params.get('company') !== builder.sourceCustomer) {
+    const requested = params.get('company') ?? params.get('scope');
+    if (!onBehalf && builder.sourceCustomer && requested && requested !== builder.sourceCustomer) {
       // A deep link may carry a previous company choice. The saved request is the
       // authority for its company; keep the URL and workspace in agreement.
       allowNavigation.current = true;
       try {
-        setParams((current) => {
-          const next = new URLSearchParams(current);
-          next.set('company', builder.sourceCustomer as string);
-          return next;
-        }, { replace: true });
+        const next = new URLSearchParams(params);
+        next.set('company', builder.sourceCustomer);
+        navigate({ pathname: location.pathname, search: next.toString(), hash: location.hash },
+          { replace: true, state: location.state });
       } finally { allowNavigation.current = false; }
       return;
     }
     if (builder.sourceCustomer && builder.sourceCustomer !== customer) {
       setCustomer(builder.sourceCustomer);
     }
-  }, [onBehalf, builder.sourceCustomer, customer, setCustomer, params, setParams]);
+  }, [onBehalf, builder.sourceCustomer, customer, setCustomer, params, navigate, location]);
 
   // staff must say who they are acting for before any of the People actions can open: the
   // dialogs list that company's people, and a subject saved without one belongs to nobody

@@ -2899,7 +2899,7 @@ describe('changing a portal company while writing a request', () => {
     expect(portal.saveRequestDraft).not.toHaveBeenCalled();
   });
 
-  it.each(['/msp/requests/new?draft=SR-D', '/msp/requests/new?draft=SR-D&company=KAKIVU'])('restores an authorized reopened draft to its own company without dropping its people: %s', async (entry) => {
+  it.each(['/msp/requests/new?draft=SR-D', '/msp/requests/new?draft=SR-D&company=KAKIVU', '/msp/requests/new?draft=SR-D&scope=KAKIVU'])('restores an authorized reopened draft to its own company without dropping its people: %s', async (entry) => {
     setUp();
     usePortalFilters.getState().setCustomer('KAKIVU');
     vi.mocked(portal.getRequest).mockResolvedValue(savedDraft({ alice: 'Existing', brice: 'Existing' }));
