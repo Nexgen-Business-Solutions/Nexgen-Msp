@@ -1045,7 +1045,11 @@ class TestADeliveryThatNeverReachedAnybodyIsOwedAgain(RequestCase):
 	def test_a_reprise_waits_for_the_quiet_period_to_end(self):
 		name, dispatch = self.strand_second(max_sends=1)
 		current = NotificationSettingsService.effective(APPROVAL)
-		now = frappe.utils.get_datetime(frappe.utils.now()).astimezone(ZoneInfo(current["timezone"]))
+		# Frappe's naive timestamps are site wall time, not the runner's OS time.
+		site_now = frappe.utils.get_datetime(frappe.utils.now()).replace(
+			tzinfo=ZoneInfo(frappe.utils.get_system_timezone())
+		)
+		now = site_now.astimezone(ZoneInfo(current["timezone"]))
 		self.configure(
 			APPROVAL,
 			max_sends=1,
