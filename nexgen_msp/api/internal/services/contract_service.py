@@ -362,6 +362,7 @@ class ContractService:
             """
             select
                 c.name as customer,
+                c.msp_free_of_charge,
                 c.msp_last_billed_on as imported_mark,
                 live.name as contract,
                 live.title as contract_title,
@@ -417,6 +418,8 @@ class ContractService:
         billed = BillingService.net_covered([row.customer for row in rows], by="customer")
 
         for row in rows:
+            if row.msp_free_of_charge:
+                row["billable_assignments"] = 0
             marks = [
                 mark
                 for mark in (billed.get(row.customer), row.imported_mark)
@@ -545,6 +548,16 @@ class ContractService:
     @staticmethod
     def _readiness(customer, profile, services):
         """What still stands between this customer and a first billing run."""
+        if frappe.db.get_value("Customer", customer, "msp_free_of_charge"):
+            return {
+                "billing_exempt": True,
+                "billable_assignments": 0,
+                "priced_assignments": 0,
+                "coverage": None,
+                "price_list_valid_upto": None,
+                "blockers": [],
+                "ready": False,
+            }
         blockers = []
 
         contracts = ContractService._live_contracts(customer)
@@ -601,6 +614,7 @@ class ContractService:
             )
 
         return {
+            "billing_exempt": False,
             "billable_assignments": billable,
             "priced_assignments": priced,
             "coverage": round(priced / billable * 100) if billable else 0,

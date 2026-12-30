@@ -50,8 +50,8 @@ def status_as_of(status, end_date, pauses=None, on_date=None):
     reads Suspended. That is right for the record and wrong for today — and what may be
     asked of a service is decided by what it is doing today, not by what it will do.
 
-    Only the two future cases are answered here. Everything else is its own status, which
-    already describes the present.
+    A scheduled resume is recorded as Active, with a future resumed_on. Its pause still
+    covers today until that date; readers use the same dated interval rule.
     """
     import frappe
 
@@ -62,8 +62,8 @@ def status_as_of(status, end_date, pauses=None, on_date=None):
         # paused, if a pause of its own is in force
         return "Suspended" if _paused_on(pauses, today) else "Active"
 
-    if status == "Suspended" and not _paused_on(pauses, today):
-        return "Active"
+    if status in ("Active", "Suspended"):
+        return "Suspended" if _paused_on(pauses, today) else "Active"
 
     return status
 

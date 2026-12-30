@@ -167,6 +167,16 @@ class TestEveryServiceActOfARequestTakesItsOwnDay(DatedRequestCase):
             [(getdate(row.suspended_on), getdate(row.resumed_on)) for row in record.suspension_log],
             [(day(-10), day(9))],
         )
+        from nexgen_msp.utils.assignments import status_as_of
+
+        self.assertEqual(
+            status_as_of(record.operational_status, record.effective_end_date, record.suspension_log),
+            "Suspended",
+        )
+        self.assertEqual(
+            status_as_of(record.operational_status, record.effective_end_date, record.suspension_log, day(9)),
+            "Active",
+        )
 
     def test_an_end_on_a_future_day_is_recorded_on_that_day_by_a_technician(self):
         running = self.running(self.personal)
