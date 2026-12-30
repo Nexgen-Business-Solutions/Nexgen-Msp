@@ -130,4 +130,13 @@ jobs:
       - name: Run MSP database and ERP integration tests
         working-directory: /home/runner/frappe-bench
         run: |
-          bench --site test_site run-tests --app nexgen_msp --failfast
+          set -o pipefail
+          bench --site test_site run-tests --app nexgen_msp --failfast 2>&1 | tee msp-native-tests.log
+      - name: Keep native test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-test-log
+          path: /home/runner/frappe-bench/msp-native-tests.log
+          if-no-files-found: ignore
+          retention-days: 7
