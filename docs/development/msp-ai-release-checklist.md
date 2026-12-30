@@ -21,6 +21,7 @@ Use separate sessions for Administrator, Technician, Customer Manager, Customer 
 - Inventory any site-specific custom reports/integrations that are absent from the repository. The shipped app contains no native Report definitions; this does not establish what a particular site's custom reports expose.
 - Confirm every mutation rejects GET and a missing/invalid CSRF token for cookie sessions. Confirm a customer cannot use generic DocType access to read another company's sites, departments or other MSP records.
 - Confirm company switching is explicit when multiple memberships exist. A dirty request offers Stay, Discard, or Save and leave; saving retains the original company until it succeeds. A reopened request uses its saved company.
+- Check related device/person histories, execution-plan reads, requested-record snapshots and conflict messages against the same parent-request visibility rules. Hidden pending work must still prevent a duplicate operation without disclosing its request ID, status or holder details.
 - Verify private File permissions before Excel import, including an inaccessible private file, an authorized file and an invalid workbook. Do not use a URL's existence as permission.
 
 ## Financial reconciliation
@@ -34,7 +35,8 @@ Record source assignments, periods, rates, discounts, original invoice rows, pre
 - Exercise partial and final credits, six pieces that collectively consume one source line, previously reserved drafts, already submitted returns, and ambiguous legacy source mappings. Credits must not exceed either the original remaining quantity or money.
 - Reconcile original revenue account, accounting dimensions, percentage/fixed taxes, original invoice item links, exchange rates where used, and final GL balances. Check that the return's sign is preserved in history and prints.
 - Verify the last fractional return at the site's native quantity precision. The implementation must refuse an unrepresentable quantity clearly and roll back. A six-decimal test fixture is not a global production precision change. Any zero-quantity currency adjustment must retain the original item/account provenance, be clearly described, and stay within the remaining entitlement.
-- A notification failure after posting reports that the invoice was posted and that delivery failed. It must not invite a duplicate posting. Retrying notification must leave accounting unchanged.
+- A notification outcome after posting reports the independently posted invoice separately from confirmed queueing, confirmed non-queueing or an unknown outcome. An unknown outcome must ask for investigation before retry, never claim delivery or invite a duplicate posting. Retrying notification must leave accounting unchanged.
+- Verify a missing runtime email template does not commit caller writes or release its savepoints/locks. A definitively uncommitted queue failure must roll back only that attempt, including its newly registered callbacks; an intervening commit or failed rollback must remain unknown. Empty queue results must not be accepted as delivery success.
 - Automatic invoices go to the designated accounting contact, with no unrelated configured CC/BCC expansion. A manual send requires reviewed To/CC, subject, message and attachment preview, and is unavailable to customer-only users.
 
 ## Request completion and recovery
@@ -45,6 +47,7 @@ Record source assignments, periods, rates, discounts, original invoice rows, pre
 - Close a partially completed request. Preserve completed work; require the unfinished-work disposition and eligible staff owner; show the same accurate summary to the requester. A Technician cannot mutate a Billing Dispute or another requester's private draft through a direct call.
 - Reproduce the original live service-action failure using its error history and a synthetic equivalent. The new closure summary is not evidence that this underlying failure has been fixed.
 - Confirm company-only mentions and notification audiences, including disabled or revoked accounts and recipients outside the request company. Use a captured-mail sink to inspect content and links.
+- Retry failed comment notifications with a second worker. Confirm unknown delivery attempts are investigated before any resend and are not counted as confirmed sends. Invitation feedback must distinguish account creation from the invitation's queue outcome.
 
 ## Browser and usability acceptance
 
