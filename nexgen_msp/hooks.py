@@ -272,6 +272,24 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
+	"MSP Request": {
+		"before_validate": "nexgen_msp.utils.request_children.validate_parent_children",
+	},
+	"MSP Work Order": {
+		"before_validate": "nexgen_msp.utils.request_children.validate_parent_children",
+	},
+	"MSP Request Line": {
+		"before_validate": "nexgen_msp.utils.request_children.validate_child_owner",
+	},
+	"MSP Request Subject": {
+		"before_validate": "nexgen_msp.utils.request_children.validate_child_owner",
+	},
+	"MSP Request Action Group": {
+		"before_validate": "nexgen_msp.utils.request_children.validate_child_owner",
+	},
+	"MSP Work Order Checklist Item": {
+		"before_validate": "nexgen_msp.utils.request_children.validate_child_owner",
+	},
 	"DocShare": {
 		"validate": "nexgen_msp.utils.share_policy.validate_share",
 	},

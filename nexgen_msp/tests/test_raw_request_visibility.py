@@ -29,6 +29,7 @@ class TestRawRequestVisibility(WriterCase):
 					"work_type": "Context Action",
 					"activity_label": "Private context",
 					"status": "Open",
+					"checklist": [{"step": "Private checklist step"}],
 				}
 			)
 			.insert(ignore_permissions=True)
@@ -151,3 +152,70 @@ class TestRawRequestVisibility(WriterCase):
 		doc = frappe.get_doc("MSP Request", self.request)
 		self.assertFalse(access.has_raw_msp_permission(doc, "read", self.admin))
 		self.assertTrue(frappe.has_permission("MSP Request", "read", doc=doc, user="Administrator"))
+
+	def child_parent_cases(self):
+		visible = self.save(**self.scenario())["name"]
+		frappe.db.set_value("MSP Request", visible, "requester", self.tech)
+		order = frappe.get_doc(
+			{
+				"doctype": "MSP Work Order",
+				"request": visible,
+				"customer": self.customer,
+				"plan_key": f"visible-child-{self.tag}",
+				"work_type": "Context Action",
+				"activity_label": "Visible context",
+				"status": "Open",
+				"checklist": [{"step": "Visible checklist step"}],
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.commit()
+		return [
+			("MSP Request", field, visible, self.request) for field in ("lines", "subjects", "action_groups")
+		] + [("MSP Work Order", "checklist", order.name, self.records["MSP Work Order"])]
+
+	def test_generic_child_save_cannot_reparent_a_hidden_existing_row(self):
+		for parenttype, field, visible, hidden in self.child_parent_cases():
+			with self.subTest(parenttype=parenttype, field=field):
+				candidate = frappe.get_doc(parenttype, visible).get(field)[0].as_dict()
+				foreign = frappe.get_doc(parenttype, hidden).get(field)[0]
+				candidate.update(name=foreign.name, modified=foreign.modified)
+				with self.assertRaises(frappe.PermissionError) as caught:
+					self.as_user(self.tech, lambda: frappe.client.save(candidate))
+				frappe.db.rollback()
+				self.assertIn("cannot be moved between parent documents", str(caught.exception))
+				self.assertNotIn(hidden, str(caught.exception))
+				self.assertEqual(frappe.db.get_value(foreign.doctype, foreign.name, "parent"), hidden)
+
+	def test_generic_parent_save_cannot_graft_hidden_child_names_even_if_marked_new(self):
+		for parenttype, field, visible, hidden in self.child_parent_cases():
+			with self.subTest(parenttype=parenttype, field=field):
+				candidate = frappe.get_doc(parenttype, visible).as_dict()
+				foreign = frappe.get_doc(parenttype, hidden).get(field)[0]
+				own = candidate[field][0].name
+				candidate[field][0].update(name=foreign.name, __islocal=1)
+				with self.assertRaises(frappe.PermissionError) as caught:
+					self.as_user(self.tech, lambda: frappe.client.save(candidate))
+				frappe.db.rollback()
+				self.assertIn("cannot be moved between parent documents", str(caught.exception))
+				self.assertNotIn(hidden, str(caught.exception))
+				self.assertEqual(frappe.db.get_value(foreign.doctype, foreign.name, "parent"), hidden)
+				self.assertEqual(frappe.db.get_value(foreign.doctype, own, "parent"), visible)
+
+	def test_generic_child_and_parent_saves_preserve_normal_owned_row_edits(self):
+		for parenttype, field, visible, _hidden in self.child_parent_cases():
+			with self.subTest(parenttype=parenttype, field=field):
+				child = frappe.get_doc(parenttype, visible).get(field)[0].as_dict()
+				child.idx += 1
+				answer = self.as_user(self.tech, lambda: frappe.client.save(child))
+				self.assertEqual(answer["name"], child.name)
+				self.assertEqual(frappe.db.get_value(child.doctype, child.name, "idx"), child.idx)
+				parent = frappe.get_doc(parenttype, visible).as_dict()
+				answer = self.as_user(self.tech, lambda: frappe.client.save(parent))
+				self.assertEqual(answer["name"], visible)
+				self.assertEqual(frappe.db.get_value(child.doctype, child.name, "parent"), visible)
+
+	def test_portal_draft_recomposition_keeps_its_normal_child_creation_path(self):
+		before = frappe.db.count("MSP Request Line", {"parent": self.request})
+		answer = self.save(name=self.request, **self.scenario())
+		self.assertEqual(answer["name"], self.request)
+		self.assertEqual(frappe.db.count("MSP Request Line", {"parent": self.request}), before)

@@ -116,7 +116,22 @@ class TestRelatedRequestVisibility(MSPTestCase):
 		frappe.db.commit()
 		for user, visible in ((self.tech, False), (self.reader, True)):
 			with self.subTest(user=user), self.assertRaises(frappe.ValidationError) as caught:
-				self.draft(user, **fields)
+				# Open-conflict validation runs when sent, not while a draft is incomplete.
+				self.as_user(
+					user,
+					lambda: PortalService.create_request(
+						customer=self.customer,
+						lines=[
+							{
+								"target_scope": "Device",
+								"managed_device": self.device,
+								"requested_for_user": self.person,
+								"current_holder": self.person,
+								**fields,
+							}
+						],
+					),
+				)
 			frappe.db.rollback()
 			self.assertIn("pending holder change", str(caught.exception))
 			if visible:
