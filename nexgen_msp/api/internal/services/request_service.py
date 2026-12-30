@@ -11,7 +11,7 @@ ADMIN_ROLES = ("MSP System Admin", "Administrator")
 
 DISPUTE_TYPE = "Billing Dispute"
 # everyone who works the floor: everything but the money
-TECHNICIAN_ROLES = ("MSP Technician",) + ADMIN_ROLES
+TECHNICIAN_ROLES = ("MSP Technician", *ADMIN_ROLES)
 
 OPEN_STATUSES = (
 	"Draft",

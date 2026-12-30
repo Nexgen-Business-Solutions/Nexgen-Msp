@@ -148,9 +148,12 @@ class InvoiceEmailService:
 	def _summary(invoice):
 		"""What this very document says, line by line, for the body of the mail."""
 		doc = frappe.get_doc("Sales Invoice", invoice)
+
 		# the currency decides how many decimals the figure has: a 23.48 that reads 23 in the
 		# mail is not the amount the document says
-		money = lambda amount: frappe.utils.fmt_money(amount, currency=doc.currency)
+		def money(amount):
+			return frappe.utils.fmt_money(amount, currency=doc.currency)
+
 		rows = [(item.item_name or item.item_code, money(item.amount)) for item in doc.items]
 		total = doc.grand_total if doc.grand_total is not None else doc.net_total
 		rows.append(("Total", money(total)))
@@ -221,9 +224,11 @@ class InvoiceEmailService:
 			subject = str(subject or "").strip()
 			message = str(message or "").strip()
 			if not subject or len(subject) > 200 or "\r" in subject or "\n" in subject:
-				raise ValidationError("Review a subject of 1–200 characters on one line.", "VALIDATION_ERROR")
+				raise ValidationError(
+					"Review a subject of 1\u2013200 characters on one line.", "VALIDATION_ERROR"
+				)
 			if not message or len(message) > 20000:
-				raise ValidationError("Review a message of 1–20000 characters.", "VALIDATION_ERROR")
+				raise ValidationError("Review a message of 1\u201320000 characters.", "VALIDATION_ERROR")
 			body = '<div style="white-space:pre-wrap">' + html.escape(message) + "</div>"
 		else:
 			# Compatibility for older clients: their saved-address selection still has

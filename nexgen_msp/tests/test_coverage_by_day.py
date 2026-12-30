@@ -5,7 +5,7 @@ holding a line for this assignment meant the assignment was covered for all of t
 quarter with a fortnight billed inside it therefore read as fully covered, and the rest of
 it was never charged to anybody.
 
-These are the scenarios P01–P08 of the Billing V2 specification: a hole in the middle, a
+These are the scenarios P01\u2013P08 of the Billing V2 specification: a hole in the middle, a
 line carried as an exception, pauses, and a service that stops. Each one is a case the old
 reading got wrong.
 """

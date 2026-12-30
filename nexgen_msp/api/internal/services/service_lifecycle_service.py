@@ -34,7 +34,7 @@ TARGET_SCOPES = ("User", "Device", "Customer")
 TARGET_FIELD = {"User": "client_user", "Device": "managed_device"}
 
 # a machine takes a new service while it is out in the field or on the shelf, and no later
-ACTIVATABLE_DEVICE_STATUSES = DEPLOYED_STATUSES + ("Stock",)
+ACTIVATABLE_DEVICE_STATUSES = (*DEPLOYED_STATUSES, "Stock")
 
 # a person is given a new service while they are expected or already here
 ACTIVATABLE_USER_LIFECYCLE = ("Pending", "Active")

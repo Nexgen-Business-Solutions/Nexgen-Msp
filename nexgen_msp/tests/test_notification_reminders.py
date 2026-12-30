@@ -1431,7 +1431,7 @@ class TestEscalation(RequestCase):
 		"""
 		name = self.awaiting()
 		self.escalate(after=2)
-		doc = frappe.get_doc(REFERENCE, name)
+		_doc = frappe.get_doc(REFERENCE, name)
 
 		self.remind(name, 2)
 

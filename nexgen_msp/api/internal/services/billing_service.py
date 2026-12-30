@@ -554,7 +554,7 @@ class BillingService:
 		become two pieces, because one number for both would be wrong for each.
 		"""
 		if not prepaid:
-			return [tuple(stretch) + (flt(quantity), None) for stretch in stretches]
+			return [(*tuple(stretch), flt(quantity), None) for stretch in stretches]
 
 		pieces = []
 
@@ -570,12 +570,12 @@ class BillingService:
 
 			for (begins, ends), basis in paid_by_day:
 				for first, last in coverage_intervals.intersect(whole, coverage_intervals.span(begins, ends)):
-					pieces.append((first, last) + terms + (flt(quantity), flt(basis)))
+					pieces.append((first, last, *terms, flt(quantity), flt(basis)))
 
 			paid_days = coverage_intervals.merge([(begins, ends) for (begins, ends), _basis in paid_by_day])
 
 			for first, last in coverage_intervals.subtract(whole, paid_days):
-				pieces.append((first, last) + terms + (flt(quantity), None))
+				pieces.append((first, last, *terms, flt(quantity), None))
 
 		return sorted(pieces, key=lambda piece: piece[0])
 
@@ -1136,7 +1136,7 @@ class BillingService:
 			and row.get("proration_method") == method
 		]
 		start = getdate(assignment.effective_start_date)
-		for first, last, days_in_month in BillingService._calendar_months(begins, ends):
+		for first, _last, days_in_month in BillingService._calendar_months(begins, ends):
 			month = first.replace(day=1)
 			window = [(month, month.replace(day=days_in_month))]
 			new = coverage_intervals.intersect(stretches, window)
@@ -1471,7 +1471,7 @@ class BillingService:
 
 		for stretch in stretches:
 			if merged and merged[-1][2:] == stretch[2:]:
-				merged[-1] = (merged[-1][0], stretch[1]) + stretch[2:]
+				merged[-1] = (merged[-1][0], stretch[1], *stretch[2:])
 			else:
 				merged.append(stretch)
 
@@ -1804,7 +1804,7 @@ class BillingService:
 				and getdate(assignment.effective_end_date) < getdate(assignment.effective_start_date)
 			)
 			quantity = flt(assignment.quantity or 0)
-			invoiced_in = invoiced_by_assignment.get(assignment.name)
+			_invoiced_in = invoiced_by_assignment.get(assignment.name)
 
 			# what the machine and the person were on the day this was priced: read back in
 			# five years, the run must say the same thing it says today
@@ -1869,7 +1869,7 @@ class BillingService:
 				# the whole of it was paid for: the days are covered, and the line that says
 				# so is the one an administrator needs to see
 				blocked = coverage_intervals.merge(blocked + prepaid)
-				pieces = [tuple(stretch) + (quantity, None) for stretch in stretches]
+				pieces = [(*tuple(stretch), quantity, None) for stretch in stretches]
 
 			for (
 				begins,
@@ -2821,7 +2821,7 @@ class BillingService:
 		end = getdate(doc.billing_period_end)
 
 		if start.month == 1 and start.day == 1 and end.month == 12 and end.day == 31:
-			return f"Year {start.year}" if start.year == end.year else f"{start.year}–{end.year}"
+			return f"Year {start.year}" if start.year == end.year else f"{start.year}\u2013{end.year}"
 
 		if start.year == end.year and (end.month - start.month) == 2 and start.month % 3 == 1:
 			return f"Q{(start.month - 1) // 3 + 1} {start.year}"
@@ -2830,7 +2830,7 @@ class BillingService:
 			return frappe.utils.formatdate(doc.billing_period_end, "MMMM yyyy")
 
 		return (
-			f"{frappe.utils.formatdate(doc.billing_period_start, 'MMM yyyy')} – "
+			f"{frappe.utils.formatdate(doc.billing_period_start, 'MMM yyyy')} \u2013 "
 			f"{frappe.utils.formatdate(doc.billing_period_end, 'MMM yyyy')}"
 		)
 
@@ -2846,7 +2846,7 @@ class BillingService:
 
 		return (
 			f" — {trimmed(bucket['units'])}{' ' + unit if unit else ''}"
-			f" × {months} month{'' if months == '1' else 's'}"
+			f" \u00d7 {months} month{'' if months == '1' else 's'}"
 		)
 
 	@staticmethod
@@ -2881,7 +2881,7 @@ class BillingService:
 			)
 		invoice_rows = {item.so_detail: item.name for item in invoice.items if item.so_detail}
 		mapped = {}
-		for group, order_item in zip(grouped, order.items):
+		for group, order_item in zip(grouped, order.items, strict=True):
 			if not invoice_rows.get(order_item.name):
 				raise ValidationError(
 					"The invoice has no matching order row. Review the draft before invoicing.",
@@ -4193,7 +4193,9 @@ class BillingService:
 
 		# the currency decides how many decimals the figure has, here as in the mail somebody
 		# sends by hand: a 23.48 that reads 23 is not the amount the run came to
-		money = lambda amount: frappe.utils.fmt_money(amount, currency=currency or None)
+		def money(amount):
+			return frappe.utils.fmt_money(amount, currency=currency or None)
+
 		rows = [
 			(
 				frappe.db.get_value("Item", service_item, "item_name") or service_item,
@@ -5563,12 +5565,11 @@ class BillingService:
 				str(opens),
 				str(closes),
 				" ".join(str(reason or "").split()).lower(),
+				*sorted(
+					f"{line['service_assignment']}:{line['covered_from']}:{line['covered_to']}:{line['billable_months']}"
+					for line in lines
+				),
 			]
-			+ sorted(
-				f"{line['service_assignment']}:{line['covered_from']}:{line['covered_to']}"
-				f":{line['billable_months']}"
-				for line in lines
-			)
 		)
 
 		return hashlib.sha1(said.encode()).hexdigest()
@@ -5611,7 +5612,7 @@ class BillingService:
 		for row in doc.items:
 			carried = {
 				field: row.get(field)
-				for field in ["income_account", "cost_center", "project", "item_tax_template"] + dimensions
+				for field in ["income_account", "cost_center", "project", "item_tax_template", *dimensions]
 				if row.get(field)
 			}
 
@@ -5644,8 +5645,8 @@ class BillingService:
 							"included_in_print_rate",
 							"included_in_paid_amount",
 							"account_currency",
+							*dimensions,
 						]
-						+ dimensions
 						if row.get(field) is not None
 					},
 				}

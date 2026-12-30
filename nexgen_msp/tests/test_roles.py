@@ -276,7 +276,9 @@ class TestWhatARoleOpens(MSPTestCase):
 
 	def test_the_internal_workspace_answers_staff_only(self):
 		for role, email in self.accounts.items():
-			call = lambda: RequestService.list_requests(page_length=1)
+
+			def call():
+				return RequestService.list_requests(page_length=1)
 
 			if role in INTERNAL:
 				self.assertIn("rows", self.as_user(email, call), role)

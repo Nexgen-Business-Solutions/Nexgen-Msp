@@ -290,7 +290,7 @@ def _credit_candidates(source, scope):
 				**_candidate(
 					{**line, "billable_months": remaining, "amount": -flt(remaining * rate, 2)},
 					f"Billed {flt(line.get('billable_months') or 0, 3)} months over "
-					f"{line.get('covered_from')} – {line.get('covered_to')}"
+					f"{line.get('covered_from')} \u2013 {line.get('covered_to')}"
 					+ (f", {given} already credited" if given else "")
 					+ ". Choose the stretch to give back.",
 					"Already credited" if given else "On this charge",

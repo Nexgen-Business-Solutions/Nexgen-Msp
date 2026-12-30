@@ -234,12 +234,12 @@ class TestBillingTheCompanyForIt(CustomerScopeCase):
 			"spans": 3.0,
 		}
 
-		self.assertEqual(BillingService._units_billed(bucket), " — 5 TB × 3 months")
+		self.assertEqual(BillingService._units_billed(bucket), " — 5 TB \u00d7 3 months")
 
 	def test_one_month_is_not_called_months(self):
 		bucket = {"units": 1.0, "uom": "Unit", "spans": 1.0}
 
-		self.assertEqual(BillingService._units_billed(bucket), " — 1 Unit × 1 month")
+		self.assertEqual(BillingService._units_billed(bucket), " — 1 Unit \u00d7 1 month")
 
 	def test_the_grouping_remembers_what_the_line_was_about(self):
 		"""Read off real run lines, because that is what decides the printed column."""
@@ -1048,7 +1048,7 @@ class TestACompanyPeriodIsBilledOnce(CompanyBillingCase):
 		issued stays where it is. Charging the eight again over days paid for at five is
 		charging five of them twice.
 		"""
-		first, start, end, middle = self.take_more(5, 8)
+		first, start, end, _middle = self.take_more(5, 8)
 
 		rows = self.mine(self.drawn(start=start, end=end))
 		added = [row for row in rows if row.service_assignment != first]
@@ -1067,7 +1067,7 @@ class TestACompanyPeriodIsBilledOnce(CompanyBillingCase):
 
 	def test_taking_units_away_over_paid_days_charges_nothing_more(self):
 		"""Money owed back is given back by somebody, not quietly billed as a negative."""
-		first, start, end, _middle = self.take_more(8, 5)
+		_first, start, end, _middle = self.take_more(8, 5)
 
 		rows = self.mine(self.drawn(start=start, end=end))
 
@@ -2336,7 +2336,7 @@ class TestACreditAndItsTopUpReachTheLedger(LedgerCase):
 		return start, end, first, fourth, note
 
 	def test_the_credit_is_a_return_in_erpnext_that_gives_back_each_stretch_at_its_own_price(self):
-		start, end, first, _fourth, note = self.credited_and_raised()
+		start, end, _first, _fourth, note = self.credited_and_raised()
 
 		rows = frappe.get_all(
 			"MSP Billing Run Line",
@@ -2641,9 +2641,9 @@ class TestACreditThatRoundsToNoQuantityStillReturnsMoney(LedgerCase):
 		self.assertEqual(str(row.covered_from), str(self.day(start, 3)))
 
 	def test_a_larger_credit_with_half_off_is_still_a_return_at_net_money(self):
-		service, first, start, _end, run = self.charged(discount=50)
+		_service, first, start, _end, run = self.charged(discount=50)
 
-		note, document = self.credit(run, first, [self.piece(first, 0.5, start, 3)])
+		_note, document = self.credit(run, first, [self.piece(first, 0.5, start, 3)])
 
 		self.assertEqual(flt(document.items[0].qty), -0.5)
 		self.assertGreaterEqual(flt(document.items[0].rate), 0)

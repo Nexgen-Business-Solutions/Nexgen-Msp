@@ -3884,7 +3884,7 @@ class PortalService:
                     sa.effective_start_date, sa.effective_end_date,
                     {billing_marks.BILLED_TO} as last_billed_on
                 from `tabMSP Service Assignment` sa
-                where {" and ".join(conditions + [clause, "sa.assignment_scope = %(kind)s"])}
+                where {" and ".join([*conditions, clause, "sa.assignment_scope = %(kind)s"])}
                 order by ({assignments.status_sql()} in ('Active', 'Suspended')) desc,
                          ({assignments.status_sql()} not in ('Ended', 'Cancelled')) desc,
                          sa.effective_start_date desc

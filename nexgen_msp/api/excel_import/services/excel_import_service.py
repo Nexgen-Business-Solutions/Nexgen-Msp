@@ -1,4 +1,5 @@
 import re
+from typing import ClassVar
 
 import frappe
 
@@ -21,7 +22,7 @@ ASSIGNMENT_STATUS = {
 
 class ExcelImportService:
 	# filled per import so the check below costs one query per customer
-	_billed_customers = {}
+	_billed_customers: ClassVar[dict] = {}
 
 	# never overwrite what the application already holds, unless asked to
 	_fill_blanks_only = 1

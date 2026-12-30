@@ -257,7 +257,7 @@ class ServiceAvailabilityService:
 		filters = {
 			"customer": customer,
 			"assignment_scope": scope,
-			"operational_status": ("in", OPEN_ASSIGNMENT_STATUSES + ("Ended",)),
+			"operational_status": ("in", (*OPEN_ASSIGNMENT_STATUSES, "Ended")),
 		}
 
 		# a company service has no target field to match on: the company is the target

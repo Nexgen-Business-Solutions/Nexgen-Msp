@@ -1127,7 +1127,7 @@ class RequestPresentationService:
 			return None
 
 		completed = len([order for order in work if order.status in DONE_STATUSES])
-		unresolved = len([order for order in work if order.status not in DONE_STATUSES + ("Cancelled",)])
+		unresolved = len([order for order in work if order.status not in (*DONE_STATUSES, "Cancelled")])
 		cancelled = len([order for order in work if order.status == "Cancelled"])
 
 		badge = "COMPLETED"

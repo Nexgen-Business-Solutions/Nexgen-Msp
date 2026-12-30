@@ -815,7 +815,7 @@ class User360Service:
 		events += User360Service._device_service_events(held)
 
 		for row in User360Service._requests_touching(
-			person, VISIBLE_REQUEST_STATUSES + ("Completed", "Rejected", "Cancelled")
+			person, (*VISIBLE_REQUEST_STATUSES, "Completed", "Rejected", "Cancelled")
 		):
 			events.append(
 				{

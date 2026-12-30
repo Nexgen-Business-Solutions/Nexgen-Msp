@@ -220,7 +220,8 @@ def check_requested_link(doctype, name, request, customer):
 
 def watched(row):
 	"""The target links of a row, as a comparable tuple."""
-	return tuple(row.get(field) for pair in PAIRS for field in pair) + (
+	return (
+		*tuple(row.get(field) for pair in PAIRS for field in pair),
 		row.get("requested_for_requested_client_user"),
 	)
 
@@ -307,7 +308,7 @@ def _key_of(doctype, doc):
 def _unfinished():
 	from nexgen_msp.api.internal.services.request_execution_service import FINISHED_STATUSES
 
-	return FINISHED_STATUSES + ("Awaiting Verification",)
+	return (*FINISHED_STATUSES, "Awaiting Verification")
 
 
 def _retired_orders(doctype, doc):

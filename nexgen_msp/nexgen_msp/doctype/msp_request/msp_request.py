@@ -198,7 +198,7 @@ class MSPRequest(Document):
 			key = request_intents.target_key(row)
 
 			if row.target_scope not in ("User", "Device"):
-				key = key + (row.target_scope, row.get(SCOPE_FIELD.get(row.target_scope) or ""))
+				key = (*key, row.target_scope, row.get(SCOPE_FIELD.get(row.target_scope) or ""))
 
 			if fresh and key in seen:
 				frappe.throw(

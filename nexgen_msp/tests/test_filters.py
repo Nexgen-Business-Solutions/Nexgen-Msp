@@ -368,10 +368,12 @@ class TestTheRequestQueueCards(MSPTestCase):
 		self.as_user(self.tech, lambda: RequestService.run_action(medium, "start_review"))
 
 		stats = self.as_user(self.tech, lambda: RequestService.get_stats())
-		listed = lambda **f: self.as_user(
-			self.tech, lambda: RequestService.list_requests(page_length=500, **f)
-		)
-		names = lambda out: {row["name"] for row in out["rows"]}
+
+		def listed(**f):
+			return self.as_user(self.tech, lambda: RequestService.list_requests(page_length=500, **f))
+
+		def names(out):
+			return {row["name"] for row in out["rows"]}
 
 		opened = listed(scope="open")
 		self.assertEqual(opened["total"], stats["open"])
@@ -430,12 +432,16 @@ class TestEveryCardListsWhatItCounts(MSPTestCase):
 
 	def test_the_portal_people_and_machine_cards(self):
 		summary = self.as_user(self.manager, lambda: PortalService.get_summary())
-		people = lambda **f: self.as_user(
-			self.manager, lambda: PortalService.list_client_users(page_length=500, **f)
-		)["total"]
-		machines = lambda **f: self.as_user(
-			self.manager, lambda: PortalService.list_devices(page_length=500, **f)
-		)["total"]
+
+		def people(**f):
+			return self.as_user(self.manager, lambda: PortalService.list_client_users(page_length=500, **f))[
+				"total"
+			]
+
+		def machines(**f):
+			return self.as_user(self.manager, lambda: PortalService.list_devices(page_length=500, **f))[
+				"total"
+			]
 
 		self.assertEqual(summary["client_users"], people())
 		self.assertEqual(summary["active_client_users"], people(status="Active"))
@@ -478,10 +484,12 @@ class TestEveryCardListsWhatItCounts(MSPTestCase):
 
 		board = self.as_user(self.admin, DashboardService.get_dashboard)
 		counters = board["requests"]
-		listed = lambda **f: self.as_user(
-			self.admin, lambda: RequestService.list_requests(page_length=500, **f)
-		)
-		names = lambda out: {row["name"] for row in out["rows"]}
+
+		def listed(**f):
+			return self.as_user(self.admin, lambda: RequestService.list_requests(page_length=500, **f))
+
+		def names(out):
+			return {row["name"] for row in out["rows"]}
 
 		self.assertEqual(listed(scope="open")["total"], counters["open"])
 		self.assertEqual(listed(scope="all", status="Under Review")["total"], counters["under_review"])
@@ -500,9 +508,11 @@ class TestEveryCardListsWhatItCounts(MSPTestCase):
 
 	def test_the_internal_people_cards(self):
 		stats = self.as_user(self.tech, lambda: UserService.get_stats(customer=self.customer))
-		listed = lambda **f: self.as_user(
-			self.tech, lambda: UserService.list_users(customer=self.customer, page_length=500, **f)
-		)["total"]
+
+		def listed(**f):
+			return self.as_user(
+				self.tech, lambda: UserService.list_users(customer=self.customer, page_length=500, **f)
+			)["total"]
 
 		self.assertEqual(stats["active_users"], listed(status="Active"))
 		# §04-5: no counter claims a held machine that runs nothing is idle
@@ -514,7 +524,10 @@ class TestEveryCardListsWhatItCounts(MSPTestCase):
 		self.assertEqual(stats["disabled_holding_device"], listed(coverage="disabled_holding_device"))
 
 		devices = self.as_user(self.tech, lambda: DeviceService.get_stats(customer=self.customer))
-		machines = lambda **f: self.as_user(
-			self.tech, lambda: DeviceService.list_devices(customer=self.customer, page_length=500, **f)
-		)["total"]
+
+		def machines(**f):
+			return self.as_user(
+				self.tech, lambda: DeviceService.list_devices(customer=self.customer, page_length=500, **f)
+			)["total"]
+
 		self.assertEqual(devices["active_devices"], machines(status="Active"))

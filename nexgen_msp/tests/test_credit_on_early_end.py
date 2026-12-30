@@ -256,7 +256,7 @@ class TestGivingItBack(AdvanceCase):
 		)
 		self.track("MSP Billing Run", first["name"])
 
-		source, line = self.owed(run, assignment)
+		_source, line = self.owed(run, assignment)
 
 		self.assertEqual(line["credited_months"], 0.2)
 		self.assertEqual(line["remaining_months"], flt_round(line["billable_months"] - 0.2))
@@ -390,7 +390,7 @@ class TestTheQuarterAfterwards(AdvanceCase):
 	"""#19 Fix 5: what stopped is not billed again, and the rest carries on."""
 
 	def test_a_terminated_service_is_absent_from_the_next_quarter(self):
-		run, assignment = self.billed_ahead()
+		_run, assignment = self.billed_ahead()
 		self.stops(assignment, "2026-09-24")
 
 		lines, _ = BillingService.build_lines(self.contract, "2026-10-01", "2026-12-31")
@@ -398,7 +398,7 @@ class TestTheQuarterAfterwards(AdvanceCase):
 		self.assertNotIn(assignment, [line["service_assignment"] for line in lines])
 
 	def test_while_the_others_are_billed_as_usual(self):
-		run, ended = self.billed_ahead()
+		_run, ended = self.billed_ahead()
 		still = self.running(self.service, client_user=self.make_person(self.customer, "Carla"), started=0)
 		frappe.db.set_value("MSP Service Assignment", still, "effective_start_date", "2023-01-01")
 		frappe.db.commit()
@@ -412,7 +412,7 @@ class TestTheQuarterAfterwards(AdvanceCase):
 		self.assertEqual(kept[still]["billable_months"], 3.0)
 
 	def test_one_that_stops_inside_the_next_quarter_is_billed_up_to_its_end(self):
-		run, assignment = self.billed_ahead()
+		_run, assignment = self.billed_ahead()
 		self.stops(assignment, "2026-11-15")
 
 		lines, _ = BillingService.build_lines(self.contract, "2026-10-01", "2026-12-31")
@@ -801,7 +801,7 @@ class TestACustomerBilledBeforeThisApplication(AdvanceCase):
 		)
 		line = note["lines"][0]
 
-		# the asked window overlaps the unused days on 25–30 September, and only those
+		# the asked window overlaps the unused days on 25-30 September, and only those
 		self.assertEqual(getdate(line["covered_from"]), getdate("2026-09-25"))
 		self.assertEqual(getdate(line["covered_to"]), getdate("2026-09-30"))
 		self.assertEqual(line["billable_months"], -0.2)
@@ -817,7 +817,7 @@ class TestACustomerBilledBeforeThisApplication(AdvanceCase):
 			lines=[{"service_assignment": assignment, "from": "2026-09-25", "to": "2026-09-30"}],
 		)
 
-		source, line = self.owed(run["name"], assignment)
+		_source, line = self.owed(run["name"], assignment)
 
 		self.assertEqual(line["credited_months"], 0.2)
 		with self.assertRaisesRegex(ServiceRefused, "same days cannot be given back twice"):

@@ -1054,7 +1054,7 @@ class TestACreditThatStraddlesTwoRates(CreditCase):
 		self.assertEqual(len(priced["lines"]), 2)
 
 	def test_a_service_that_stops_owes_only_the_line_that_billed_those_days(self):
-		"""The July–August line never billed 25–30 September, so it owes nothing for them."""
+		"""The July\u2013August line never billed 25\u201330 September, so it owes nothing for them."""
 		run, assignment = self.two_rates()
 		self.stops(assignment, "2026-09-24")
 

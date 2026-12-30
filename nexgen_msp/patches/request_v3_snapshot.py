@@ -50,7 +50,7 @@ def execute():
 		doc = frappe.get_doc(REQUEST, name)
 
 		if not doc.get("subjects"):
-			for key, row in _subjects_of(lines).items():
+			for _key, row in _subjects_of(lines).items():
 				doc.append("subjects", row)
 				subjects += 1
 

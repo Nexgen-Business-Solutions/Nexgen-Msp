@@ -478,10 +478,10 @@ class CustomerService:
 		CustomerService._refuse_unknown(details, allowed, "on this company")
 
 		if address is not None:
-			CustomerService._refuse_unknown(address, ADDRESS_FIELDS + ("name",), "on this address")
+			CustomerService._refuse_unknown(address, (*ADDRESS_FIELDS, "name"), "on this address")
 
 		if contact is not None:
-			CustomerService._refuse_unknown(contact, CONTACT_FIELDS + ("name",), "on this contact")
+			CustomerService._refuse_unknown(contact, (*CONTACT_FIELDS, "name"), "on this contact")
 
 		savepoint = "customer_profile"
 		frappe.db.savepoint(savepoint)

@@ -264,7 +264,7 @@ class TestTheTwoAmountsAreNotTheSame(SignCase):
 		"""Equal figures in two different monies agree about nothing.
 
 		The difference was still worked out across them, so a document somebody moved to
-		another currency read as perfectly reconciled: 100 − 100 = 0, in neither currency.
+		another currency read as perfectly reconciled: 100 \u2212 100 = 0, in neither currency.
 		"""
 		run = self.charge()
 		invoice = run_view.run_view(run)["sales_invoice"]
@@ -387,7 +387,7 @@ class TestNothingIsRewritten(SignCase):
 	def test_one_document_is_never_counted_twice(self):
 		charge = self.charge()
 		note = self.credit(charge)
-		rows, total = workspace._runs(search=None, status="posted", page=1, page_length=100)
+		rows, _total = workspace._runs(search=None, status="posted", page=1, page_length=100)
 		posted = [row["name"] for row in rows]
 
 		self.assertEqual(len(posted), len(set(posted)))

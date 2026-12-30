@@ -96,7 +96,7 @@ class MSPServiceAssignment(Document):
 	def validate_scope_link(self):
 		required = SCOPE_FIELD.get(self.assignment_scope)
 
-		for scope, fieldname in SCOPE_FIELD.items():
+		for _scope, fieldname in SCOPE_FIELD.items():
 			if fieldname != required and self.get(fieldname):
 				frappe.throw(
 					_("{0} must be empty for a {1} scope assignment.").format(

@@ -112,7 +112,7 @@ class TestRequestedEntitiesPatch(MSPTestCase):
 		self.track(REQUEST, doc.name)
 		self.requests.append(doc.name)
 
-		for row, values in zip(doc.subjects, subjects):
+		for row, values in zip(doc.subjects, subjects, strict=True):
 			frappe.db.set_value(
 				SUBJECT,
 				row.name,
@@ -120,7 +120,7 @@ class TestRequestedEntitiesPatch(MSPTestCase):
 				update_modified=False,
 			)
 
-		for row, values in zip(doc.lines, lines):
+		for row, values in zip(doc.lines, lines, strict=True):
 			frappe.db.set_value(
 				LINE,
 				row.name,

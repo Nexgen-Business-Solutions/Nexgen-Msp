@@ -378,7 +378,7 @@ class TestTheTechnicianDecidesTheAct(FulfilmentCase):
 			)
 
 	def test_a_direct_act_citing_the_request_shows_in_its_recap(self):
-		service, assignment = self.running("TD5")
+		_service, assignment = self.running("TD5")
 		name = self.approved(self.line(self.offering("TD6")))
 
 		self.tech_does(lambda: ServiceLifecycleService.suspend(assignment=assignment, source_request=name))

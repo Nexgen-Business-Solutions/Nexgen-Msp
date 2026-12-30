@@ -10,6 +10,8 @@ derived from the request and the grouping it stands for, and that key is unique 
 table, so two technicians opening the request at the same moment cannot double it.
 """
 
+from typing import ClassVar
+
 import frappe
 
 from nexgen_msp.api.internal.services.request_service import RequestService
@@ -36,7 +38,7 @@ PLANNABLE_STATUSES = ("Approved", "In Progress", "Completed")
 
 WORKABLE_STATUSES = tuple(status for status in PLANNABLE_STATUSES if status != "Completed")
 
-REVIEWABLE_STATUSES = ("Under Review",) + WORKABLE_STATUSES
+REVIEWABLE_STATUSES = ("Under Review", *WORKABLE_STATUSES)
 
 # work that is over, one way or another
 FINISHED_STATUSES = ("Completed", "Cancelled")
@@ -604,10 +606,7 @@ class RequestExecutionService:
 		"""The requirements of one work order, in the shape every screen reads."""
 		needed = []
 
-		if (
-			order.status in FINISHED_STATUSES + ("Awaiting Verification",)
-			or order.work_type == CONTEXT_ACTION
-		):
+		if order.status in (*FINISHED_STATUSES, "Awaiting Verification") or order.work_type == CONTEXT_ACTION:
 			return needed
 
 		for dependency in RequestExecutionService._dependencies(order, reading):
@@ -749,7 +748,7 @@ class RequestExecutionService:
 		"""Who holds the machine and who is to hold it, for a work order that changes its holder."""
 		code = RequestExecutionService._operation(order)
 
-		if order.work_type != DEVICE_OPERATION or code not in HOLDER_CHANGES + ("device.repossess",):
+		if order.work_type != DEVICE_OPERATION or code not in (*HOLDER_CHANGES, "device.repossess"):
 			return None
 
 		snapshot = frappe.parse_json(order.state_snapshot) if order.state_snapshot else {}
@@ -1080,7 +1079,7 @@ class RequestExecutionService:
 					"requested_client_user": requested.name if requested else None,
 					"total": len(mine),
 					"remaining": len(
-						[order for order in mine if order.status not in DONE_STATUSES + ("Cancelled",)]
+						[order for order in mine if order.status not in (*DONE_STATUSES, "Cancelled")]
 					),
 				}
 			)
@@ -1380,7 +1379,7 @@ class RequestExecutionService:
 
 		return entries
 
-	DEVICE_OPERATION_TITLE = {
+	DEVICE_OPERATION_TITLE: ClassVar[dict] = {
 		"device.assign": "Device assigned",
 		"device.transfer": "Device holder changed",
 		"device.repossess": "Device returned to stock",
@@ -1549,7 +1548,7 @@ class RequestExecutionService:
 			"requested_done": len([order for order in requested if order.status in DONE_STATUSES]),
 			"requested_cancelled": len([order for order in requested if order.status == "Cancelled"]),
 			"unresolved_accepted": len(
-				[order for order in work if order.status not in DONE_STATUSES + ("Cancelled",)]
+				[order for order in work if order.status not in (*DONE_STATUSES, "Cancelled")]
 			),
 			"technician_added": len(additional)
 			+ len(
@@ -1691,7 +1690,7 @@ class RequestExecutionService:
 		"""
 		reviewed = doc.status not in ("Submitted", "Under Review")
 		executed = reviewed and all(
-			order.status in FINISHED_STATUSES + ("Awaiting Verification",) for order in orders
+			order.status in (*FINISHED_STATUSES, "Awaiting Verification") for order in orders
 		)
 		completed = doc.status == "Completed"
 
@@ -1720,7 +1719,7 @@ class RequestExecutionService:
 			filters={
 				"comment_type": "Comment",
 				"reference_doctype": ("in", (WORK_ORDER, "MSP Request")),
-				"reference_name": ("in", names + [doc.name]),
+				"reference_name": ("in", [*names, doc.name]),
 			},
 			fields=["reference_doctype", "reference_name", "content", "owner", "creation"],
 			order_by="creation asc",
@@ -2370,7 +2369,7 @@ class RequestExecutionService:
 			"plan": RequestExecutionService.get_execution_plan(doc.name),
 		}
 
-	IDENTIFIER_OWNERS = {
+	IDENTIFIER_OWNERS: ClassVar[dict] = {
 		"username": ("MSP Client User", REQUESTED_CLIENT_USER),
 		"serial_number": ("MSP Managed Device", REQUESTED_DEVICE),
 	}
@@ -2674,7 +2673,7 @@ class RequestExecutionService:
 
 		return device
 
-	REQUESTED_KINDS = {"client_user": REQUESTED_CLIENT_USER, "device": REQUESTED_DEVICE}
+	REQUESTED_KINDS: ClassVar[dict] = {"client_user": REQUESTED_CLIENT_USER, "device": REQUESTED_DEVICE}
 
 	@staticmethod
 	def _requested_service(kind):
@@ -2910,7 +2909,7 @@ class RequestExecutionService:
 
 	# the one thing the record cannot prove: that the customer can actually use it
 
-	MANUAL_CHECK = {
+	MANUAL_CHECK: ClassVar[dict] = {
 		"Add": "Confirmed working for the customer",
 		"Change": "Confirmed working on the new terms",
 	}

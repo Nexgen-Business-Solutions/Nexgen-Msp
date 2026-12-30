@@ -313,7 +313,7 @@ def _event(
 		"template_name": template,
 		"audience_key": audience,
 		"audiences": (audience,),
-		"templates": (template,) + tuple(alternates),
+		"templates": (template, *tuple(alternates)),
 		"protected": protected,
 		# a notification that carries the means of signing in as somebody is never copied
 		"copies": () if protected else tuple(copies),

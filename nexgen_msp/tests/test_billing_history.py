@@ -533,8 +533,8 @@ class TestARunStillBeingPreparedIsResumedOrDropped(BillingHistoryCase):
 		self.running(self.service, client_user=self.john)
 
 	def test_what_is_still_being_prepared_is_listed_before_what_is_settled(self):
-		settled = self.drawn(**dict(zip(("start", "end"), self.month(back=2))))
-		open_run = self.drawn(**dict(zip(("start", "end"), self.month(back=9))))
+		settled = self.drawn(**dict(zip(("start", "end"), self.month(back=2), strict=True)))
+		open_run = self.drawn(**dict(zip(("start", "end"), self.month(back=9), strict=True)))
 
 		BillingService.approve(name=settled)
 
@@ -550,7 +550,7 @@ class TestARunStillBeingPreparedIsResumedOrDropped(BillingHistoryCase):
 		self.assertEqual(frappe.db.get_value("MSP Billing Run", open_run, "docstatus"), 0)
 
 	def test_naming_one_customer_lists_that_customer_rather_than_failing(self):
-		mine = self.drawn(**dict(zip(("start", "end"), self.month(back=6))))
+		mine = self.drawn(**dict(zip(("start", "end"), self.month(back=6), strict=True)))
 
 		listed = BillingService.list_runs(customer=self.customer)["rows"]
 
@@ -558,7 +558,7 @@ class TestARunStillBeingPreparedIsResumedOrDropped(BillingHistoryCase):
 		self.assertEqual({row.customer for row in listed}, {self.customer})
 
 	def test_it_is_deleted_outright_and_leaves_no_row_behind(self):
-		run = self.drawn(**dict(zip(("start", "end"), self.month(back=3))))
+		run = self.drawn(**dict(zip(("start", "end"), self.month(back=3), strict=True)))
 		lines = frappe.db.count("MSP Billing Run Line", {"parent": run})
 
 		self.assertGreater(lines, 0, "it really did price something")
@@ -586,7 +586,7 @@ class TestARunStillBeingPreparedIsResumedOrDropped(BillingHistoryCase):
 		)
 
 	def test_a_run_that_has_been_through_anything_is_cancelled_and_never_deleted(self):
-		run = self.drawn(**dict(zip(("start", "end"), self.month(back=5))))
+		run = self.drawn(**dict(zip(("start", "end"), self.month(back=5), strict=True)))
 		BillingService.approve(name=run)
 
 		with self.assertRaises(ServiceRefused) as refused:

@@ -109,7 +109,7 @@ def _utc(moment):
 	"""
 	import datetime
 
-	return moment.astimezone(datetime.timezone.utc)
+	return moment.astimezone(datetime.UTC)
 
 
 def _add(moment, value, unit, zone):

@@ -8,6 +8,7 @@ to send its mail.
 """
 
 import json
+from typing import ClassVar
 
 import frappe
 
@@ -659,7 +660,7 @@ class NotificationSettingsService:
 	# ------------------------------------------------------------------ preview and test
 	# what a template is shown with when there is no real record to show: recognisable as
 	# a sample at a glance, and carrying nobody's actual data
-	SAMPLE = {
+	SAMPLE: ClassVar[dict] = {
 		"full_name": "Sample Recipient",
 		"customer": "Sample Customer Ltd",
 		"role": "MSP Technician",

@@ -10,6 +10,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -151,6 +152,7 @@ class ClosureGuardTests(unittest.TestCase):
 			dict(
 				frappe=self.frappe,
 				RequestService=self.service,
+				ClassVar=ClassVar,
 				ValidationError=Refused,
 				NotFoundError=Refused,
 			),

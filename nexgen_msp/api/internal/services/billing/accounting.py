@@ -239,7 +239,7 @@ def invoice_cancelled(doc, method=None):
 		return
 
 	held["cancelled"] = True
-	doc.ignore_linked_doctypes = tuple(getattr(doc, "ignore_linked_doctypes", None) or ()) + (RUN,)
+	doc.ignore_linked_doctypes = (*tuple(getattr(doc, "ignore_linked_doctypes", None) or ()), RUN)
 
 
 # ----------------------------------------------------------------- one synchronisation

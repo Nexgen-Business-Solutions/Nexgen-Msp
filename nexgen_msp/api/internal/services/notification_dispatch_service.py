@@ -101,7 +101,7 @@ class NotificationDispatchService:
 		Returns what happened, so a caller can tell "queued" from "already queued" from
 		"refused", and so the screens can say which it was instead of guessing.
 		"""
-		declared = registry.require(rule_key)
+		_declared = registry.require(rule_key)
 		current = NotificationSettingsService.effective(rule_key)
 		address = NotificationDispatchService.normalise(recipient)
 

@@ -152,7 +152,7 @@ class TestDeskLanding(unittest.TestCase):
 						patch.object(self.access, "declared_customers", return_value=declared),
 						patch.object(self.access, "permitted_customers", return_value=permitted),
 					):
-						self.frappe.get_roles.return_value = [role] + portal_roles
+						self.frappe.get_roles.return_value = [role, *portal_roles]
 						self.assertTrue(self.access.entry()["ok"])
 						self.assertTrue(can_show_msp_app())
 						self.assertEqual(self.access.allowed_customers(), ["A", "B"])

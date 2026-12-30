@@ -257,7 +257,7 @@ class TestAccountingCorrectionIntegration(CreditCase):
 			balance = frappe.db.sql(
 				"""select coalesce(sum(debit-credit),0) from `tabGL Entry`
                 where voucher_no in %(invoices)s and account=%(account)s and is_cancelled=0""",
-				{"invoices": tuple([invoice_name] + returns), "account": account},
+				{"invoices": tuple([invoice_name, *returns]), "account": account},
 			)[0][0]
 			self.assertEqual(flt(balance, 2), 0, account)
 
@@ -353,7 +353,7 @@ class TestExactCreditRounding(CreditCase):
 			balance = frappe.db.sql(
 				"""select coalesce(sum(debit-credit),0) from `tabGL Entry`
                 where voucher_no in %(invoices)s and account=%(account)s and is_cancelled=0""",
-				{"invoices": tuple([original.name] + returns), "account": account},
+				{"invoices": tuple([original.name, *returns]), "account": account},
 			)[0][0]
 			self.assertEqual(flt(balance, 2), 0, account)
 

@@ -27,7 +27,7 @@ REQUESTER_FIELDS = (
 	"intended_holder_requested_client_user",
 )
 
-PREPARED_FIELDS = REQUESTER_FIELDS + ("notes",)
+PREPARED_FIELDS = (*REQUESTER_FIELDS, "notes")
 
 RESOLUTION_MODES = ("Use Existing", "Register New")
 

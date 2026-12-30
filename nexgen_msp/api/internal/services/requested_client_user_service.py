@@ -29,7 +29,7 @@ REQUESTER_FIELDS = (
 	"start_date",
 )
 
-PREPARED_FIELDS = REQUESTER_FIELDS + ("notes",)
+PREPARED_FIELDS = (*REQUESTER_FIELDS, "notes")
 
 RESOLUTION_MODES = ("Create New", "Use Existing")
 

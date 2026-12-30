@@ -1204,9 +1204,15 @@ def matrix_facts(note=None, people=None, machines=None):
 		)
 		request = found[0] if found else None
 
-	person_name = lambda name: frappe.db.get_value("MSP Client User", name, "full_name") if name else None
-	hostname = lambda name: frappe.db.get_value("MSP Managed Device", name, "hostname") if name else None
-	item_name = lambda name: frappe.db.get_value("Item", name, "item_name") if name else None
+	def person_name(name):
+		return frappe.db.get_value("MSP Client User", name, "full_name") if name else None
+
+	def hostname(name):
+		return frappe.db.get_value("MSP Managed Device", name, "hostname") if name else None
+
+	def item_name(name):
+		return frappe.db.get_value("Item", name, "item_name") if name else None
+
 	facts = {
 		"request": None,
 		"count": 0,

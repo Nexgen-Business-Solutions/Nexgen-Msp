@@ -224,7 +224,7 @@ class TestTheBackfill(MSPTestCase):
 		return device, row
 
 	def test_the_inventory_writes_nothing(self):
-		device, row = self.machine("OLDA", "0a:ea:31:1a:95:bb")
+		_device, row = self.machine("OLDA", "0a:ea:31:1a:95:bb")
 
 		report = backfill.inventory()
 
@@ -236,14 +236,14 @@ class TestTheBackfill(MSPTestCase):
 		)
 
 	def test_it_rewrites_the_rows_there_is_no_doubt_about(self):
-		device, row = self.machine("OLDB", "0a:ea:31:1a:95:bb")
+		_device, row = self.machine("OLDB", "0a:ea:31:1a:95:bb")
 
 		backfill.execute()
 
 		self.assertEqual(frappe.db.get_value("MSP Network Interface", row, "mac_address"), WRITTEN)
 
 	def test_it_leaves_an_unreadable_value_alone_and_says_so(self):
-		device, row = self.machine("OLDC", "whatever-this-is")
+		_device, row = self.machine("OLDC", "whatever-this-is")
 
 		backfill.execute()
 		report = backfill.inventory()
@@ -252,7 +252,7 @@ class TestTheBackfill(MSPTestCase):
 		self.assertIn(row, [entry["row"] for entry in report["invalid"]])
 
 	def test_a_second_pass_changes_nothing(self):
-		device, row = self.machine("OLDD", "0aea311a95bb")
+		_device, row = self.machine("OLDD", "0aea311a95bb")
 
 		backfill.execute()
 		first = frappe.db.get_value("MSP Network Interface", row, ["mac_address", "modified"], as_dict=True)

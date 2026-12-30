@@ -160,7 +160,7 @@ class TestBillingSuspensions(MSPTestCase):
 
 	# ------------------------------------------------------- the spec's own example
 	def test_a_pause_inside_the_period_takes_only_its_own_days_off(self):
-		"""1st to the month end, paused on the 10th and resumed on the 16th: 1–9 and 16–end."""
+		"""1st to the month end, paused on the 10th and resumed on the 16th: 1\u20139 and 16\u2013end."""
 		start, end = self.last_month()
 		assignment = self.open_service(self.offering("BSUSP1"), effective_date=start)
 
