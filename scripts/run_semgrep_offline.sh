@@ -23,6 +23,9 @@ fi
 # Validate the mounted checkout before cloning, so a fresh clone cannot conceal
 # tracked edits or untracked source. Ignored tool caches are not scan inputs.
 git config --global --add safe.directory /src
+# Local clone validates the Git directory itself under the container's owner.
+# Trust only this mounted repository in the disposable global configuration.
+git config --global --add safe.directory /src/.git
 actual_head=$(git -C /src rev-parse --verify 'HEAD^{commit}')
 actual_base=$(git -C /src rev-parse --verify "${MSP_BASE_SHA}^{commit}")
 if [ "$actual_head" != "$MSP_HEAD_SHA" ] || [ "$actual_base" != "$MSP_BASE_SHA" ]; then

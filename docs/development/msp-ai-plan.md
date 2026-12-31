@@ -235,3 +235,15 @@ The full native suite and actual offline scan must run on the new published
 candidate. PDF byte/status-text tests do not establish logo/layout fidelity.
 All 44 whole-journey acceptance records remain unaccepted, and this correction
 does not merge or deploy the branch.
+
+The first recovery candidate, `723d45c1af1e2bbe90dc39f454022ddcfa3d41ae`,
+passed GitHub's isolated and dependency checks and installed the PDF renderer.
+The actual scanner clone exposed a separate ownership check for `/src/.git`.
+The follow-up trusts only that exact read-only mounted Git directory alongside
+`/src` in disposable container configuration. A real-Git regression reproduces
+the mismatch and also proves that an unrelated foreign-owned repository remains
+untrusted. **Seven scanner-preparation tests and all 198 isolated regressions**
+pass locally after this follow-up, as do all 12 pre-commit hooks. CI now runs the
+corrected native accounting and request-visibility modules before the complete
+application suite so those failures surface sooner; the full suite remains
+mandatory. The subsequent real scan and native results are still required.

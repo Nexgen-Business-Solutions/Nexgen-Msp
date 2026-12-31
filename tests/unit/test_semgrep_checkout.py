@@ -108,6 +108,24 @@ class OfflineScanCheckoutTests(unittest.TestCase):
 			],
 		)
 
+	def test_foreign_owned_source_is_cloned_without_trusting_unrelated_repositories(self):
+		result = self.scan(GIT_TEST_ASSUME_DIFFERENT_OWNER="1")
+		self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+		self.assertEqual((self.root / "scanned-head").read_text().strip(), self.head)
+		self.assertEqual((self.root / "baseline-content").read_text(), "VALUE = 1\n")
+		self.assertEqual((self.source / "fixture.py").read_text(), "VALUE = 2\n")
+
+		unrelated = self.root / "unrelated"
+		self.git("init", "--quiet", str(unrelated))
+		untrusted_status = subprocess.run(
+			["git", "-C", str(unrelated), "status", "--porcelain"],
+			env={**self.env, "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"},
+			capture_output=True,
+			text=True,
+		)
+		self.assertNotEqual(untrusted_status.returncode, 0)
+		self.assertIn("dubious ownership", untrusted_status.stderr)
+
 	def test_tracked_changes_cannot_be_hidden_by_the_disposable_clone(self):
 		(self.source / "fixture.py").write_text("VALUE = 3\n")
 		result = self.scan()
