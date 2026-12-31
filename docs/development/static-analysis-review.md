@@ -1,5 +1,11 @@
 # Static analysis and transaction follow-up
 
+**2026-12-31 policy update:** the original scan history below remains unchanged.
+The [reviewed baseline register](static-analysis-reviewed-baseline.md) now
+documents the approved, individually scoped treatment of the 834 findings in the
+later differential scan. A reviewed gate pass retains those raw findings and
+does not mean they were all fixed. The audited original base remains pinned.
+
 This record preserves the failed **full-repository** scan and the findings it led
 us to investigate. A later passing pull-request comparison would establish only
 that the pinned rules report no additional findings relative to that PR's merge
