@@ -1,3 +1,4 @@
+import ServiceState from '../components/ServiceState';
 import { useState } from 'react';
 import BusinessText from '@/shared/components/BusinessText';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -199,6 +200,7 @@ export default function CustomerContract() {
   }
 
   const { profile, services, readiness, price_list: priceList } = detail.data;
+  const billingExempt = Boolean(profileDetails.data?.msp_free_of_charge || readiness.billing_exempt);
 
   // the catalogue holds every service the company sells; this customer only deals with a
   // few of them, and the rest is noise until someone deliberately goes looking for it
@@ -235,7 +237,7 @@ export default function CustomerContract() {
               <StatusBadge
                 value={profileDetails.data?.disabled ? 'Disabled' : 'Active'}
               />
-              {Boolean(profileDetails.data?.msp_free_of_charge) && (
+              {billingExempt && (
                 <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
                   FREE OF CHARGE
                 </span>
@@ -342,23 +344,22 @@ export default function CustomerContract() {
             <p className="text-xs font-medium text-slate-400">Billing readiness</p>
             <p
               className={`text-2xl font-bold tabular-nums ${
-                readiness.ready ? 'text-emerald-600' : 'text-amber-600'
+                billingExempt || readiness.ready ? 'text-emerald-600' : 'text-amber-600'
               }`}
             >
-              {readiness.coverage}%
+              {billingExempt ? 'Billing exempt' : `${readiness.coverage}%`}
             </p>
             <p className="text-xs text-slate-400">
-              {readiness.priced_assignments} of {readiness.billable_assignments} billable
-              assignments carry a rate
+              {billingExempt ? 'Free of charge · billing is disabled' : `${readiness.priced_assignments} of ${readiness.billable_assignments} billable assignments carry a rate`}
             </p>
           </div>
         </div>
 
-        {profileDetails.data?.msp_free_of_charge ? (
+        {billingExempt ? (
           <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-emerald-100 bg-emerald-50 p-3">
             <CircleCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" />
             <p className="text-sm text-emerald-800">
-              This customer is served free of charge — no contract, no rates, never billed.
+              This customer is served free of charge. Billing is disabled; contracts and rates are not required. Existing contracts and billing history are retained.
             </p>
           </div>
         ) : readiness.ready ? (
@@ -563,6 +564,7 @@ export default function CustomerContract() {
               {shownServices.flatMap((service) => {
                 const versions = rateRows.filter((row) => row.item_code === service.service_item);
                 const blocking =
+                  !billingExempt &&
                   service.billable_assignments > 0 &&
                   !(service.is_eligible && versions.some((v) => v.state === 'Active'));
 
@@ -816,7 +818,7 @@ export default function CustomerContract() {
                       {row.uom && <p className="text-xs text-slate-400">Sold in {row.uom}</p>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <StatusBadge value={row.operational_status} />
+                      <ServiceState status={row.operational_status} scheduledChanges={row.scheduled_changes} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-500">
                       {row.billing_status}
@@ -827,12 +829,7 @@ export default function CustomerContract() {
                     <td className="px-4 py-3 text-right">
                       <RowActionsMenu
                         disabledReason={
-                          // the reason explains why the acts on a running service are gone,
-                          // so it is only given when those are the acts in question: a
-                          // pending service can still be cancelled, and saying nothing is
-                          // available would take that away too
-                          row.dated_change &&
-                          ['Active', 'Suspended'].includes(row.operational_status)
+                          row.dated_change
                             ? 'A change to this service is already set for a day to come.'
                             : undefined
                         }
@@ -873,7 +870,7 @@ export default function CustomerContract() {
                             icon: Trash2,
                             danger: true,
                             onClick: () => setCancellingHeld(row),
-                            disabled: row.operational_status !== 'Pending Setup',
+                            disabled: row.operational_status !== 'Pending Setup' || row.dated_change,
                           },
                         ]}
                       />

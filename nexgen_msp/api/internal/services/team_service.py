@@ -12,6 +12,15 @@ ALL_ROLES = STAFF_ROLES + PORTAL_ROLES
 # offered least powerful first, so full administration is never the option under the cursor
 INTERNAL_CHOICES = ("MSP Technician", "MSP System Admin")
 CUSTOMER_CHOICES = ("MSP Customer Operator", "MSP Customer Manager")
+INVITATION_UNCONFIRMED = (
+	"Whether this invitation was queued could not be confirmed. "
+	"Review notification history and the email queue before deciding whether to resend."
+)
+
+
+def _unconfirmed_invitation(email):
+	frappe.log_error(title="Invitation delivery could not be confirmed", message=frappe.get_traceback())
+	return {"sent_to": email, "state": "Unknown", "error": INVITATION_UNCONFIRMED}
 
 
 def _classify(email, held):
@@ -23,16 +32,11 @@ def _classify(email, held):
 	return permissions.ROLE_LABELS.get(role, "No role")
 
 
-
 def _drop_contact_links(user, wanted):
 	"""Leave the contact saying exactly what the administrator settled on."""
 	for contact in frappe.get_all("Contact", filters={"user": user}, pluck="name"):
 		doc = frappe.get_doc("Contact", contact)
-		keep = [
-			link
-			for link in doc.links
-			if link.link_doctype != "Customer" or link.link_name in wanted
-		]
+		keep = [link for link in doc.links if link.link_doctype != "Customer" or link.link_name in wanted]
 
 		if len(keep) == len(doc.links):
 			continue
@@ -103,7 +107,11 @@ class TeamService:
 
 		if kind:
 			# "Customer" alone means either customer kind: the portal card counts them together
-			rows = [r for r in rows if r["kind"] == kind or (kind == "Customer" and r["kind"].startswith("Customer"))]
+			rows = [
+				r
+				for r in rows
+				if r["kind"] == kind or (kind == "Customer" and r["kind"].startswith("Customer"))
+			]
 
 		if status == "active":
 			rows = [r for r in rows if r.enabled]
@@ -144,7 +152,7 @@ class TeamService:
 
 		held = set(frappe.get_roles(email))
 		account["kind"] = _classify(email, held)
-		# the one role the account carries, from whichever family it belongs to
+		# Primary display role; both independent role families remain in roles.
 		account["role"] = next((name for name in ALL_ROLES if name in held), None)
 		account["role_label"] = permissions.ROLE_LABELS.get(account["role"])
 		account["roles"] = sorted(held.intersection(ALL_ROLES))
@@ -182,13 +190,12 @@ class TeamService:
 		Every line is the answer the application gives when the question is really put, for
 		this very account, so a reader is never promised something the code would refuse.
 
-		An account answers for one company, so everything below is said in the singular.
+		Customer decision rights are reported for every valid company membership.
 		"""
 		held = set(frappe.get_roles(email))
 		role = next((name for name in ALL_ROLES if name in held), None)
-		company = frappe.db.get_value(
-			"User Permission", {"user": email, "allow": "Customer"}, "for_value"
-		)
+		companies = access.customer_memberships(email)
+		company = companies[0] if len(companies) == 1 else None
 		staff = access.is_staff(email)
 
 		def may(capability, **context):
@@ -197,7 +204,11 @@ class TeamService:
 			except Exception:
 				return False
 
-		may_edit_profile = may("edit_customer_profile", customer=company)
+		may_edit_profile = (
+			all(may("edit_customer_profile", customer=name) for name in companies)
+			if companies
+			else may("edit_customer_profile", customer=company)
+		)
 		requests = [
 			{
 				"label": "Carry requests out",
@@ -212,7 +223,7 @@ class TeamService:
 			},
 		]
 
-		if role in permissions.CUSTOMER_ROLES:
+		if held.intersection(permissions.CUSTOMER_ROLES) and len(companies) <= 1:
 			rights = approval.rights_of(company, email) if company else {}
 			department = rights.get("department")
 			requests = [
@@ -237,13 +248,32 @@ class TeamService:
 				*requests,
 			]
 
+		if held.intersection(permissions.CUSTOMER_ROLES) and len(companies) > 1:
+			rights_by_company = {name: approval.rights_of(name, email) for name in companies}
+			requests = [
+				item
+				for customer in companies
+				for item in (
+					{
+						"label": f"Raise requests for {customer}",
+						"allowed": bool(rights_by_company[customer].get("can_submit")),
+						"detail": "Rights are explicitly assigned in this company's authority matrix",
+					},
+					{
+						"label": f"Approve requests for {customer}",
+						"allowed": bool(rights_by_company[customer].get("can_approve")),
+						"detail": "Rights are explicitly assigned in this company's authority matrix",
+					},
+				)
+			] + requests
+
 		return {
 			"role": role,
 			"role_label": _classify(email, held),
 			"family": permissions.family_of(role),
 			"scope": "Every customer we serve"
 			if staff
-			else company or "No company — this account reaches nothing",
+			else ", ".join(companies) or "No company — this account reaches nothing",
 			"groups": [
 				{
 					"title": "Reach",
@@ -252,13 +282,18 @@ class TeamService:
 						{
 							"label": "Read every customer's people, machines, services and requests"
 							if staff
+							else "Read linked companies' people, machines, services and requests"
+							if len(companies) > 1
 							else "Read this company's people, machines, services and requests",
-							"allowed": may("view_customer_operations", customer=company),
+							"allowed": all(
+								may("view_customer_operations", customer=name) for name in companies
+							)
+							if companies
+							else may("view_customer_operations", customer=company),
 						},
 						{
 							"label": "Reach the Frappe desk",
-							"allowed": frappe.db.get_value("User", email, "user_type")
-							== "System User",
+							"allowed": frappe.db.get_value("User", email, "user_type") == "System User",
 						},
 					],
 				},
@@ -284,9 +319,7 @@ class TeamService:
 						{"label": "Manage pricing", "allowed": may("manage_pricing")},
 						{
 							"label": "Draw and issue billing runs",
-							"allowed": bool(
-								frappe.has_permission("MSP Billing Run", "create", user=email)
-							),
+							"allowed": bool(frappe.has_permission("MSP Billing Run", "create", user=email)),
 						},
 						{
 							"label": "Read invoices",
@@ -311,7 +344,7 @@ class TeamService:
 		"""Whether a customer account's two Customer references agree, and what they hold.
 
 		A customer role is a promise that the account answers for a company; this says
-		whether the records behind that promise are there, were repaired, or disagree.
+		whether the records behind that promise are there or disagree. This never repairs.
 		"""
 		outcome = permissions.reconcile_customer_permissions(email)
 
@@ -341,28 +374,29 @@ class TeamService:
 
 		held = permissions.held_roles(email)
 
-		if held["internal"] and held["customer"]:
-			raise ValidationError(permissions.STATUS_TEXT[permissions.ROLE_FAMILY_CONFLICT], "ROLE_FAMILY_CONFLICT")
-
-		if not held["customer"]:
+		if not (held["customer"] or held["internal"]):
 			raise ValidationError(
-				"This account holds no customer role, so it answers for no Customer.",
+				"Give this account an MSP role before assigning customer membership.",
 				"NOT_CUSTOMER_ACCOUNT",
 			)
 
+		before = {
+			"contacts": sorted(permissions.customers_from_contacts(email)),
+			"permissions": sorted(permissions.customer_permissions_of(email)),
+		}
 		if source == "contact":
-			wanted = permissions.customers_from_contacts(email)
+			wanted = set(before["contacts"])
 		elif source == "permission":
-			wanted = permissions.customer_permissions_of(email)
+			wanted = set(before["permissions"])
 		else:
-			wanted = set(frappe.parse_json(customers) if isinstance(customers, str) else (customers or []))
+			if source or customers is None:
+				raise ValidationError("Choose the customer references to apply.", "VALIDATION_ERROR")
+			selected = frappe.parse_json(customers) if isinstance(customers, str) else customers
+			if not isinstance(selected, (list, tuple)) or any(not isinstance(name, str) for name in selected):
+				raise ValidationError("customers must be a list of company names.", "VALIDATION_ERROR")
+			wanted = set(selected)
 
 		wanted = {name for name in wanted if name}
-
-		if not wanted:
-			raise ValidationError(
-				"Choose at least one Customer for this customer account.", "VALIDATION_ERROR"
-			)
 
 		for customer in sorted(wanted):
 			if not frappe.db.exists("Customer", customer):
@@ -382,6 +416,13 @@ class TeamService:
 
 		approval.withdraw_from_elsewhere(email, wanted)
 		_drop_contact_links(email, wanted)
+		user_doc.add_comment(
+			"Comment",
+			f"Customer membership explicitly reviewed by {frappe.session.user}. "
+			f"Contact links before: {', '.join(before['contacts']) or 'None'}; "
+			f"User Permissions before: {', '.join(before['permissions']) or 'None'}; "
+			f"both references after: {', '.join(sorted(wanted)) or 'None'}.",
+		)
 		frappe.db.commit()
 
 		return TeamService.get_member(email)
@@ -443,17 +484,13 @@ class TeamService:
 		allowed = INTERNAL_CHOICES if kind == "internal" else CUSTOMER_CHOICES
 
 		if role not in allowed:
-			raise ValidationError(
-				f"'{role}' is not a role a {kind} account can hold.", "VALIDATION_ERROR"
-			)
+			raise ValidationError(f"'{role}' is not a role a {kind} account can hold.", "VALIDATION_ERROR")
 
 		customer = (customer or "").strip() or None
 
 		if kind == "customer":
 			if not customer:
-				raise ValidationError(
-					"Choose the customer this account belongs to.", "VALIDATION_ERROR"
-				)
+				raise ValidationError("Choose the customer this account belongs to.", "VALIDATION_ERROR")
 			if not frappe.db.exists("Customer", customer):
 				raise NotFoundError(f"Customer {customer} not found.", "NOT_FOUND")
 		else:
@@ -492,18 +529,28 @@ class TeamService:
 				frappe.db.rollback()
 
 				raise ValidationError(
-					permissions.STATUS_TEXT.get(health["status"], "Customer access could not be established."),
+					permissions.STATUS_TEXT.get(
+						health["status"], "Customer access could not be established."
+					),
 					health["status"],
 				)
 
 		frappe.db.commit()
 
+		invitation = None
 		if frappe.utils.cint(send_email):
-			TeamService.send_invitation(user.name)
+			try:
+				invitation = TeamService.send_invitation(user.name)
+			except Exception:
+				# Opening the account is already committed. A later mail failure must
+				# not invite the administrator to create the same account again.
+				invitation = _unconfirmed_invitation(user.name)
 
 		TeamService._after_account_change(user.name)
 
-		return TeamService.get_member(user.name)
+		account = TeamService.get_member(user.name)
+		account["invitation"] = invitation
+		return account
 
 	@staticmethod
 	def send_invitation(email=None):
@@ -526,40 +573,47 @@ class TeamService:
 				"VALIDATION_ERROR",
 			)
 
-		link = user._reset_password(send_email=False)
+		try:
+			link = user._reset_password(send_email=False)
 
-		# the two families read a different welcome: one is joining the team, the other is
-		# being given access to their own company's portal
-		internal = role in STAFF_ROLES
-		template = "MSP Team Invitation" if internal else "MSP Portal Invitation"
-		context = {
-			"full_name": user.full_name or user.name,
-			"role": permissions.ROLE_LABELS.get(role, role),
-			"link": notifications.on_portal_host(link) if not internal else link,
-		}
+			# the two families read a different welcome: one is joining the team, the other is
+			# being given access to their own company's portal
+			internal = role in STAFF_ROLES
+			template = "MSP Team Invitation" if internal else "MSP Portal Invitation"
+			context = {
+				"full_name": user.full_name or user.name,
+				"role": permissions.ROLE_LABELS.get(role, role),
+				"link": notifications.on_portal_host(link) if not internal else link,
+			}
 
-		if not internal:
-			customers = access.customer_memberships(user.name)
-			context["customer"] = customers[0] if customers else ""
+			if not internal:
+				customers = access.customer_memberships(user.name)
+				context["customer"] = customers[0] if customers else ""
 
-		notifications.send(
-			template,
-			[user.name],
-			context,
-			reference_doctype="User",
-			reference_name=user.name,
-		)
-		frappe.db.commit()
+			receipt = notifications.send(
+				template,
+				[user.name],
+				context,
+				reference_doctype="User",
+				reference_name=user.name,
+			)
+			frappe.db.commit()
+		except Exception:
+			# A response or commit may fail after the queue accepted the message.
+			# Without a confirmed receipt, neither success nor a safe retry is known.
+			return _unconfirmed_invitation(user.name)
 
-		return {"sent_to": user.name}
+		state = notifications.delivery_state(receipt)
+		error = None
+		if state == "Unknown":
+			error = getattr(receipt, "error", None) or INVITATION_UNCONFIRMED
+		elif state == "Failed":
+			error = "The invitation was not queued. Review notification settings before trying again."
+		return {"sent_to": user.name, "state": state, "error": error}
 
 	@staticmethod
 	def set_role(email=None, role=None):
-		"""Move someone within their family. One role at a time, so what they can do is plain.
-
-		Crossing families is refused, not performed: an account is a customer's or ours, and
-		turning one into the other silently is how a contact ends up seeing every customer.
-		"""
+		"""Set one explicitly selected role family, preserving the other family and ERP roles."""
 		TeamService._guard()
 
 		if not email or not frappe.db.exists("User", email):
@@ -571,7 +625,8 @@ class TeamService:
 		permissions.guard_single_family(email, role)
 
 		user = frappe.get_doc("User", email)
-		user.set("roles", [row for row in user.roles if row.role not in ALL_ROLES])
+		family = STAFF_ROLES if role in STAFF_ROLES else PORTAL_ROLES
+		user.set("roles", [row for row in user.roles if row.role not in family])
 		user.append("roles", {"role": role})
 		user.save(ignore_permissions=True)
 		frappe.db.commit()
@@ -587,9 +642,7 @@ class TeamService:
 			raise NotFoundError(f"User {email} not found.", "NOT_FOUND")
 
 		if email == frappe.session.user:
-			raise ValidationError(
-				"You cannot disable your own account.", "VALIDATION_ERROR"
-			)
+			raise ValidationError("You cannot disable your own account.", "VALIDATION_ERROR")
 
 		frappe.db.set_value("User", email, "enabled", frappe.utils.cint(enabled))
 		frappe.db.commit()

@@ -183,7 +183,9 @@ export const useSendInvoiceEmail = () => {
 
   return useMutation({
     mutationFn: internal.sendInvoiceEmail,
-    onSuccess: (_attempt, variables) => {
+    onSettled: (_attempt, _error, variables) => {
+      // A lost response may still have a durable receipt. Read it without sending
+      // again; the composer keeps the original idempotency key while uncertain.
       queryClient.invalidateQueries({
         queryKey: [...billingKeys.all, 'invoice-email', variables.name],
       });

@@ -1,3 +1,5 @@
+import BusinessText from '@/shared/components/BusinessText';
+import { useListReturn } from '@/shared/hooks/useListReturn';
 import { useState } from 'react';
 import ServiceState from '../components/ServiceState';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -114,10 +116,10 @@ const asDeviceRow = (data: DeviceDetailData): DeviceRow => ({
   user_department: null,
   user_status: null,
   active_services: data.services.filter(
-    (row) => !['Ended', 'Cancelled'].includes(row.operational_status)
+    (row) => row.operational_status === 'Active'
   ).length,
   inactive_services: data.services.filter((row) =>
-    ['Ended', 'Cancelled'].includes(row.operational_status)
+    row.operational_status !== 'Active'
   ).length,
   has_services: 0,
   manufacturer: data.device.manufacturer,
@@ -133,6 +135,7 @@ const asDeviceRow = (data: DeviceDetailData): DeviceRow => ({
 export default function DeviceDetail({ portal = false }: { portal?: boolean } = {}) {
   const { name = '' } = useParams();
   const navigate = useNavigate();
+  const returnToList = useListReturn('/msp/devices');
   const [searchParams] = useSearchParams();
   const referencedRequest = searchParams.get('ref') ?? undefined;
 
@@ -218,6 +221,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
 
     return buildServiceAssignmentRowActions({
       status: row.operational_status,
+      datedChange: row.dated_change,
       canWrite: canAct,
       onSuspend: act('Suspend'),
       onResume: act('Resume'),
@@ -230,7 +234,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
     <div className="space-y-5 px-6 pb-6 pt-4">
       <button
         type="button"
-        onClick={() => navigate('/msp/devices')}
+        onClick={() => navigate(returnToList)}
         className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
       >
         <ArrowLeft size={15} />
@@ -241,7 +245,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-lg font-bold text-slate-900">{device.hostname}</h1>
+              <h1 className="text-lg font-bold text-slate-900"><BusinessText>{device.hostname}</BusinessText></h1>
               <StatusBadge value={device.status} />
               {canAct && (
               <button
@@ -394,7 +398,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
 
               <Fact label="Type" value={device.device_type || 'N/A'} />
               <Fact label="In service since" value={fmtDate(device.assigned_date)} />
-              <Fact label="Serial number" value={device.serial_number || 'N/A'} />
+              <Fact label="Serial number" value={device.serial_number ? <BusinessText>{device.serial_number}</BusinessText> : 'N/A'} />
               <Fact label="Manufacturer" value={device.manufacturer || 'N/A'} />
               <Fact label="Model" value={device.model || 'N/A'} />
               <Fact label="Operating system" value={device.operating_system || 'N/A'} />
@@ -479,7 +483,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
               return (
                 <tr key={row.name} className="transition-colors hover:bg-slate-50">
                   <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-900">
-                    {row.service_name}
+                    <BusinessText>{row.service_name}</BusinessText>
                     {canAct && row.legacy_service && (
                       <button
                         type="button"
@@ -525,12 +529,16 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
                     <ServiceState
                       status={row.operational_status}
                       suspendedFrom={row.suspended_from}
+                      scheduledChanges={row.scheduled_changes}
                     />
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <div className="flex justify-end">
                       {canAct && (
-                      <RowActionsMenu actions={serviceActions(row)} />
+                      <RowActionsMenu
+                        actions={serviceActions(row)}
+                        disabledReason={row.dated_change ? 'A change to this service is already set for a day to come.' : undefined}
+                      />
                       )}
                     </div>
                   </td>
@@ -630,28 +638,35 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
         {pending && (
           <Panel title="Pending request">
             <div className="px-5 pb-5">
-              <p className="text-sm text-slate-700">
-                {pending.operation_code === 'device.transfer' &&
-                  `Holder change requested: ${
-                    pending.current_holder_name || 'Unassigned'
-                  } → ${pending.requested_holder_name || 'Unassigned'}`}
-                {pending.operation_code === 'device.assign' &&
-                  `Assignment requested: Unassigned → ${
-                    pending.requested_holder_name || 'Unassigned'
-                  }`}
-                {pending.operation_code === 'device.repossess' &&
-                  `Return to stock requested for ${pending.current_holder_name || 'Unassigned'}`}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Request {pending.request} · {pending.status}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate(`/msp/requests/${pending.request}`)}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-              >
-                View request
-              </button>
+              {!pending.request && (
+                <p className="text-sm text-slate-700">A change is pending for this device.</p>
+              )}
+              {pending.request && (
+                <>
+                  <p className="text-sm text-slate-700">
+                    {pending.operation_code === 'device.transfer' &&
+                      `Holder change requested: ${
+                        pending.current_holder_name || 'Unassigned'
+                      } → ${pending.requested_holder_name || 'Unassigned'}`}
+                    {pending.operation_code === 'device.assign' &&
+                      `Assignment requested: Unassigned → ${
+                        pending.requested_holder_name || 'Unassigned'
+                      }`}
+                    {pending.operation_code === 'device.repossess' &&
+                      `Return to stock requested for ${pending.current_holder_name || 'Unassigned'}`}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Request {pending.request} · {pending.status}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/msp/requests/${pending.request}`)}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                  >
+                    View request
+                  </button>
+                </>
+              )}
             </div>
           </Panel>
         )}
@@ -803,7 +818,7 @@ export default function DeviceDetail({ portal = false }: { portal?: boolean } = 
         onCancel={() => setDeleting(false)}
         onConfirm={async () => {
           await remove.mutateAsync(device.name);
-          navigate('/msp/devices');
+          navigate(returnToList);
         }}
       />
       </>

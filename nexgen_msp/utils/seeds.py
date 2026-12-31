@@ -17,9 +17,9 @@ down.
 import frappe
 
 from nexgen_msp.patches import (
-    billing_month_uom,
-    portal_url_moves_home,
-    seed_invoice_settings,
+	billing_month_uom,
+	portal_url_moves_home,
+	seed_invoice_settings,
 )
 from nexgen_msp.utils.catalogue import BILLING_UOM
 
@@ -27,48 +27,48 @@ SETTINGS_MARKER = "msp_invoice_defaults_seeded"
 
 
 def ensure_seeds():
-    done = [name for name in (_uom(), _invoice_settings(), _live_sessions()) if name]
+	done = [name for name in (_uom(), _invoice_settings(), _live_sessions()) if name]
 
-    if done:
-        print(f"  seeds: {', '.join(done)}")
+	if done:
+		print(f"  seeds: {', '.join(done)}")
 
 
 def _uom():
-    """Billing quantities are months, and ERPNext ships no such unit.
+	"""Billing quantities are months, and ERPNext ships no such unit.
 
-    Only the UOM record itself: an Item is never touched by a seed.
-    """
-    if frappe.db.exists("UOM", BILLING_UOM) and not frappe.db.get_value(
-        "UOM", BILLING_UOM, "must_be_whole_number"
-    ):
-        return None
+	Only the UOM record itself: an Item is never touched by a seed.
+	"""
+	if frappe.db.exists("UOM", BILLING_UOM) and not frappe.db.get_value(
+		"UOM", BILLING_UOM, "must_be_whole_number"
+	):
+		return None
 
-    billing_month_uom.execute()
+	billing_month_uom.execute()
 
-    return f"{BILLING_UOM} billing unit"
+	return f"{BILLING_UOM} billing unit"
 
 
 def _invoice_settings():
-    """The issuer, the bank, and the address invited customers are sent to.
+	"""The issuer, the bank, and the address invited customers are sent to.
 
-    Once per site: whoever later clears the portal address, or rewrites the footer, keeps
-    that through every deployment that follows.
-    """
-    if frappe.db.get_default(SETTINGS_MARKER):
-        return None
+	Once per site: whoever later clears the portal address, or rewrites the footer, keeps
+	that through every deployment that follows.
+	"""
+	if frappe.db.get_default(SETTINGS_MARKER):
+		return None
 
-    seed_invoice_settings.execute()
-    portal_url_moves_home.execute()
-    frappe.db.set_default(SETTINGS_MARKER, "1")
-    frappe.db.commit()
+	seed_invoice_settings.execute()
+	portal_url_moves_home.execute()
+	frappe.db.set_default(SETTINGS_MARKER, "1")
+	frappe.db.commit()
 
-    return "invoice settings"
+	return "invoice settings"
 
 
 def _live_sessions():
-    """A deployment that changes the customer session limit reaches the sessions already open."""
-    from nexgen_msp.utils.session_timeout import refresh_live_sessions
+	"""A deployment that changes the customer session limit reaches the sessions already open."""
+	from nexgen_msp.utils.session_timeout import refresh_live_sessions
 
-    touched = refresh_live_sessions()
+	touched = refresh_live_sessions()
 
-    return f"{touched} live customer session(s) given the current limit" if touched else None
+	return f"{touched} live customer session(s) given the current limit" if touched else None

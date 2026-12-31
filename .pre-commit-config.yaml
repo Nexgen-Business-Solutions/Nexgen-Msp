@@ -1,4 +1,4 @@
-exclude: 'node_modules|.git'
+exclude: '(^|/)(node_modules|\.git)(/|$)'
 default_stages: [pre-commit]
 fail_fast: false
 
@@ -39,6 +39,7 @@ repos:
         exclude: |
             (?x)^(
                 nexgen_msp/public/dist/.*|
+                nexgen_msp/public/frontend/.*|
                 .*node_modules.*|
                 .*boilerplate.*|
                 nexgen_msp/templates/includes/.*|
@@ -56,6 +57,7 @@ repos:
         exclude: |
             (?x)^(
                 nexgen_msp/public/dist/.*|
+                nexgen_msp/public/frontend/.*|
                 cypress/.*|
                 .*node_modules.*|
                 .*boilerplate.*|

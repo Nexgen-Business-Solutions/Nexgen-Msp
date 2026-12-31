@@ -1,9 +1,26 @@
 import type { ComponentProps } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Mentionable, RequestComment, RequestConversation } from '@/lib/api/portal';
 import RequestComments from './RequestComments';
+import Modal from './Modal';
+
+// JSDOM has no text-range layout. Tiptap schedules scroll-to-selection after a
+// mention is chosen; supply only the missing geometry APIs for these DOM tests.
+const rangeGeometry = ['getBoundingClientRect', 'getClientRects'] as const;
+const originalGeometry = rangeGeometry.map((method) => Object.getOwnPropertyDescriptor(Range.prototype, method));
+beforeAll(() => {
+  if (!Range.prototype.getBoundingClientRect) Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect() });
+  if (!Range.prototype.getClientRects) Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: () => Object.assign([], { item: () => null }) });
+});
+afterAll(() => {
+  rangeGeometry.forEach((method, index) => {
+    const descriptor = originalGeometry[index];
+    if (descriptor) Object.defineProperty(Range.prototype, method, descriptor);
+    else Reflect.deleteProperty(Range.prototype, method);
+  });
+});
 
 const comment = (over: Partial<RequestComment> = {}): RequestComment => ({
   name: 'CM-1',
@@ -54,14 +71,15 @@ const show = (api: {
   list: ReturnType<typeof vi.fn>;
   post: ReturnType<typeof vi.fn>;
   mentionable?: ReturnType<typeof vi.fn>;
-}) => {
+}, closeDialog?: () => void) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 
   return render(
     <QueryClientProvider client={client}>
-      <RequestComments requestName="SR-0001" api={api as unknown as Api} />
+      {closeDialog ? <Modal open title="Request discussion" onClose={closeDialog}><RequestComments requestName="SR-0001" api={api as unknown as Api} /></Modal>
+        : <RequestComments requestName="SR-0001" api={api as unknown as Api} />}
     </QueryClientProvider>
   );
 };
@@ -277,6 +295,21 @@ describe('naming somebody in a comment', () => {
 
     return doors;
   };
+
+  it('closes mention suggestions before their parent dialog on Escape', async () => {
+    const closeDialog = vi.fn();
+    show(api(), closeDialog);
+    await screen.findByRole('textbox', { name: 'New comment' });
+    field().focus();
+    typed('@Alex');
+    await screen.findByRole('listbox', { name: 'People you can mention' });
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(closeDialog).not.toHaveBeenCalled();
+    expect(field()).toHaveFocus();
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(closeDialog).toHaveBeenCalledTimes(1);
+  });
 
   it('offers only the people this request may name, and filters as the author types', async () => {
     const doors = await compose();

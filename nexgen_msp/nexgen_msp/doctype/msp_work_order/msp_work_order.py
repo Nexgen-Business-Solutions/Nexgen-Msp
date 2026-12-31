@@ -75,9 +75,7 @@ class MSPWorkOrder(Document):
 
 		if self.service_item:
 			frappe.throw(
-				_("A {0} work order prepares a person or a machine, not a service.").format(
-					self.work_type
-				)
+				_("A {0} work order prepares a person or a machine, not a service.").format(self.work_type)
 			)
 
 		if self.work_type == USER_SETUP and not self.subject_key:
@@ -136,7 +134,10 @@ class MSPWorkOrder(Document):
 		if owner_customer != self.customer:
 			frappe.throw(
 				_("{0} {1} belongs to customer {2}, not {3}.").format(
-					doctype, frappe.bold(self.get(fieldname)), frappe.bold(owner_customer), frappe.bold(self.customer)
+					doctype,
+					frappe.bold(self.get(fieldname)),
+					frappe.bold(owner_customer),
+					frappe.bold(self.customer),
 				)
 			)
 
@@ -159,10 +160,15 @@ class MSPWorkOrder(Document):
 
 			doctype = request_targets.REQUESTED_LINKS[requested]
 			row = frappe.db.get_value(
-				doctype, self.get(requested), ["status", request_targets.RESOLVED_FIELD[doctype]], as_dict=True
+				doctype,
+				self.get(requested),
+				["status", request_targets.RESOLVED_FIELD[doctype]],
+				as_dict=True,
 			)
 
-			if row.status != "Resolved" or row.get(request_targets.RESOLVED_FIELD[doctype]) != self.get(existing):
+			if row.status != "Resolved" or row.get(request_targets.RESOLVED_FIELD[doctype]) != self.get(
+				existing
+			):
 				frappe.throw(_(request_targets.BOTH_TARGETS))
 
 	def validate_request_customer(self):

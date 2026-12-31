@@ -16,16 +16,16 @@ from nexgen_msp.utils.assignments import OPEN_ASSIGNMENT_STATUSES
 
 # what can be written about one service, in the order the columns come out
 SERVICE_FIELDS = [
-    ("service_name", "Service"),
-    ("operational_status", "Status"),
-    ("assignment_scope", "Scope"),
-    ("hostname", "On machine"),
-    ("holder_name", "Held by"),
-    ("effective_start_date", "Since"),
-    ("effective_end_date", "Ended on"),
-    ("last_billed_on", "Billed up to"),
-    ("billing_status", "Billing status"),
-    ("source_request", "Request"),
+	("service_name", "Service"),
+	("operational_status", "Status"),
+	("assignment_scope", "Scope"),
+	("hostname", "On machine"),
+	("holder_name", "Held by"),
+	("effective_start_date", "Since"),
+	("effective_end_date", "Ended on"),
+	("last_billed_on", "Billed up to"),
+	("billing_status", "Billing status"),
+	("source_request", "Request"),
 ]
 
 SERVICE_LABELS = dict(SERVICE_FIELDS)
@@ -35,113 +35,113 @@ MAX_BLOCKS = 25
 
 
 def parse(value):
-    """A list of keys, however the browser sent it."""
-    if not value:
-        return []
+	"""A list of keys, however the browser sent it."""
+	if not value:
+		return []
 
-    if isinstance(value, str):
-        value = frappe.parse_json(value)
+	if isinstance(value, str):
+		value = frappe.parse_json(value)
 
-    return [str(key) for key in value if key]
+	return [str(key) for key in value if key]
 
 
 def chosen(catalogue, requested):
-    """The columns to write, in the order they were asked for.
+	"""The columns to write, in the order they were asked for.
 
-    The picker hands them over in the order it lists them, so the sheet reads like the modal
-    rather than like whatever was ticked first. Nothing asked for, everything written: an
-    export that never opened the picker stays exactly what it was.
-    """
-    keys = parse(requested)
+	The picker hands them over in the order it lists them, so the sheet reads like the modal
+	rather than like whatever was ticked first. Nothing asked for, everything written: an
+	export that never opened the picker stays exactly what it was.
+	"""
+	keys = parse(requested)
 
-    if not keys:
-        return list(catalogue)
+	if not keys:
+		return list(catalogue)
 
-    labels = dict(catalogue)
-    picked = [(key, labels[key]) for key in keys if key in labels]
+	labels = dict(catalogue)
+	picked = [(key, labels[key]) for key in keys if key in labels]
 
-    return picked or list(catalogue)
+	return picked or list(catalogue)
 
 
 def _named(service):
-    return service.get("service_name") or service.get("service_item") or "Service"
+	return service.get("service_name") or service.get("service_item") or "Service"
 
 
 def _by_name(held):
-    """The services of one row, gathered under the name they are read by."""
-    grouped = {}
+	"""The services of one row, gathered under the name they are read by."""
+	grouped = {}
 
-    for service in held:
-        grouped.setdefault(_named(service), []).append(service)
+	for service in held:
+		grouped.setdefault(_named(service), []).append(service)
 
-    return grouped
+	return grouped
 
 
 def service_columns(rows, services, fields):
-    """One block of columns per service, each headed by the name of that service.
+	"""One block of columns per service, each headed by the name of that service.
 
-    A column has one heading for the whole sheet, so the blocks are the services the sheet
-    covers rather than a numbered slot per row: everyone's Microsoft 365 is read down the
-    same column. Somebody holding the same service twice gets a second block beside it.
-    """
-    fields = [key for key in parse(fields) if key in SERVICE_LABELS]
+	A column has one heading for the whole sheet, so the blocks are the services the sheet
+	covers rather than a numbered slot per row: everyone's Microsoft 365 is read down the
+	same column. Somebody holding the same service twice gets a second block beside it.
+	"""
+	fields = [key for key in parse(fields) if key in SERVICE_LABELS]
 
-    if not fields:
-        return []
+	if not fields:
+		return []
 
-    # how many times one service can appear on a single row
-    most = {}
+	# how many times one service can appear on a single row
+	most = {}
 
-    for row in rows:
-        for name, held in _by_name(services.get(row.get("name")) or []).items():
-            most[name] = max(most.get(name, 0), len(held))
+	for row in rows:
+		for name, held in _by_name(services.get(row.get("name")) or []).items():
+			most[name] = max(most.get(name, 0), len(held))
 
-    blocks = [(name, index) for name in sorted(most) for index in range(1, most[name] + 1)][:MAX_BLOCKS]
+	blocks = [(name, index) for name in sorted(most) for index in range(1, most[name] + 1)][:MAX_BLOCKS]
 
-    if not blocks:
-        return []
+	if not blocks:
+		return []
 
-    columns = []
+	columns = []
 
-    for name, index in blocks:
-        head = name if index == 1 else f"{name} ({index})"
+	for name, index in blocks:
+		head = name if index == 1 else f"{name} ({index})"
 
-        for key in fields:
-            columns.append(
-                (
-                    f"service::{name}::{index}::{key}",
-                    head if key == "service_name" else f"{head} · {SERVICE_LABELS[key]}",
-                )
-            )
+		for key in fields:
+			columns.append(
+				(
+					f"service::{name}::{index}::{key}",
+					head if key == "service_name" else f"{head} · {SERVICE_LABELS[key]}",
+				)
+			)
 
-    for row in rows:
-        held = _by_name(services.get(row.get("name")) or [])
+	for row in rows:
+		held = _by_name(services.get(row.get("name")) or [])
 
-        for name, index in blocks:
-            theirs = held.get(name) or []
+		for name, index in blocks:
+			theirs = held.get(name) or []
 
-            if len(theirs) < index:
-                continue
+			if len(theirs) < index:
+				continue
 
-            for key in fields:
-                row[f"service::{name}::{index}::{key}"] = theirs[index - 1].get(key)
+			for key in fields:
+				row[f"service::{name}::{index}::{key}"] = theirs[index - 1].get(key)
 
-    return columns
+	return columns
 
 
 def fill_people_extras(rows):
-    """The facts a person's register does not need on screen, but a sheet is asked for.
+	"""The facts a person's register does not need on screen, but a sheet is asked for.
 
-    The portal listing stays as light as the page that reads it; an export is read next to
-    a vendor's own list, so it carries the serials, the counts and the billing dates too.
-    """
-    names = [row.get("name") for row in rows if row.get("name")]
+	The portal listing stays as light as the page that reads it; an export is read next to
+	a vendor's own list, so it carries the serials, the counts and the billing dates too.
+	"""
+	names = [row.get("name") for row in rows if row.get("name")]
 
-    if not names:
-        return
+	if not names:
+		return
 
-    facts = frappe.db.sql(
-        f"""
+	facts = frappe.db.sql(
+		f"""
         select
             cu.name,
             cu.last_billed_on, cu.covered_until,
@@ -175,32 +175,32 @@ def fill_people_extras(rows):
         from `tabMSP Client User` cu
         where cu.name in %(people)s
         """,
-        {"people": names, "open": OPEN_ASSIGNMENT_STATUSES},
-        as_dict=True,
-    )
-    known = {row.name: row for row in facts}
+		{"people": names, "open": OPEN_ASSIGNMENT_STATUSES},
+		as_dict=True,
+	)
+	known = {row.name: row for row in facts}
 
-    for row in rows:
-        found = known.get(row.get("name"))
+	for row in rows:
+		found = known.get(row.get("name"))
 
-        if found:
-            row.update({key: value for key, value in found.items() if key != "name"})
+		if found:
+			row.update({key: value for key, value in found.items() if key != "name"})
 
 
 def fill_device_extras(rows, with_history=True):
-    """The same, for machines: who holds one, who held it before, and up to when it is billed.
+	"""The same, for machines: who holds one, who held it before, and up to when it is billed.
 
-    The history is read machine by machine, so a list page leaves it to the sheet.
-    """
-    from nexgen_msp.utils import device_holders
+	The history is read machine by machine, so a list page leaves it to the sheet.
+	"""
+	from nexgen_msp.utils import device_holders
 
-    names = [row.get("name") for row in rows if row.get("name")]
+	names = [row.get("name") for row in rows if row.get("name")]
 
-    if not names:
-        return
+	if not names:
+		return
 
-    facts = frappe.db.sql(
-        """
+	facts = frappe.db.sql(
+		"""
         select
             device.name, device.last_billed_on, device.covered_until,
             holder.username as holder_username,
@@ -217,63 +217,62 @@ def fill_device_extras(rows, with_history=True):
         left join `tabMSP Client User` holder on holder.name = device.assigned_client_user
         where device.name in %(devices)s
         """,
-        {"devices": names, "open": OPEN_ASSIGNMENT_STATUSES},
-        as_dict=True,
-    )
-    known = {row.name: row for row in facts}
+		{"devices": names, "open": OPEN_ASSIGNMENT_STATUSES},
+		as_dict=True,
+	)
+	known = {row.name: row for row in facts}
 
-    for row in rows:
-        found = known.get(row.get("name"))
+	for row in rows:
+		found = known.get(row.get("name"))
 
-        if found:
-            row.update({key: value for key, value in found.items() if key != "name"})
+		if found:
+			row.update({key: value for key, value in found.items() if key != "name"})
 
-        if not with_history:
-            continue
+		if not with_history:
+			continue
 
-        # who held it before, so a sheet tells the whole story of the machine
-        row["previous_holders"] = " | ".join(
-            f"{spell.full_name or spell.client_user}"
-            f" ({spell.from_date or '?'} → {spell.to_date or 'now'})"
-            for spell in device_holders.history(row["name"])
-        )
+		# who held it before, so a sheet tells the whole story of the machine
+		row["previous_holders"] = " | ".join(
+			f"{spell.full_name or spell.client_user} ({spell.from_date or '?'} → {spell.to_date or 'now'})"
+			for spell in device_holders.history(row["name"])
+		)
 
 
 def _billed_through(assignments):
-    """The last day each of these services was invoiced for, in one query."""
-    from nexgen_msp.api.internal.services.user_360_service import User360Service
+	"""The last day each of these services was invoiced for, in one query."""
+	from nexgen_msp.api.internal.services.user_360_service import User360Service
 
-    return User360Service._billed_through(assignments)
+	return User360Service._billed_through(assignments)
 
 
 def _with_billing(rows):
-    billed = _billed_through([row["name"] for row in rows])
+	billed = _billed_through([row["name"] for row in rows])
 
-    for row in rows:
-        row["last_billed_on"] = billed.get(row["name"])
+	for row in rows:
+		row["last_billed_on"] = billed.get(row["name"])
 
-    return rows
+	return rows
 
 
 def _grouped(rows, key):
-    grouped = {}
+	grouped = {}
 
-    for row in rows:
-        grouped.setdefault(row.get(key), []).append(row)
+	for row in rows:
+		grouped.setdefault(row.get(key), []).append(row)
 
-    return grouped
+	return grouped
 
 
 def of_people(names, open_only=True):
-    """Every service these people are billed for: their own, and their machines'."""
-    names = [name for name in names if name]
+	"""Every service these people are billed for: their own, and their machines'."""
+	names = [name for name in names if name]
 
-    if not names:
-        return {}
+	if not names:
+		return {}
 
-    status = "in" if open_only else "not in"
-    rows = frappe.db.sql(
-        f"""
+	status = "in" if open_only else "not in"
+	rows = frappe.db.sql(
+		f"""
         select sa.name, coalesce(item.item_name, sa.service_item) as service_name,
                sa.operational_status, sa.billing_status, sa.assignment_scope,
                sa.effective_start_date, sa.effective_end_date, sa.source_request,
@@ -286,23 +285,23 @@ def of_people(names, open_only=True):
           and (sa.client_user in %(people)s or device.assigned_client_user in %(people)s)
         order by sa.effective_start_date asc, item.item_name asc
         """,
-        {"people": names, "open": OPEN_ASSIGNMENT_STATUSES},
-        as_dict=True,
-    )
+		{"people": names, "open": OPEN_ASSIGNMENT_STATUSES},
+		as_dict=True,
+	)
 
-    return _grouped(_with_billing(rows), "person")
+	return _grouped(_with_billing(rows), "person")
 
 
 def of_devices(names, open_only=True):
-    """Every service running on these machines."""
-    names = [name for name in names if name]
+	"""Every service running on these machines."""
+	names = [name for name in names if name]
 
-    if not names:
-        return {}
+	if not names:
+		return {}
 
-    status = "in" if open_only else "not in"
-    rows = frappe.db.sql(
-        f"""
+	status = "in" if open_only else "not in"
+	rows = frappe.db.sql(
+		f"""
         select sa.name, coalesce(item.item_name, sa.service_item) as service_name,
                sa.operational_status, sa.billing_status, sa.assignment_scope,
                sa.effective_start_date, sa.effective_end_date, sa.source_request,
@@ -316,8 +315,8 @@ def of_devices(names, open_only=True):
           and sa.managed_device in %(devices)s
         order by sa.effective_start_date asc, item.item_name asc
         """,
-        {"devices": names, "open": OPEN_ASSIGNMENT_STATUSES},
-        as_dict=True,
-    )
+		{"devices": names, "open": OPEN_ASSIGNMENT_STATUSES},
+		as_dict=True,
+	)
 
-    return _grouped(_with_billing(rows), "device")
+	return _grouped(_with_billing(rows), "device")

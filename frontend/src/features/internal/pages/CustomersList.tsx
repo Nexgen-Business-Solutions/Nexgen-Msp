@@ -1,3 +1,4 @@
+import BusinessText from '@/shared/components/BusinessText';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Building2, CircleAlert, Coins, Eye, FileCheck2, Layers, Plus } from 'lucide-react';
@@ -33,14 +34,16 @@ export default function CustomersList() {
 
       if (filters.contract_status && row.contract_status !== filters.contract_status) return false;
 
-      if (filters.focus === 'billable' && row.billable_assignments === 0) return false;
+      if (filters.focus === 'billable' && (row.msp_free_of_charge || row.billable_assignments === 0)) return false;
+
+      if (filters.priced === 'exempt') return Boolean(row.msp_free_of_charge);
 
       if (filters.priced === 'complete') {
-        return row.services_used > 0 && row.services_priced >= row.services_used;
+        return !row.msp_free_of_charge && row.services_used > 0 && row.services_priced >= row.services_used;
       }
 
       if (filters.priced === 'incomplete') {
-        return row.services_used === 0 || row.services_priced < row.services_used;
+        return !row.msp_free_of_charge && row.services_priced < row.services_used;
       }
 
       return true;
@@ -48,10 +51,8 @@ export default function CustomersList() {
   }, [all, filters, search, liveOnly]);
   const withContract = all.filter((row) => row.contract).length;
   const active = all.filter((row) => row.contract_status === 'Active').length;
-  const fullyPriced = all.filter(
-    (row) => row.services_used > 0 && row.services_priced >= row.services_used
-  ).length;
-  const billable = all.reduce((sum, row) => sum + row.billable_assignments, 0);
+  const missingRates = all.filter((row) => !row.msp_free_of_charge && row.services_priced < row.services_used).length;
+  const billable = all.reduce((sum, row) => sum + (row.msp_free_of_charge ? 0 : row.billable_assignments), 0);
 
   return (
     <div className="space-y-5 px-6 pb-6 pt-4">
@@ -70,7 +71,7 @@ export default function CustomersList() {
           accent="emerald"
           label="Active contracts"
           value={active}
-          caption="Ready to be billed"
+          caption="Customers with an active contract"
           loading={isLoading}
         onView={() => setFilters({ contract_status: 'Active', priced: '', focus: '' })}
         />
@@ -88,7 +89,7 @@ export default function CustomersList() {
           tone="alert"
           accent="slate"
           label="Missing rates"
-          value={all.length - fullyPriced}
+          value={missingRates}
           caption="Customers with unpriced services"
           loading={isLoading}
         onView={() => setFilters({ contract_status: '', priced: 'incomplete', focus: '' })}
@@ -119,7 +120,7 @@ export default function CustomersList() {
           label: 'Active contract only',
           checked: liveOnly,
           onChange: setLiveOnly,
-          title: 'Only the customers a run can actually be generated for',
+          title: 'Customers with an active contract, including billing-exempt customers',
         }}
         fields={[
           {
@@ -139,6 +140,7 @@ export default function CustomersList() {
             allLabel: 'Any pricing state',
             options: [
               { value: 'complete', label: 'Fully priced', description: 'Every service has a rate' },
+              { value: 'exempt', label: 'Billing exempt', description: 'Served free of charge' },
               {
                 value: 'incomplete',
                 label: 'Rates missing',
@@ -160,7 +162,7 @@ export default function CustomersList() {
         <div className="px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">Contracts and pricing</h2>
           <p className="mt-0.5 text-sm text-slate-400">
-            A service can only be invoiced once its customer has an active contract and a rate.
+            Chargeable customers need an active contract and rates. Customers served free of charge are excluded from billing.
           </p>
         </div>
 
@@ -211,7 +213,7 @@ export default function CustomersList() {
               {!error &&
                 !isLoading &&
                 rows.map((row) => {
-                  const priced = row.services_used > 0 && row.services_priced >= row.services_used;
+                  const priced = Boolean(row.msp_free_of_charge) || row.services_used > 0 && row.services_priced >= row.services_used;
                   return (
                     <tr
                       key={row.customer}
@@ -229,7 +231,7 @@ export default function CustomersList() {
                           }}
                           className="text-sm font-semibold text-slate-900 transition-colors hover:text-blue-700"
                         >
-                          {row.customer}
+                          <BusinessText>{row.customer}</BusinessText>
                         </button>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
@@ -241,7 +243,7 @@ export default function CustomersList() {
                             </span>
                           </>
                         ) : (
-                          <span className="text-amber-600">No contract</span>
+                          <span className={row.msp_free_of_charge ? 'text-slate-500' : 'text-amber-600'}>{row.msp_free_of_charge ? 'Not required' : 'No contract'}</span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
@@ -254,7 +256,7 @@ export default function CustomersList() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <span className="inline-flex min-w-[2rem] justify-center rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700 tabular-nums">
-                          {row.billable_assignments}
+                          {row.msp_free_of_charge ? 0 : row.billable_assignments}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
@@ -263,7 +265,7 @@ export default function CustomersList() {
                             priced ? 'text-emerald-600' : 'text-amber-600'
                           }`}
                         >
-                          {row.services_priced} / {row.services_used}
+                          {row.msp_free_of_charge ? 'Exempt' : `${row.services_priced} / ${row.services_used}`}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
@@ -274,7 +276,9 @@ export default function CustomersList() {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        {row.contract_status ? (
+                        {row.msp_free_of_charge ? (
+                          <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">BILLING EXEMPT</span>
+                        ) : row.contract_status ? (
                           <StatusBadge value={row.contract_status} />
                         ) : (
                           <span className="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">

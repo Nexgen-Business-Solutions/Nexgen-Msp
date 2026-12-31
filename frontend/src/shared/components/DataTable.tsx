@@ -27,6 +27,8 @@ export type DataTableProps = {
   status?: string;
   onStatusChange?: (status: string) => void;
   action?: { label: string; icon?: LucideIcon; onClick: () => void };
+  /** Whether zero rows mean a filter matched nothing rather than an empty register. */
+  filtered?: boolean;
   children: React.ReactNode;
 };
 
@@ -53,6 +55,7 @@ const DataTable: React.FC<DataTableProps> = ({
   onStatusChange,
   action,
   children,
+  filtered = false,
 }) => {
   const [searchInput, setSearchInput] = useState(search);
   const debouncedSearch = useDebouncedValue(searchInput);
@@ -67,8 +70,14 @@ const DataTable: React.FC<DataTableProps> = ({
     onSearchChange(debouncedSearch);
   }, [debouncedSearch, onSearchChange, search]);
 
+  const failure = error ? (error as Error)?.message || 'Failed to load data.' : '';
+  const empty = emptyLabel === 'No records found.' && (filtered || search || status) ? 'No matching records. Try changing your filters.' : emptyLabel;
+  const announcement = isLoading ? 'Loading…' : rowCount === 0 ? empty : `${rowCount} ${rowCount === 1 ? 'record' : 'records'} shown.`;
+
   return (
   <div className="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm transition-shadow hover:shadow-md">
+    <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{failure ? '' : announcement}</p>
+    <p role="alert" aria-atomic="true" className="sr-only">{failure}</p>
     <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       <h2 className="text-base font-semibold text-slate-900">{title}</h2>
       {action && !showToolbar && (
@@ -136,7 +145,7 @@ const DataTable: React.FC<DataTableProps> = ({
           {!!error && (
             <tr>
               <td colSpan={columns.length} className="px-4 py-12 text-center text-sm text-red-600">
-                {(error as Error)?.message || 'Failed to load data.'}
+                {failure}
               </td>
             </tr>
           )}
@@ -152,7 +161,7 @@ const DataTable: React.FC<DataTableProps> = ({
           {!error && !isLoading && rowCount === 0 && (
             <tr>
               <td colSpan={columns.length} className="px-4 py-12 text-center text-sm text-slate-500">
-                {emptyLabel}
+                {empty}
               </td>
             </tr>
           )}

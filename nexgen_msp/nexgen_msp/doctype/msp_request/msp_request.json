@@ -36,6 +36,7 @@
   "technical_approved_by",
   "technical_approved_at",
   "rejection_reason",
+  "closure_summary_json",
   "billing_run"
  ],
  "fields": [
@@ -229,6 +230,14 @@
    "fieldname": "details",
    "fieldtype": "Small Text",
    "label": "Details"
+  },
+  {
+   "fieldname": "closure_summary_json",
+   "fieldtype": "Code",
+   "label": "Closure work summary",
+   "options": "JSON",
+   "read_only": 1,
+   "hidden": 1
   }
  ],
  "grid_page_length": 50,

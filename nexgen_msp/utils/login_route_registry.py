@@ -31,12 +31,12 @@ DESK = "/desk"
 # the routes that exist to get somebody in or out. Landing on one of them is a loop: the
 # login screen sends them on again, and the denial screen has nothing to report
 RESERVED = (
-    "/msp/login",
-    "/msp/unauthorized",
-    "/login",
-    "/logout",
-    "/update-password",
-    "/reset-password",
+	"/msp/login",
+	"/msp/unauthorized",
+	"/login",
+	"/logout",
+	"/update-password",
+	"/reset-password",
 )
 
 # fetched by the page rather than navigated to
@@ -53,111 +53,129 @@ FOREIGN = (":", "?", "#", "%")
 
 
 def can_enter_msp(user=None):
-    """This application's own verdict, asked rather than restated."""
-    return bool(access.entry(user).get("ok"))
+	"""This application's own verdict, asked rather than restated."""
+	return bool(access.entry(user).get("ok"))
+
+
+def has_independent_desk_role(user=None):
+	"""An explicitly assigned, enabled ERP role with Desk access, outside MSP roles.
+
+	Automatic roles do not establish an independent Desk grant. This never promotes a
+	Website User; callers must also enforce Frappe's existing System User seat.
+	"""
+	candidates = access.roles(user).difference(
+		{*access.CUSTOMER_ROLES, *access.STAFF_ROLES, "All", "Guest", "Desk User", "System User"}
+	)
+	return bool(candidates) and bool(
+		frappe.db.get_value(
+			"Role", {"name": ("in", sorted(candidates)), "desk_access": 1, "disabled": 0}, "name"
+		)
+	)
 
 
 def can_enter_desk(user=None):
-    """Frappe's own answer.
+	"""Frappe's own answer.
 
-    A Website User stays out of the desk however a rule is written, and some of our own
-    technicians are deliberately kept as Website Users.
-    """
-    from frappe.permissions import is_system_user
+	A Website User stays out of the desk however a rule is written, and some of our own
+	technicians are deliberately kept as Website Users.
+	"""
+	from frappe.permissions import is_system_user
 
-    user = user or frappe.session.user
+	user = user or frappe.session.user
 
-    if not user or user == "Guest" or not frappe.db.get_value("User", user, "enabled"):
-        return False
+	if not user or user == "Guest" or not frappe.db.get_value("User", user, "enabled"):
+		return False
 
-    held = access.roles(user)
-    if (not access.is_administrator(user) and held.intersection(access.CUSTOMER_ROLES)
-            and not held.intersection(access.STAFF_ROLES)):
-        return False
+	held = access.roles(user)
+	if (
+		not access.is_administrator(user)
+		and held.intersection(access.CUSTOMER_ROLES)
+		and not held.intersection(access.STAFF_ROLES)
+		and not has_independent_desk_role(user)
+	):
+		return False
 
-    return bool(is_system_user(user))
+	return bool(is_system_user(user))
 
 
 # Frappe answers to all three and rewrites the last two onto the first, so a rule written
 # either way reaches the same place and is checked the same way
 DESTINATIONS = {
-    MSP: (can_enter_msp, MSP_REFUSED),
-    DESK: (can_enter_desk, DESK_REFUSED),
-    "/app": (can_enter_desk, DESK_REFUSED),
-    "/apps": (can_enter_desk, DESK_REFUSED),
+	MSP: (can_enter_msp, MSP_REFUSED),
+	DESK: (can_enter_desk, DESK_REFUSED),
+	"/app": (can_enter_desk, DESK_REFUSED),
+	"/apps": (can_enter_desk, DESK_REFUSED),
 }
 
 
 def is_desk(route):
-    """Whether a route leads to the Frappe desk, under any of the names it answers to."""
-    return registered(route) in (DESK, "/app", "/apps")
+	"""Whether a route leads to the Frappe desk, under any of the names it answers to."""
+	return registered(route) in (DESK, "/app", "/apps")
 
 
 def _is_reserved(route):
-    return any(
-        route == prefix or route.startswith(prefix + "/") for prefix in RESERVED + MACHINE
-    )
+	return any(route == prefix or route.startswith(prefix + "/") for prefix in RESERVED + MACHINE)
 
 
 def normalize(route):
-    """The route a rule holds, cleaned, or the reason it cannot be a destination.
+	"""The route a rule holds, cleaned, or the reason it cannot be a destination.
 
-    Returns a pair: the route and no problem, or no route and a code. Only local paths
-    relative to this origin get through — one leading slash, no scheme, no host, no query,
-    nothing that resolves elsewhere once a browser or a proxy has had its say.
-    """
-    path = (route or "").strip()
+	Returns a pair: the route and no problem, or no route and a code. Only local paths
+	relative to this origin get through — one leading slash, no scheme, no host, no query,
+	nothing that resolves elsewhere once a browser or a proxy has had its say.
+	"""
+	path = (route or "").strip()
 
-    if not path or not path.startswith("/") or path.startswith("//"):
-        return None, INVALID_ROUTE
+	if not path or not path.startswith("/") or path.startswith("//"):
+		return None, INVALID_ROUTE
 
-    if UNSAFE.search(path):
-        return None, INVALID_ROUTE
+	if UNSAFE.search(path):
+		return None, INVALID_ROUTE
 
-    if any(token in path for token in FOREIGN):
-        return None, INVALID_ROUTE
+	if any(token in path for token in FOREIGN):
+		return None, INVALID_ROUTE
 
-    segments = [segment for segment in path.split("/") if segment]
+	segments = [segment for segment in path.split("/") if segment]
 
-    if any(segment in (".", "..") for segment in segments):
-        return None, INVALID_ROUTE
+	if any(segment in (".", "..") for segment in segments):
+		return None, INVALID_ROUTE
 
-    path = "/" + "/".join(segments)
+	path = "/" + "/".join(segments)
 
-    if _is_reserved(path):
-        return None, INVALID_ROUTE
+	if _is_reserved(path):
+		return None, INVALID_ROUTE
 
-    return path, None
+	return path, None
 
 
 def registered(route):
-    """The destination a route belongs to, which is also its family for a deep link.
+	"""The destination a route belongs to, which is also its family for a deep link.
 
-    The longest prefix wins, so a narrower destination added later is not swallowed by a
-    broader one registered before it.
-    """
-    for prefix in sorted(DESTINATIONS, key=len, reverse=True):
-        if route == prefix or route.startswith(prefix + "/"):
-            return prefix
+	The longest prefix wins, so a narrower destination added later is not swallowed by a
+	broader one registered before it.
+	"""
+	for prefix in sorted(DESTINATIONS, key=len, reverse=True):
+		if route == prefix or route.startswith(prefix + "/"):
+			return prefix
 
-    return None
+	return None
 
 
 def authorize(route, user=None):
-    """Whether this account may be sent to this route, and why not when it may not."""
-    path, problem = normalize(route)
+	"""Whether this account may be sent to this route, and why not when it may not."""
+	path, problem = normalize(route)
 
-    if problem:
-        return {"ok": False, "path": None, "error": problem}
+	if problem:
+		return {"ok": False, "path": None, "error": problem}
 
-    prefix = registered(path)
+	prefix = registered(path)
 
-    if not prefix:
-        return {"ok": False, "path": None, "error": NOT_REGISTERED}
+	if not prefix:
+		return {"ok": False, "path": None, "error": NOT_REGISTERED}
 
-    check, refusal = DESTINATIONS[prefix]
+	check, refusal = DESTINATIONS[prefix]
 
-    if not check(user):
-        return {"ok": False, "path": None, "error": refusal}
+	if not check(user):
+		return {"ok": False, "path": None, "error": refusal}
 
-    return {"ok": True, "path": path, "error": None}
+	return {"ok": True, "path": path, "error": None}

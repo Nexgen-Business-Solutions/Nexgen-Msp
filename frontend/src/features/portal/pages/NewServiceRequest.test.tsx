@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as portal from '@/lib/api/portal';
 import { FrappeError } from '@/lib/api/client';
 import * as presentationApi from '@/lib/api/requestPresentation';
 import { presentationFixture } from '@/shared/request/presentation.fixture';
 import NewServiceRequest from './NewServiceRequest';
+import PortalCompanyWorkspace from '@/shared/layout/PortalCompanyWorkspace';
+import { usePortalFilters } from '../store/usePortalFilters';
+import type { SessionContext } from '@/lib/api/session';
 
 const pageOf = <T,>(rows: T[]) => ({ rows, total: rows.length, truncated: false });
 
@@ -15,6 +18,7 @@ vi.mock('@/lib/api/portal', async (importOriginal) => {
   return {
     ...actual,
     getMyApprovalRights: vi.fn(),
+    getSummary: vi.fn(),
     searchRequestUsers: vi.fn(),
     getNewPersonContext: vi.fn(),
     getRequestSubmissionContext: vi.fn(),
@@ -29,6 +33,7 @@ vi.mock('@/lib/api/portal', async (importOriginal) => {
     listSelectableClientUsers: vi.fn(),
     listSelectableDevices: vi.fn(),
     getPortalFilterOptions: vi.fn(),
+    listSubscribedServices: vi.fn(),
   };
 });
 
@@ -259,9 +264,7 @@ const client = () =>
 const show = (entry = '/msp/requests/new') =>
   render(
     <QueryClientProvider client={client()}>
-      <MemoryRouter initialEntries={[entry]}>
-        <NewServiceRequest />
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([{ path: '/msp/requests/new', element: <NewServiceRequest /> }], { initialEntries: [entry] })} />
     </QueryClientProvider>
   );
 
@@ -273,6 +276,8 @@ const selectable = (person: typeof alice, extra: Partial<portal.SelectableClient
 });
 
 const setUp = () => {
+  vi.mocked(portal.getSummary).mockResolvedValue({ customer: 'ACI' } as portal.PortalSummary);
+  vi.mocked(portal.listSubscribedServices).mockResolvedValue({ services: [], count: 0 });
   vi.mocked(portal.getMyApprovalRights).mockResolvedValue({
     customer: 'ACI',
     has_authority: true,
@@ -319,12 +324,14 @@ const pickScope = async (name: string) => {
 
 beforeEach(() => {
   window.localStorage.clear();
+  usePortalFilters.getState().setCustomer(null);
 });
 
 const addAlice = async () => {
   fireEvent.click(screen.getByRole('button', { name: /Existing user/ }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Add Alice Ndom' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Select existing user' });
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Add Alice Ndom' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
 };
 
 describe('The Request Builder, step by step', () => {
@@ -384,15 +391,18 @@ describe('The Request Builder, step by step', () => {
     await addAlice();
 
     fireEvent.click(screen.getByRole('button', { name: /Existing user/ }));
-    expect(await screen.findByRole('button', { name: 'Add Brice Mvondo' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add Alice Ndom' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    const people = await screen.findByRole('dialog', { name: 'Select existing user' });
+    expect(await within(people).findByRole('button', { name: 'Add Brice Mvondo' })).toBeInTheDocument();
+    expect(within(people).queryByRole('button', { name: 'Add Alice Ndom' })).not.toBeInTheDocument();
+    fireEvent.click(within(people).getByRole('button', { name: 'Done' }));
 
     fireEvent.click(screen.getByRole('button', { name: /^Department$/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Select department/ }));
+    const department = await screen.findByRole('dialog', { name: 'Add a Department' });
+    fireEvent.click(within(department).getByRole('button', { name: /Select department/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Purchasing' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Load Department' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Load Department' }));
+    const load = within(department).getByRole('button', { name: 'Load Department' });
+    await waitFor(() => expect(load).toBeEnabled());
+    fireEvent.click(load);
 
     expect(await screen.findAllByText('Alice Ndom')).toHaveLength(1);
     expect(await screen.findAllByText('Brice Mvondo')).toHaveLength(1);
@@ -899,7 +909,7 @@ describe('choosing existing people and machines', () => {
     const retired = await within(picker).findByRole('button', { name: 'Choose ACI-LT-009' });
     expect(retired).toBeDisabled();
     expect(within(picker).getByText('This Device is retired and cannot be selected.')).toBeInTheDocument();
-    expect(within(picker).getByText('ACI-LT-009')).toHaveClass('text-slate-400');
+    expect(within(picker).getByText('ACI-LT-009').closest('p')).toHaveClass('text-slate-400');
 
     const held = within(picker).getByRole('button', { name: 'Choose ACI-LT-005' });
     const heldRow = held.closest('tr') as HTMLElement;
@@ -1115,7 +1125,7 @@ describe('the review and the draft', () => {
     fireEvent.change(screen.getByLabelText('Request note'), { target: { value: 'Before Monday.' } });
     fireEvent.click(screen.getByRole('button', { name: /Continue/ }));
 
-    expect(await screen.findByText('Add Microsoft 365')).toBeInTheDocument();
+    expect(await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent === 'Add Microsoft 365')).toBeInTheDocument();
     expect(screen.getByText('8 targets from 9 people')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit actions' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Submit request' })).toHaveLength(1);
@@ -1573,6 +1583,7 @@ const sentRequest = (overrides: Partial<portal.PortalRequestDetail> = {}): porta
 
 const sentPayload = {
   name: 'SR-9',
+  customer: 'ACI',
   priority: 'High',
   details: 'Before Friday.',
   requested_date: '2026-10-02',
@@ -1616,13 +1627,11 @@ const sentPayload = {
 const showRoutes = (entry: string) =>
   render(
     <QueryClientProvider client={client()}>
-      <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route path="/msp/requests/new" element={<NewServiceRequest />} />
-          <Route path="/msp/requests/:name" element={<div>Request detail page</div>} />
-          <Route path="/msp/requests" element={<div>Requests listing</div>} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([
+        { path: '/msp/requests/new', element: <NewServiceRequest /> },
+        { path: '/msp/requests/:name', element: <div>Request detail page</div> },
+        { path: '/msp/requests', element: <div>Requests listing</div> },
+      ], { initialEntries: [entry] })} />
     </QueryClientProvider>
   );
 
@@ -1948,7 +1957,7 @@ describe('several machines for one person', () => {
     let row = await askAgain();
     expect(within(row).getByLabelText('Include Alice Ndom')).toBeChecked();
     await pick(row, 'ACI-LT-005');
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add action' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('1 asked')).toBeInTheDocument();
 
@@ -1964,7 +1973,7 @@ describe('several machines for one person', () => {
       'the same machine cannot be asked twice'
     ).toBeDisabled();
     fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Choose ACI-LT-006' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add action' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     row = await askAgain();
@@ -1977,12 +1986,12 @@ describe('several machines for one person', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'New device for Alice Ndom' }));
     fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add device' }));
     await waitFor(() => expect(within(row).getByText('NEW DEVICE')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add action' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     row = await askAgain();
     fireEvent.click(within(row).getByLabelText('Include Alice Ndom'));
-    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    fireEvent.click(within(lastDialog()).getByRole('button', { name: 'Add action' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     const payload = await toReviewAndSubmit();
@@ -2265,7 +2274,7 @@ describe('why an action reaches the targets it reaches', () => {
     ];
   };
 
-  it('reads the server count of an action on its button, and no selection copy beside it', async () => {
+  it('explains the difference between selected people and eligible service devices before adding an action', async () => {
     const rows = kakivu();
     scene(
       rows,
@@ -2279,10 +2288,21 @@ describe('why an action reaches the targets it reaches', () => {
     const row = await toActions('NAWAZDDINE (Stolen PC)');
 
     expect(within(row).getByRole('button', { name: 'Add · 22' })).toBeInTheDocument();
-    expect(within(row).queryByText(/people selected/)).not.toBeInTheDocument();
-    expect(within(row).queryByText(/without a linked device/)).not.toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: 'Why only 22?' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(row).getByText('24 people selected · 22 linked devices')).toBeInTheDocument();
+    expect(within(row).getByText(/2 people without a linked device/)).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole('button', { name: 'Add Datto RMM: Why only 22?' }));
+
+    const panel = lastDialog();
+    expect(within(panel).getByText('Eligible devices')).toBeInTheDocument();
+    expect(within(panel).getByText('Firdosh Samnani')).toBeInTheDocument();
+    expect(within(panel).getByText('NAWAZDDINE (Stolen PC)')).toBeInTheDocument();
+    expect(within(panel).getAllByText('Person has no current Device.')).toHaveLength(2);
+    expect(within(panel).getByText('KAK-LT-001 · SN: SN-001')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Done' }));
+    expect(screen.getByText('No action added yet.')).toBeInTheDocument();
+    expect(portal.createRequest).not.toHaveBeenCalled();
+    expect(portal.saveRequestDraft).not.toHaveBeenCalled();
+    expect(portal.updateRequest).not.toHaveBeenCalled();
   });
 
   const toDeviceActions = async (last: string) => {
@@ -2486,10 +2506,7 @@ describe('saving a draft', () => {
   const open = () =>
     render(
       <QueryClientProvider client={client()}>
-        <MemoryRouter initialEntries={['/msp/requests/new']}>
-          <NewServiceRequest />
-          <Address />
-        </MemoryRouter>
+        <RouterProvider router={createMemoryRouter([{ path: '/msp/requests/new', element: <><NewServiceRequest /><Address /></> }], { initialEntries: ['/msp/requests/new'] })} />
       </QueryClientProvider>
     );
 
@@ -2677,7 +2694,7 @@ describe('the services table of the Actions step', () => {
     return (await screen.findByText('Nextcloud')).closest('tr') as HTMLElement;
   };
 
-  it('keeps the actions of a service in one group, without repeated selection or exclusion text', async () => {
+  it('keeps service action buttons together and offers separate eligibility explanations', async () => {
     const row = await open();
     const add = within(row).getByRole('button', { name: 'Add · 11' });
     const info = within(row).getByRole('button', { name: 'View service status for Nextcloud' });
@@ -2688,10 +2705,9 @@ describe('the services table of the Actions step', () => {
       add.parentElement
     );
     expect(within(row).getByRole('button', { name: 'End · 11' })).toBeInTheDocument();
-    expect(within(row).queryByText(/selected/)).not.toBeInTheDocument();
-    expect(within(row).queryByText(/eligible/)).not.toBeInTheDocument();
-    expect(within(row).queryByText(/Why only/)).not.toBeInTheDocument();
-    expect(within(row).queryByText('View exclusions')).not.toBeInTheDocument();
+    expect(within(row).getByText(/person selected|people selected/)).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: /Add Nextcloud:.*eligibility|Add Nextcloud: Why only/ })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: /Suspend Nextcloud:.*eligibility|Suspend Nextcloud: Why only/ })).toBeInTheDocument();
   });
 
   it('keeps the server count on each action', async () => {
@@ -2741,5 +2757,160 @@ describe('the services table of the Actions step', () => {
 
     expect(body.className).not.toContain('max-h-[32rem]');
     expect(body).toHaveClass('max-lg:max-h-[60dvh]');
+  });
+});
+
+describe('retaining request context', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+  it('keeps the originating service visible without silently choosing an operation', async () => {
+    setUp();
+    show('/msp/requests/new?service=NEXT');
+    expect(await screen.findByRole('region', { name: 'Selected service' })).toHaveTextContent('NEXT');
+    await addAlice();
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    expect(screen.getByRole('region', { name: 'Selected service' })).toHaveTextContent('NEXT');
+    expect(screen.getByText(/Add at least one requested action before continuing/i)).toBeInTheDocument();
+  });
+
+  it('protects unsaved work with Stay and a deliberate Discard', async () => {
+    setUp();
+    showRoutes('/msp/requests/new');
+    await addAlice();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    const guard = screen.getByRole('dialog', { name: 'Unsaved request changes' });
+    fireEvent.click(within(guard).getByRole('button', { name: 'Stay' }));
+    expect(screen.getByText('Alice Ndom')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Unsaved request changes' })).getByRole('button', { name: 'Discard changes' }));
+    expect(await screen.findByText('Requests listing')).toBeInTheDocument();
+  });
+});
+
+
+describe('saving before navigation', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+  const stored = () => savedDraft({ alice: 'Existing', brice: 'Existing' });
+
+  it('waits for Save and leave persistence, then leaves with the returned draft reference', async () => {
+    setUp();
+    let finish: (value: portal.PortalRequestDetail) => void = () => undefined;
+    vi.mocked(portal.saveRequestDraft).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    showRoutes('/msp/requests/new');
+    await addAlice();
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and leave' }));
+    expect(within(screen.getByRole('dialog', { name: 'Unsaved request changes' })).getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.queryByText('Requests listing')).not.toBeInTheDocument();
+    await waitFor(() => expect(portal.saveRequestDraft).toHaveBeenCalledOnce());
+    await act(async () => finish(stored()));
+    expect(await screen.findByText('Requests listing')).toBeInTheDocument();
+    expect(portal.saveRequestDraft).toHaveBeenCalledOnce();
+  });
+
+  it('preserves the form on a failed Save and leave, then retries successfully', async () => {
+    setUp();
+    vi.mocked(portal.saveRequestDraft).mockRejectedValueOnce(new Error('Temporary save failure')).mockResolvedValueOnce(stored());
+    showRoutes('/msp/requests/new');
+    await addAlice();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and leave' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Temporary save failure');
+    expect(screen.getByText('Alice Ndom')).toBeInTheDocument();
+    expect(screen.queryByText('Requests listing')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and leave' }));
+    expect(await screen.findByText('Requests listing')).toBeInTheDocument();
+  });
+
+  it('lets an unchanged saved draft leave without a prompt', async () => {
+    setUp();
+    vi.mocked(portal.getRequest).mockResolvedValue(stored());
+    showRoutes('/msp/requests/new?draft=SR-D');
+    await screen.findByText('Alice Ndom');
+    expect(screen.getByRole('status')).not.toHaveTextContent('Unsaved changes');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to requests' }));
+    expect(await screen.findByText('Requests listing')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('protects browser leave while dirty and releases it after saving', async () => {
+    setUp();
+    vi.mocked(portal.saveRequestDraft).mockResolvedValue(stored());
+    vi.mocked(portal.getRequest).mockResolvedValue(stored());
+    show('/msp/requests/new');
+    await addAlice();
+    const before = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(before);
+    expect(before.defaultPrevented).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await screen.findByText('Draft saved — SR-D');
+    const after = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+  });
+});
+
+
+describe('changing a portal company while writing a request', () => {
+  const session: SessionContext = {
+    authenticated: true, user: 'manager@example.invalid', roles: ['MSP Customer Manager'], customers: ['ACI', 'KAKIVU'],
+  };
+  const home = () => <h2>Company home</h2>;
+  const showCompany = (entry = '/msp/requests/new') => render(
+    <QueryClientProvider client={client()}><RouterProvider router={createMemoryRouter([
+      { path: '/msp', element: <PortalCompanyWorkspace session={session} />, children: [
+        { index: true, Component: home },
+        { path: 'requests/new', element: <NewServiceRequest /> },
+      ] },
+    ], { initialEntries: [entry] })} /></QueryClientProvider>
+  );
+  afterEach(() => { cleanup(); vi.clearAllMocks(); usePortalFilters.getState().setCustomer(null); });
+
+  it('keeps the draft company through Stay and Save and leave before opening the next workspace', async () => {
+    setUp();
+    usePortalFilters.getState().setCustomer('ACI');
+    let finish: (value: portal.PortalRequestDetail) => void = () => undefined;
+    vi.mocked(portal.saveRequestDraft).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    showCompany();
+    await addAlice();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Company workspace' }), { target: { value: 'KAKIVU' } });
+    expect(usePortalFilters.getState().customer).toBe('ACI');
+    fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(screen.getByText('Alice Ndom')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Company workspace' })).toHaveValue('ACI');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Company workspace' }), { target: { value: 'KAKIVU' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and leave' }));
+    await waitFor(() => expect(portal.saveRequestDraft).toHaveBeenCalledOnce());
+    expect(vi.mocked(portal.saveRequestDraft).mock.calls[0][0]).toMatchObject({ customer: 'ACI', subjects: [expect.objectContaining({ client_user: 'CU-001' })] });
+    expect(usePortalFilters.getState().customer).toBe('ACI');
+    expect(screen.queryByRole('heading', { name: 'Company home' })).not.toBeInTheDocument();
+    await act(async () => finish(savedDraft({ alice: 'Existing', brice: 'Existing' })));
+    await screen.findByRole('heading', { name: 'Company home' });
+    expect(screen.getByRole('combobox', { name: 'Company workspace' })).toHaveValue('KAKIVU');
+    expect(usePortalFilters.getState().customer).toBe('KAKIVU');
+  });
+
+  it('changes companies only after an explicit discard', async () => {
+    setUp();
+    usePortalFilters.getState().setCustomer('ACI');
+    showCompany();
+    await addAlice();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Company workspace' }), { target: { value: 'KAKIVU' } });
+    expect(usePortalFilters.getState().customer).toBe('ACI');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await screen.findByRole('heading', { name: 'Company home' });
+    expect(usePortalFilters.getState().customer).toBe('KAKIVU');
+    expect(portal.saveRequestDraft).not.toHaveBeenCalled();
+  });
+
+  it.each(['/msp/requests/new?draft=SR-D', '/msp/requests/new?draft=SR-D&company=KAKIVU', '/msp/requests/new?draft=SR-D&scope=KAKIVU'])('restores an authorized reopened draft to its own company without dropping its people: %s', async (entry) => {
+    setUp();
+    usePortalFilters.getState().setCustomer('KAKIVU');
+    vi.mocked(portal.getRequest).mockResolvedValue(savedDraft({ alice: 'Existing', brice: 'Existing' }));
+    showCompany(entry);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Company workspace' })).toHaveValue('ACI'));
+    await screen.findByText('Alice Ndom');
+    expect(usePortalFilters.getState().customer).toBe('ACI');
+    expect(screen.getByRole('status')).not.toHaveTextContent('Unsaved changes');
   });
 });

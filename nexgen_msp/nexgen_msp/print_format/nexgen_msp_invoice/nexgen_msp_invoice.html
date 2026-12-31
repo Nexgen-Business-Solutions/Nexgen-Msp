@@ -36,7 +36,7 @@
       <td class="issuer">
         <img width="200" src="/assets/nexgen_msp/images/nexgen-logo.png" alt="{{ msp.issuer_name }}" />
       </td>
-      
+
       <td class="title">
         {% if doc.is_return %}CREDIT NOTE{% else %}INVOICE{% endif %}
         {%- if standing %}<div class="standing {{ standing | lower }}">{{ standing }}</div>{% endif -%}

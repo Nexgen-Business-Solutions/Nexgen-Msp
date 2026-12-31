@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   PortalRequestDetail,
   RequestActionGroupDraft,
@@ -36,6 +36,9 @@ export type RequestSeed = {
   requestedEffectiveDate?: string;
   comment?: string;
 };
+
+/** A service link supplies context, never an operation or authority to target it. */
+export type ServiceRequestSeed = { serviceItem: string; serviceLabel: string };
 
 /** How a person came to be in this request: picked by hand, or through a group. */
 export type SelectionOrigin = 'Individual' | 'Department' | 'Company';
@@ -251,6 +254,23 @@ const referencedDevices = (groups: RequestActionGroup[], subjects: RequestSubjec
     ...(subjects.map((subject) => subject.deviceRequirementKey).filter(Boolean) as string[]),
   ]);
 
+type EditableSnapshot = {
+  subjects: RequestSubject[];
+  requestedDevices: RequestedDeviceDraft[];
+  actionGroups: RequestActionGroup[];
+  priority: string;
+  details: string;
+  requestedDate: string;
+  onCompany: boolean;
+};
+
+const snapshotOf = (state: EditableSnapshot) => JSON.stringify({
+  ...state,
+  details: state.details.trim(),
+  onCompany: state.onCompany || state.actionGroups.some((group) => group.targets.some((target) => target.target_scope === 'Customer')),
+}, (key, value) => ['requestedClientUser', 'requestedDevice', 'requested_client_user', 'requested_device', 'requested_holder_requested_client_user'].includes(key) ? undefined : value);
+const EMPTY_SNAPSHOT = snapshotOf({ subjects: [], requestedDevices: [], actionGroups: [], priority: 'Medium', details: '', requestedDate: '', onCompany: false });
+
 export const useRequestBuilder = (
   onCreated?: (created: { name: string }) => void,
   reopen?: string,
@@ -273,6 +293,16 @@ export const useRequestBuilder = (
   const [draft, setDraft] = useState<string | null>(reopen ?? null);
   const [loaded, setLoaded] = useState(false);
   const [unrestorable, setUnrestorable] = useState(false);
+  const [persisted, setPersisted] = useState(EMPTY_SNAPSHOT);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const persistedRef = useRef(persisted);
+  const snapshot = snapshotOf({ subjects, requestedDevices, actionGroups, priority, details, requestedDate, onCompany });
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
+  const markPersisted = (next: string) => {
+    persistedRef.current = next;
+    setPersisted(next);
+  };
 
   const create = useCreateServiceRequest();
   const saveDraft = useSaveRequestDraft();
@@ -382,6 +412,10 @@ export const useRequestBuilder = (
     if (restored.priority) setPriority(restored.priority);
     setDetails(restored.details);
     setRequestedDate(restored.requestedDate);
+    if (!correct) {
+      markPersisted(snapshotOf({ ...restored, priority: restored.priority || 'Medium', onCompany: false }));
+      setSavedAt(saved.data.modified || null);
+    }
     setLoaded(true);
   }, [source, correct, locked, loaded, saved.data]);
 
@@ -795,10 +829,10 @@ export const useRequestBuilder = (
   );
 
   const deviceDrafts = useMemo(() => {
-    const used = referencedDevices(actionGroups);
+    const used = referencedDevices(actionGroups, subjects);
 
     return requestedDevices.filter((device) => used.has(device.device_requirement_key));
-  }, [requestedDevices, actionGroups]);
+  }, [requestedDevices, actionGroups, subjects]);
 
   const payload = useMemo<Omit<RequestPayload, 'name' | 'customer'>>(
     () => ({
@@ -873,7 +907,10 @@ export const useRequestBuilder = (
   const putAside = async () => {
     if (!canSave) return null;
 
+    const submittedSnapshot = snapshot;
     const stored = await saveDraft.mutateAsync({ ...payload, name: draft || undefined });
+    markPersisted(submittedSnapshot);
+    setSavedAt(new Date().toISOString());
     const names = canonicalNames(stored);
 
     setSubjects((current) =>
@@ -904,6 +941,16 @@ export const useRequestBuilder = (
     return stored;
   };
 
+  const saveBeforeLeaving = async () => {
+    if (!edit) return putAside();
+    if (!canSend) return null;
+    const submittedSnapshot = snapshot;
+    const stored = await update.mutateAsync({ ...payload, name: edit });
+    markPersisted(submittedSnapshot);
+    setSavedAt(new Date().toISOString());
+    return stored;
+  };
+
   const giveUp = async () => {
     if (draft) {
       await discardDraft.mutateAsync(draft);
@@ -916,6 +963,10 @@ export const useRequestBuilder = (
   };
 
   return {
+    dirty: !locked && !unrestorable && snapshot !== persisted,
+    hasUnsavedChanges: () => snapshotRef.current !== persistedRef.current,
+    savedAt,
+    saveBeforeLeaving,
     subjects,
     subjectDrafts,
     requestedDevices,

@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreVertical, type LucideIcon } from 'lucide-react';
+import { useOverlayLayer } from '@/shared/hooks/useOverlayLayer';
 
 export interface RowAction {
   label: string;
@@ -24,6 +25,7 @@ const RowActionsMenu: React.FC<{ actions: RowAction[]; disabledReason?: string }
   const [coords, setCoords] = useState({ top: 0, left: 0 });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  useOverlayLayer({ open, content: menuRef, anchor: buttonRef, onEscape: () => setOpen(false) });
 
   const visible = actions.filter((action) => !action.disabled);
 
@@ -42,24 +44,27 @@ const RowActionsMenu: React.FC<{ actions: RowAction[]; disabledReason?: string }
 
   useEffect(() => {
     if (!open) return;
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
 
     const close = () => setOpen(false);
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
     const onDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (menuRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
       setOpen(false);
+      const dialog = buttonRef.current?.closest('[role="dialog"]');
+      if (dialog && !dialog.contains(target)) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
     };
 
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
-    document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown, true);
 
     return () => {
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
-      document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown, true);
     };
   }, [open]);
@@ -109,6 +114,13 @@ const RowActionsMenu: React.FC<{ actions: RowAction[]; disabledReason?: string }
             ref={menuRef}
             role="menu"
             aria-label="More options"
+            onKeyDown={(event) => {
+              const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+              if (!items.length) return;
+              const current = items.indexOf(document.activeElement as HTMLButtonElement);
+              const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : event.key === 'ArrowDown' ? (current + 1) % items.length : event.key === 'ArrowUp' ? (current - 1 + items.length) % items.length : null;
+              if (next !== null) { event.preventDefault(); items[next].focus(); }
+            }}
             style={{ top: coords.top, left: coords.left, width: MENU_WIDTH }}
             className="fixed z-[90] overflow-hidden rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
           >

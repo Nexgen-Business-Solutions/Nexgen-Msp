@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useSession } from '@/shared/hooks/useSession';
 import ScopedStaffWorkspace from './ScopedStaffWorkspace';
+import PortalCompanyWorkspace from './PortalCompanyWorkspace';
+import { isPortalOnly } from './navigation';
 import AppSidebar from './AppSidebar';
 import AppHeader from './AppHeader';
 import Breadcrumb from './Breadcrumb';
@@ -21,7 +23,8 @@ export default function AppLayout() {
         <AppSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
           <Breadcrumb />
-          {session?.scoped_msp ? <ScopedStaffWorkspace session={session} /> : <Outlet />}
+          {session && isPortalOnly(session.roles) ? <PortalCompanyWorkspace session={session} />
+            : session?.scoped_msp ? <ScopedStaffWorkspace session={session} /> : <Outlet />}
         </main>
       </div>
     </div>

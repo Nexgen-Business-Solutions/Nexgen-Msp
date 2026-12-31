@@ -32,14 +32,14 @@ BILLED_TO = """
 
 
 def billed_to(assignments):
-    """The same answer for a set of assignments, as a date by assignment name."""
-    wanted = [name for name in (assignments or []) if name]
+	"""The same answer for a set of assignments, as a date by assignment name."""
+	wanted = [name for name in (assignments or []) if name]
 
-    if not wanted:
-        return {}
+	if not wanted:
+		return {}
 
-    rows = frappe.db.sql(
-        """
+	rows = frappe.db.sql(
+		"""
         select period.assignment as assignment, max(period.covered_to) as billed_to
         from (
             select
@@ -58,8 +58,8 @@ def billed_to(assignments):
         ) period
         group by period.assignment
         """,
-        {"assignments": wanted},
-        as_dict=True,
-    )
+		{"assignments": wanted},
+		as_dict=True,
+	)
 
-    return {row.assignment: row.billed_to for row in rows}
+	return {row.assignment: row.billed_to for row in rows}

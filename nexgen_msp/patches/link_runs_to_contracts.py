@@ -16,8 +16,6 @@ def execute():
 		contracts = frappe.get_all("MSP Contract", filters={"customer": run.customer}, pluck="name")
 
 		if len(contracts) == 1:
-			frappe.db.set_value(
-				"MSP Billing Run", run.name, "contract", contracts[0], update_modified=False
-			)
+			frappe.db.set_value("MSP Billing Run", run.name, "contract", contracts[0], update_modified=False)
 
 	frappe.db.commit()

@@ -3,7 +3,6 @@ import { Check, ChevronDown, Minus, ShieldCheck, Wrench } from 'lucide-react';
 import ConfirmModal from '@/shared/components/ConfirmModal';
 import SectionIcon from '@/shared/components/SectionIcon';
 import FieldLabel from '@/shared/components/FieldLabel';
-import Select from '@/shared/components/Select';
 import type { AccountAbilities, AccountAccess } from '@/lib/api/internal';
 import { useResolveAccountAccess, useTeamOptions } from '../hooks/useTeam';
 
@@ -47,10 +46,11 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
   const resolve = useResolveAccountAccess(email);
   const options = useTeamOptions();
   const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState<'contact' | 'permission' | 'manual' | null>(null);
-  const [manual, setManual] = useState('');
+  const [choice, setChoice] = useState<'contact' | 'permission' | 'manual' | 'revoke' | null>(null);
+  const [manual, setManual] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
 
-  const references = access.status !== 'NOT_CUSTOMER_ACCOUNT';
+  const references = access.customer_roles.length > 0 || access.internal_roles.length > 0;
   const review = references && NEEDS_REVIEW.includes(access.status);
   const repaired = access.status.startsWith('REPAIRED_');
   const items = abilities.groups.flatMap((group) => group.items);
@@ -60,9 +60,7 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
       ? access.contact_customers
       : choice === 'permission'
         ? access.permission_customers
-        : manual
-          ? [manual]
-          : [];
+        : choice === 'manual' ? manual : [];
 
   // a company recorded on this account stays selectable even when the catalogue no longer offers it
   const companies = useMemo(
@@ -78,10 +76,8 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
   );
 
   const apply = async () => {
-    if (wanted.length === 0) return;
-
     await resolve.mutateAsync(
-      choice === 'manual'
+      choice === 'manual' || choice === 'revoke'
         ? { email, customers: wanted }
         : { email, source: choice === 'contact' ? 'contact' : 'permission' }
     );
@@ -123,16 +119,15 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
         />
       </button>
 
-      {access.status === 'STAFF_WITH_CUSTOMER_ROLE' && (
-        <p className="border-t border-slate-100 px-5 py-3 text-sm text-slate-700">{access.message}</p>
+      {access.internal_roles.length > 0 && (
+        <p className="border-t border-slate-100 px-5 py-3 text-sm text-slate-700">The MSP staff role grants access across customers. Customer membership controls which companies this account represents.</p>
       )}
 
       {review && (
         <div className="border-t border-slate-100 bg-amber-50/60 px-5 py-3">
           <p className="text-sm font-semibold text-amber-900">Customer access needs review</p>
           <p className="mt-0.5 text-sm text-amber-900">
-            The Customer references on this account do not agree. Access remains restricted until
-            the references are corrected.
+            Customer membership requires a matching Contact link and User Permission. Review any difference before granting access.
           </p>
           {access.message && <p className="mt-2 text-sm text-amber-900">{access.message}</p>}
         </div>
@@ -184,7 +179,7 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
             </dl>
           )}
 
-          {review && access.status !== 'ROLE_FAMILY_CONFLICT' && (
+          {references && (
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -205,13 +200,22 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
               <button
                 type="button"
                 onClick={() => {
-                  setManual(access.contact_customers[0] ?? access.permission_customers[0] ?? '');
+                  setManual(access.contact_customers.filter((name) => access.permission_customers.includes(name)));
+                  setSearch('');
                   setChoice('manual');
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
               >
                 <Wrench size={13} />
-                Choose the company
+                Choose companies
+              </button>
+              <button
+                type="button"
+                onClick={() => setChoice('revoke')}
+                disabled={access.contact_customers.length === 0 && access.permission_customers.length === 0}
+                className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"
+              >
+                Revoke all customer membership
               </button>
             </div>
           )}
@@ -227,28 +231,37 @@ const AccessReferencesPanel: React.FC<Props> = ({ email, access, abilities }) =>
       <ConfirmModal
         open={choice !== null}
         title="Reconcile Customer access?"
-        description="This account answers for one company. It will see that company and no other."
+        description={access.internal_roles.length > 0
+          ? 'Review the customer memberships below. The staff role continues to grant access across customers.'
+          : 'Both membership references will match the selected companies. An empty selection revokes all customer access.'}
         confirmLabel="Apply access references"
-        tone="info"
+        tone={wanted.length === 0 ? 'danger' : 'info'}
         loading={resolve.isLoading}
         onCancel={() => setChoice(null)}
         onConfirm={apply}
       >
         {choice === 'manual' ? (
           <div className="mt-3">
-            <FieldLabel required>Company</FieldLabel>
-            <Select
-              className="w-full"
-              searchable
-              value={manual}
-              onChange={setManual}
-              placeholder="Select the company"
-              options={companies.map((value) => ({ value, label: value }))}
-            />
+            <FieldLabel>Customer memberships</FieldLabel>
+            <input aria-label="Find a company" placeholder="Find a company" value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="mb-2 w-full rounded-lg border border-slate-200 px-3 py-2" />
+            <div className="max-h-48 space-y-2 overflow-auto rounded-lg border border-slate-200 p-3">
+              {companies.filter((name) => name.toLowerCase().includes(search.toLowerCase())).map((name) => (
+                <label key={name} className="flex items-center gap-2 text-sm text-slate-700">
+                  <input type="checkbox" checked={manual.includes(name)} onChange={(event) => {
+                    setManual((current) => event.target.checked ? [...current, name] : current.filter((value) => value !== name));
+                  }} />{name}
+                </label>
+              ))}
+            </div>
           </div>
-        ) : (
-          <p className="mt-3 text-sm text-slate-700">{list(wanted)}</p>
-        )}
+        ) : null}
+        <dl className="mt-3 space-y-1 text-sm text-slate-700">
+          <div><dt className="font-medium">Contact links before</dt><dd>{list(access.contact_customers)}</dd></div>
+          <div><dt className="font-medium">User Permissions before</dt><dd>{list(access.permission_customers)}</dd></div>
+          <div><dt className="font-medium">Both references after</dt><dd>{list(wanted)}</dd></div>
+        </dl>
       </ConfirmModal>
     </section>
   );

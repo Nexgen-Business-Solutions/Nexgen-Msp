@@ -1,3 +1,4 @@
+import BusinessText from '@/shared/components/BusinessText';
 import React from 'react';
 import { Pencil, Trash2, UserCheck, UserX } from 'lucide-react';
 import StatusBadge from '@/shared/components/StatusBadge';
@@ -35,7 +36,7 @@ const UserIdentityCard: React.FC<Props> = ({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-lg font-bold text-slate-900">{user.full_name}</h1>
+            <h1 className="text-lg font-bold text-slate-900"><BusinessText>{user.full_name}</BusinessText></h1>
             <StatusBadge value={user.lifecycle_status} />
           </div>
 

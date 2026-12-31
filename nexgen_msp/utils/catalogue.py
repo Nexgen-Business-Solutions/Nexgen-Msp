@@ -24,8 +24,7 @@ BLOCKERS = {
 		"Item because doing so can affect inventory history."
 	),
 	"ITEM_DISABLED": (
-		"This Item is disabled globally in ERPNext. "
-		"It must be enabled before it can be available in MSP."
+		"This Item is disabled globally in ERPNext. It must be enabled before it can be available in MSP."
 	),
 	"ITEM_NOT_SELLABLE": "This Item is not marked as a sales Item.",
 	"MSP_BILLING_UOM_MISSING": "Month is not configured for this Item.",

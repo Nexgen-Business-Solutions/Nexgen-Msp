@@ -54,3 +54,18 @@ jspm_packages/
 # Aider AI Chat
 .aider*
 nexgen_msp/public/node_modules
+
+# Generated test sessions and credentials belong in the temporary E2E state directory.
+**/.auth/
+**/.journey.json
+frontend/test-results/
+frontend/playwright-report/
+.msp-test-state/
+
+# Generated per-build provenance; production must build from its named source commit.
+nexgen_msp/public/frontend/release.json
+
+# Bench may invoke Yarn while discovering apps. npm/package-lock.json is the
+# canonical frontend dependency graph; the root build restores it with npm ci.
+/yarn.lock
+/frontend/yarn.lock

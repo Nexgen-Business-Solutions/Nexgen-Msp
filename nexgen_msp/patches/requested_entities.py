@@ -155,7 +155,9 @@ def _run(requests, write):
 		_Migration(name, write, counters, log).run()
 
 	counters["ambiguous historical relations skipped"] = len([row for row in log if row["kind"] == "skipped"])
-	counters["values kept in the requested snapshot only"] = len([row for row in log if row["kind"] == "note"])
+	counters["values kept in the requested snapshot only"] = len(
+		[row for row in log if row["kind"] == "note"]
+	)
 
 	return {"counters": counters, "ambiguities": log}
 
@@ -214,7 +216,9 @@ class _Migration:
 		self.write = write
 		self.counters = counters
 		self.log = log
-		self.request = frappe.db.get_value(REQUEST, name, ["name", "customer", "requested_date"], as_dict=True)
+		self.request = frappe.db.get_value(
+			REQUEST, name, ["name", "customer", "requested_date"], as_dict=True
+		)
 		self.subjects = _rows(SUBJECT, name, SUBJECT_FIELDS, SUBJECT_HISTORY)
 		self.lines = _rows(LINE, name, LINE_FIELDS, LINE_HISTORY)
 		self.orders = frappe.get_all(
@@ -246,7 +250,13 @@ class _Migration:
 
 	def skip(self, key, records, reason, kind="skipped"):
 		self.log.append(
-			{"kind": kind, "request": self.request.name, "key": key, "records": list(records), "reason": reason}
+			{
+				"kind": kind,
+				"request": self.request.name,
+				"key": key,
+				"records": list(records),
+				"reason": reason,
+			}
 		)
 
 	def migrate_people(self):
@@ -258,12 +268,16 @@ class _Migration:
 
 			if not key:
 				if line.is_new_user:
-					self.skip(None, [line.name], "A line asks for a future person but carries no subject key.")
+					self.skip(
+						None, [line.name], "A line asks for a future person but carries no subject key."
+					)
 				continue
 
 			if key.startswith("user:"):
 				if line.is_new_user:
-					self.skip(key, [line.name], "A line marked as a future person carries an existing person's key.")
+					self.skip(
+						key, [line.name], "A line marked as a future person carries an existing person's key."
+					)
 				continue
 
 			keyed.setdefault(key, []).append(line)
@@ -271,12 +285,18 @@ class _Migration:
 		self.attach_through_orders(keyed, "subject_key", lambda key: not key.startswith("user:"))
 
 		evidenced = {
-			key for key, rows in keyed.items() if key.startswith(NAMED_KEY) or any(row.is_new_user for row in rows)
+			key
+			for key, rows in keyed.items()
+			if key.startswith(NAMED_KEY) or any(row.is_new_user for row in rows)
 		}
 
 		for order in setups:
 			if order.subject_key.startswith("user:"):
-				self.skip(order.subject_key, [order.name], "A user setup work order carries an existing person's key.")
+				self.skip(
+					order.subject_key,
+					[order.name],
+					"A user setup work order carries an existing person's key.",
+				)
 				continue
 
 			evidenced.add(order.subject_key)
@@ -289,7 +309,11 @@ class _Migration:
 				continue
 
 			if subject.subject_key.startswith("user:"):
-				self.skip(subject.subject_key, [subject.name], "A subject marked as a future person carries an existing person's key.")
+				self.skip(
+					subject.subject_key,
+					[subject.name],
+					"A subject marked as a future person carries an existing person's key.",
+				)
 				continue
 
 			people[subject.subject_key] = {"subject": subject, "keys": [subject.subject_key]}
@@ -335,7 +359,7 @@ class _Migration:
 		if not key.startswith(NAMED_KEY) or key.startswith(OPAQUE_KEY):
 			return []
 
-		name = key[len(NAMED_KEY):]
+		name = key[len(NAMED_KEY) :]
 
 		return [
 			subject
@@ -350,7 +374,8 @@ class _Migration:
 		keys = entry["keys"]
 		subject = entry["subject"]
 		lines = sorted(
-			{line.name: line for key in keys for line in keyed.get(key, [])}.values(), key=lambda line: line.idx
+			{line.name: line for key in keys for line in keyed.get(key, [])}.values(),
+			key=lambda line: line.idx,
 		)
 		orders = [order for order in setups if order.subject_key in keys]
 		records = [line.name for line in lines] + [order.name for order in orders]
@@ -385,7 +410,10 @@ class _Migration:
 
 		if resolution:
 			card = frappe.db.get_value(
-				CLIENT_USER, resolution["name"], ["full_name", "department", "email", "username"], as_dict=True
+				CLIENT_USER,
+				resolution["name"],
+				["full_name", "department", "email", "username"],
+				as_dict=True,
 			)
 
 			for field in ("full_name", "department", "email", "username"):
@@ -533,7 +561,8 @@ class _Migration:
 		provisioning = [
 			order
 			for order in self.orders
-			if order.work_type == DEVICE_PROVISIONING and (order.device_requirement_key or "").startswith(DEVICE_KEY)
+			if order.work_type == DEVICE_PROVISIONING
+			and (order.device_requirement_key or "").startswith(DEVICE_KEY)
 		]
 		keyed = {}
 
@@ -543,7 +572,9 @@ class _Migration:
 			if not key:
 				if line.is_new_device:
 					self.skip(
-						None, [line.name], "A line asks for a device still to be found but carries no device requirement key."
+						None,
+						[line.name],
+						"A line asks for a device still to be found but carries no device requirement key.",
 					)
 				continue
 
@@ -595,12 +626,14 @@ class _Migration:
 		subject_key = subjects[0] if len(subjects) == 1 else None
 
 		if len(subjects) > 1:
-			self.skip(key, records, "The device was asked for several people; its intended holder is not proven.")
+			self.skip(
+				key, records, "The device was asked for several people; its intended holder is not proven."
+			)
 
 		if subject_key in self.people:
 			requested["intended_holder_requested_client_user"] = self.people[subject_key]
 		elif subject_key and subject_key.startswith("user:"):
-			holder = subject_key[len("user:"):]
+			holder = subject_key[len("user:") :]
 
 			if frappe.db.get_value(CLIENT_USER, holder, "customer") == self.request.customer:
 				requested["intended_holder_client_user"] = holder
@@ -659,13 +692,21 @@ class _Migration:
 			return None
 
 		if len(proofs) > 1:
-			self.skip(key, records, f"The history names several Devices for this requirement: {', '.join(sorted(proofs))}.")
+			self.skip(
+				key,
+				records,
+				f"The history names several Devices for this requirement: {', '.join(sorted(proofs))}.",
+			)
 			return None
 
 		device = next(iter(proofs))
 
 		if not results and any(line.is_new_device for line in lines):
-			self.skip(key, records, f"Only some lines of this device were rewritten to {device}; the resolution is not proven.")
+			self.skip(
+				key,
+				records,
+				f"Only some lines of this device were rewritten to {device}; the resolution is not proven.",
+			)
 			return None
 
 		if frappe.db.get_value(MANAGED_DEVICE, device, "customer") != self.request.customer:
@@ -949,7 +990,7 @@ class _Migration:
 		candidates = [
 			order.requested_holder,
 			order.client_user,
-			key[len("user:"):] if key.startswith("user:") else None,
+			key[len("user:") :] if key.startswith("user:") else None,
 		]
 
 		if line:
@@ -976,7 +1017,9 @@ class _Migration:
 		holder = frappe.db.get_value(MANAGED_DEVICE, order.managed_device, "assigned_client_user")
 
 		if holder == person:
-			self.settle_order(order, {"resulting_device": order.managed_device, "resulting_client_user": person})
+			self.settle_order(
+				order, {"resulting_device": order.managed_device, "resulting_client_user": person}
+			)
 			return
 
 		code = "device.transfer" if holder else "device.assign"
@@ -995,7 +1038,8 @@ class _Migration:
 				update_modified=False,
 			)
 			frappe.get_doc(WORK_ORDER, order.name).add_comment(
-				"Comment", f"Turned into a Device Operation ({code}) when the requested entity model replaced provisioning work."
+				"Comment",
+				f"Turned into a Device Operation ({code}) when the requested entity model replaced provisioning work.",
 			)
 
 		self.counters["historical work orders turned into device operations"] += 1
@@ -1019,7 +1063,10 @@ class _Migration:
 	def cancel_order(self, order, reason):
 		if self.write:
 			frappe.db.set_value(
-				WORK_ORDER, order.name, {"status": "Cancelled", "failure_reason": reason}, update_modified=False
+				WORK_ORDER,
+				order.name,
+				{"status": "Cancelled", "failure_reason": reason},
+				update_modified=False,
 			)
 			frappe.get_doc(WORK_ORDER, order.name).add_comment("Comment", f"Cancelled: {reason}")
 
@@ -1029,7 +1076,9 @@ class _Migration:
 		if self.request.requested_date:
 			return
 
-		dates = sorted({str(line.requested_effective_date) for line in self.lines if line.requested_effective_date})
+		dates = sorted(
+			{str(line.requested_effective_date) for line in self.lines if line.requested_effective_date}
+		)
 
 		if len(dates) > 1:
 			self.skip(

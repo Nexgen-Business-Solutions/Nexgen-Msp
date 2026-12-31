@@ -1,3 +1,4 @@
+import BusinessText from '@/shared/components/BusinessText';
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Building2 } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
@@ -121,7 +122,7 @@ const CustomerServiceModal: React.FC<Props> = ({
       icon={Building2}
       tone="emerald"
       title={changing ? 'Change what the company holds' : 'Add a service the company holds'}
-      subtitle={label || customer}
+      subtitle={<BusinessText>{label || customer}</BusinessText>}
       widthClass="max-w-2xl"
       footer={
         <div className="flex items-center justify-end gap-2">
@@ -162,10 +163,11 @@ const CustomerServiceModal: React.FC<Props> = ({
             <FieldLabel required>Service</FieldLabel>
             {changing ? (
               <p className="flex h-10 items-center text-sm font-semibold text-slate-900">
-                {changing.item_name}
+                <BusinessText>{changing.item_name}</BusinessText>
               </p>
             ) : (
               <Select
+                protect
                 searchable
                 className="w-full"
                 value={service}

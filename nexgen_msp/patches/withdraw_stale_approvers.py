@@ -17,9 +17,7 @@ def execute():
 	"""
 	by_customer = {}
 
-	for row in frappe.db.sql(
-		"select parent, user from `tabMSP Approver`", as_dict=True
-	):
+	for row in frappe.db.sql("select parent, user from `tabMSP Approver`", as_dict=True):
 		by_customer.setdefault(row.parent, []).append(row.user)
 
 	removed = 0

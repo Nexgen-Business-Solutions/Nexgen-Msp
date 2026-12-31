@@ -130,7 +130,7 @@ describe('one request, the same core in every mode', () => {
     renderMode('customer_approval');
     expect(screen.getByRole('heading', { name: 'Request SR-2026-00544' })).toBeInTheDocument();
     expect(
-      screen.getByText('Review the exact request submitted by Devteam Cam before it is sent to Nexgen.')
+      screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === 'Review the exact request submitted by Devteam Cam before it is sent to Nexgen.')
     ).toBeInTheDocument();
     expect(screen.getByText('Internal approval required')).toBeInTheDocument();
     expect(
@@ -385,7 +385,7 @@ describe('requested actions', () => {
     expect(row.textContent).toBe(
       'Franck MbassiACI-LT-023SN: SN-023Change holderHeld by Franck Mbassi'
     );
-    expect(within(holder).getAllByText('Franck Mbassi → Marie Dupont')).toHaveLength(1);
+    expect(within(holder).getAllByText((_, element) => element?.tagName === 'P' && element.textContent === 'Franck Mbassi → Marie DupontNEW')).toHaveLength(1);
     expect(within(holder).getAllByText('NEW')).toHaveLength(1);
 
     const m365 = document.querySelector('[data-group="grp-m365"]') as HTMLElement;
@@ -461,7 +461,7 @@ describe('completed detail', () => {
     const onRecap = vi.fn();
     render(wrap(<RequestPresentation presentation={completedFixture()} mode="completed_detail" onViewExecutionRecap={onRecap} />));
 
-    expect(screen.getByText('Add Sophos')).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === 'Add Sophos')).toBeInTheDocument();
     expect(screen.getByText('1 requested Device')).toBeInTheDocument();
     expect(screen.getAllByText('Marie Dupont').length).toBeGreaterThan(1);
 

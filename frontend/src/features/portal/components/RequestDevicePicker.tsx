@@ -3,6 +3,8 @@ import { Laptop } from 'lucide-react';
 import FieldLabel from '@/shared/components/FieldLabel';
 import Modal from '@/shared/components/Modal';
 import TruncatedNote from '@/shared/components/TruncatedNote';
+import BusinessText from '@/shared/components/BusinessText';
+import { SERIAL_NOT_RECORDED } from '@/shared/request/device';
 import type { SelectableDevice } from '@/lib/api/portal';
 import { useSelectableDevices } from '../hooks/usePortal';
 import { takenReason } from '../machinesTaken';
@@ -90,14 +92,20 @@ const RequestDevicePicker: React.FC<{
                           open ? 'text-slate-900' : 'text-slate-400'
                         }`}
                       >
-                        {label}
+                        <BusinessText>{label}</BusinessText>
                       </p>
                       {!open && reason && <p className="text-[11px] text-slate-400">{reason}</p>}
                     </td>
-                    <td className="px-3 py-2 text-xs">{device.serial_number || '—'}</td>
+                    <td className="px-3 py-2 text-xs">
+                      {device.serial_number
+                        ? <BusinessText>{device.serial_number}</BusinessText>
+                        : SERIAL_NOT_RECORDED}
+                    </td>
                     <td className="px-3 py-2 text-xs">{device.status}</td>
                     <td className="px-3 py-2 text-xs">
-                      {device.current_holder_name || device.current_holder || 'In stock'}
+                      {device.current_holder_name || device.current_holder
+                        ? <BusinessText>{device.current_holder_name || device.current_holder}</BusinessText>
+                        : 'In stock'}
                     </td>
                     <td className="px-3 py-2 text-right">
                       <button

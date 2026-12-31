@@ -168,3 +168,9 @@ describe('a new device from the list', () => {
   });
 });
 
+
+it('protects device identity from automatic translation', async () => {
+  await renderList();
+  expect(screen.getByText('KV-ABBASS').closest('[translate="no"]')).not.toBeNull();
+  expect(screen.getByText('SN-42').closest('[translate="no"]')).not.toBeNull();
+});

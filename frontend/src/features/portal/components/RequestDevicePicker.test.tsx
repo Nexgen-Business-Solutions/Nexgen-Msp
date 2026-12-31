@@ -76,6 +76,18 @@ describe('choosing a machine for somebody', () => {
     expect(screen.getByRole('button', { name: 'Choose KV-TWO' })).toBeEnabled();
   });
 
+  it('distinguishes a recorded serial from an existing device whose serial is missing', () => {
+    render(<RequestDevicePicker onClose={() => {}} onPick={() => {}} />);
+    const screen = within(document.body);
+    const known = screen.getByRole('button', { name: 'Choose KV-ONE' }).closest('tr')!;
+    const missing = screen.getByRole('button', { name: 'Choose KV-TWO' }).closest('tr')!;
+
+    expect(within(known).getByText('SN-1')).toBeInTheDocument();
+    expect(within(missing).getByText('Serial number not recorded')).toBeInTheDocument();
+    expect(within(missing).queryByText('Serial number not assigned yet')).not.toBeInTheDocument();
+    expect(within(missing).queryByText('—')).not.toBeInTheDocument();
+  });
+
   it('says when the list is cut, and only then', () => {
     render(<RequestDevicePicker onClose={() => {}} onPick={() => {}} />);
     expect(within(document.body).queryByText(/Refine your search/)).not.toBeInTheDocument();

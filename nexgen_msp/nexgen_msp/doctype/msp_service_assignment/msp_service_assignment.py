@@ -83,13 +83,20 @@ class MSPServiceAssignment(Document):
 	def _suspension_values(row):
 		return tuple(
 			row.get(field)
-			for field in ("suspended_on", "resumed_on", "suspended_by", "resumed_by", "source_request", "note")
+			for field in (
+				"suspended_on",
+				"resumed_on",
+				"suspended_by",
+				"resumed_by",
+				"source_request",
+				"note",
+			)
 		)
 
 	def validate_scope_link(self):
 		required = SCOPE_FIELD.get(self.assignment_scope)
 
-		for scope, fieldname in SCOPE_FIELD.items():
+		for _scope, fieldname in SCOPE_FIELD.items():
 			if fieldname != required and self.get(fieldname):
 				frappe.throw(
 					_("{0} must be empty for a {1} scope assignment.").format(
@@ -141,7 +148,10 @@ class MSPServiceAssignment(Document):
 		if owner_customer != self.customer:
 			frappe.throw(
 				_("{0} {1} belongs to customer {2}, not {3}.").format(
-					doctype, frappe.bold(self.get(fieldname)), frappe.bold(owner_customer), frappe.bold(self.customer)
+					doctype,
+					frappe.bold(self.get(fieldname)),
+					frappe.bold(owner_customer),
+					frappe.bold(self.customer),
 				)
 			)
 
@@ -192,9 +202,9 @@ class MSPServiceAssignment(Document):
 		):
 			if self.periods_overlap(other):
 				frappe.throw(
-					_("Assignment {0} already covers an overlapping period for the same service and scope.").format(
-						frappe.bold(other.name)
-					)
+					_(
+						"Assignment {0} already covers an overlapping period for the same service and scope."
+					).format(frappe.bold(other.name))
 				)
 
 	def periods_overlap(self, other):

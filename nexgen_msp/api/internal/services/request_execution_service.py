@@ -10,6 +10,8 @@ derived from the request and the grouping it stands for, and that key is unique 
 table, so two technicians opening the request at the same moment cannot double it.
 """
 
+from typing import ClassVar
+
 import frappe
 
 from nexgen_msp.api.internal.services.request_service import RequestService
@@ -36,7 +38,7 @@ PLANNABLE_STATUSES = ("Approved", "In Progress", "Completed")
 
 WORKABLE_STATUSES = tuple(status for status in PLANNABLE_STATUSES if status != "Completed")
 
-REVIEWABLE_STATUSES = ("Under Review",) + WORKABLE_STATUSES
+REVIEWABLE_STATUSES = ("Under Review", *WORKABLE_STATUSES)
 
 # work that is over, one way or another
 FINISHED_STATUSES = ("Completed", "Cancelled")
@@ -106,9 +108,20 @@ class _Reading:
 				REQUESTED_CLIENT_USER,
 				filters={"request": doc.name},
 				fields=[
-					"name", "subject_key", "full_name", "department", "username", "status",
-					"resolved_client_user", "resolution_mode", "resolved_by", "resolved_at", "modified",
-					"cancel_reason", "cancelled_by", "cancelled_at",
+					"name",
+					"subject_key",
+					"full_name",
+					"department",
+					"username",
+					"status",
+					"resolved_client_user",
+					"resolution_mode",
+					"resolved_by",
+					"resolved_at",
+					"modified",
+					"cancel_reason",
+					"cancelled_by",
+					"cancelled_at",
 				],
 				order_by="creation asc",
 			)
@@ -119,10 +132,22 @@ class _Reading:
 				REQUESTED_DEVICE,
 				filters={"request": doc.name},
 				fields=[
-					"name", "device_requirement_key", "display_label", "hostname", "serial_number",
-					"device_type", "status", "resolved_managed_device", "resolution_mode",
-					"resolved_by", "resolved_at", "requested_snapshot_json", "modified",
-					"cancel_reason", "cancelled_by", "cancelled_at",
+					"name",
+					"device_requirement_key",
+					"display_label",
+					"hostname",
+					"serial_number",
+					"device_type",
+					"status",
+					"resolved_managed_device",
+					"resolution_mode",
+					"resolved_by",
+					"resolved_at",
+					"requested_snapshot_json",
+					"modified",
+					"cancel_reason",
+					"cancelled_by",
+					"cancelled_at",
 				],
 				order_by="creation asc",
 			)
@@ -136,8 +161,7 @@ class _Reading:
 		"""The customer as a target of its own, named the way the rest of the screen names it."""
 		if self._company is None:
 			self._company = (
-				frappe.db.get_value("Customer", self.doc.customer, "customer_name")
-				or self.doc.customer
+				frappe.db.get_value("Customer", self.doc.customer, "customer_name") or self.doc.customer
 			)
 
 		return self._company
@@ -166,7 +190,15 @@ class _Reading:
 			self._devices[name] = frappe.db.get_value(
 				"MSP Managed Device",
 				name,
-				["name", "hostname", "serial_number", "device_type", "status", "assigned_client_user", "modified"],
+				[
+					"name",
+					"hostname",
+					"serial_number",
+					"device_type",
+					"status",
+					"assigned_client_user",
+					"modified",
+				],
 				as_dict=True,
 			)
 
@@ -186,11 +218,15 @@ class _Reading:
 
 	def person_of_key(self, subject_key):
 		"""The Requested Client User standing for a subject key."""
-		return next((row for row in self.people.values() if subject_key and row.subject_key == subject_key), None)
+		return next(
+			(row for row in self.people.values() if subject_key and row.subject_key == subject_key), None
+		)
 
 	def machine_of_key(self, key):
 		"""The Requested Device standing for a device requirement key."""
-		return next((row for row in self.machines.values() if key and row.device_requirement_key == key), None)
+		return next(
+			(row for row in self.machines.values() if key and row.device_requirement_key == key), None
+		)
 
 	def person_label(self, client_user=None, requested=None):
 		"""Who a Client User or a Requested Client User is, by name."""
@@ -432,7 +468,9 @@ class RequestExecutionService:
 			row.name: row.item_name
 			for row in frappe.get_all(
 				"Item",
-				filters={"name": ("in", [order.service_item for order in orders if order.service_item] or [""])},
+				filters={
+					"name": ("in", [order.service_item for order in orders if order.service_item] or [""])
+				},
 				fields=["name", "item_name"],
 			)
 		}
@@ -461,15 +499,19 @@ class RequestExecutionService:
 	@staticmethod
 	def _person_target(order, reading):
 		"""The Client User a person-scoped work order acts on, once there is one."""
-		return order.resulting_client_user or order.client_user or reading.resolved_person(
-			RequestExecutionService._requested_person(order, reading)
+		return (
+			order.resulting_client_user
+			or order.client_user
+			or reading.resolved_person(RequestExecutionService._requested_person(order, reading))
 		)
 
 	@staticmethod
 	def _device_target(order, reading):
 		"""The Managed Device a machine-scoped work order acts on, once there is one."""
-		return order.resulting_device or order.managed_device or reading.resolved_device(
-			RequestExecutionService._requested_machine(order, reading)
+		return (
+			order.resulting_device
+			or order.managed_device
+			or reading.resolved_device(RequestExecutionService._requested_machine(order, reading))
 		)
 
 	@staticmethod
@@ -505,8 +547,16 @@ class RequestExecutionService:
 		found = []
 
 		for kind, requested, rows in (
-			("requested_device", RequestExecutionService._requested_machine(order, reading), reading.machines),
-			("requested_client_user", RequestExecutionService._requested_person(order, reading), reading.people),
+			(
+				"requested_device",
+				RequestExecutionService._requested_machine(order, reading),
+				reading.machines,
+			),
+			(
+				"requested_client_user",
+				RequestExecutionService._requested_person(order, reading),
+				reading.people,
+			),
 			("requested_holder", order.requested_holder_requested_client_user, reading.people),
 		):
 			row = rows.get(requested) if requested else None
@@ -556,7 +606,7 @@ class RequestExecutionService:
 		"""The requirements of one work order, in the shape every screen reads."""
 		needed = []
 
-		if order.status in FINISHED_STATUSES + ("Awaiting Verification",) or order.work_type == CONTEXT_ACTION:
+		if order.status in (*FINISHED_STATUSES, "Awaiting Verification") or order.work_type == CONTEXT_ACTION:
 			return needed
 
 		for dependency in RequestExecutionService._dependencies(order, reading):
@@ -698,12 +748,14 @@ class RequestExecutionService:
 		"""Who holds the machine and who is to hold it, for a work order that changes its holder."""
 		code = RequestExecutionService._operation(order)
 
-		if order.work_type != DEVICE_OPERATION or code not in HOLDER_CHANGES + ("device.repossess",):
+		if order.work_type != DEVICE_OPERATION or code not in (*HOLDER_CHANGES, "device.repossess"):
 			return None
 
 		snapshot = frappe.parse_json(order.state_snapshot) if order.state_snapshot else {}
 		device = reading.device(RequestExecutionService._device_target(order, reading))
-		before = snapshot.get("current_holder") if snapshot else (device.assigned_client_user if device else None)
+		before = (
+			snapshot.get("current_holder") if snapshot else (device.assigned_client_user if device else None)
+		)
 		from_label = reading.person_label(before) if before else None
 
 		if code == "device.repossess":
@@ -844,9 +896,7 @@ class RequestExecutionService:
 	def _card(order, reading, requirements):
 		"""One unit of work, with everything the technician needs to carry it out in place."""
 		dependencies = RequestExecutionService._dependencies(order, reading)
-		status, prerequisite, dependency = RequestExecutionService._display(
-			order, requirements, dependencies
-		)
+		status, prerequisite, dependency = RequestExecutionService._display(order, requirements, dependencies)
 		relationship = RequestExecutionService._relationship(order, reading)
 		code = RequestExecutionService._operation(order)
 		row = reading.lines.get(order.request_line_name)
@@ -1029,7 +1079,7 @@ class RequestExecutionService:
 					"requested_client_user": requested.name if requested else None,
 					"total": len(mine),
 					"remaining": len(
-						[order for order in mine if order.status not in DONE_STATUSES + ("Cancelled",)]
+						[order for order in mine if order.status not in (*DONE_STATUSES, "Cancelled")]
 					),
 				}
 			)
@@ -1044,9 +1094,7 @@ class RequestExecutionService:
 		works through twenty additions at once or through one person at a time, and both views
 		answer from the same records — so a target completed in one is completed in the other.
 		"""
-		named = {
-			row.group_key: row for row in doc.get("action_groups") or []
-		}
+		named = {row.group_key: row for row in doc.get("action_groups") or []}
 		by_group = {}
 
 		for order in orders:
@@ -1104,9 +1152,7 @@ class RequestExecutionService:
 	@staticmethod
 	def _context(doc, orders):
 		"""What the technician keeps in view at every step: who asked, for when, and what they said."""
-		dates = sorted(
-			str(row.requested_effective_date) for row in doc.lines if row.requested_effective_date
-		)
+		dates = sorted(str(row.requested_effective_date) for row in doc.lines if row.requested_effective_date)
 		return {
 			"customer": doc.customer,
 			"requester": doc.requester,
@@ -1114,7 +1160,11 @@ class RequestExecutionService:
 			if doc.requester
 			else None,
 			"raised_at": doc.creation,
-			"requested_date": str(doc.requested_date) if doc.get("requested_date") else dates[0] if dates else None,
+			"requested_date": str(doc.requested_date)
+			if doc.get("requested_date")
+			else dates[0]
+			if dates
+			else None,
 			"priority": doc.priority,
 			"people": len({row.subject_key for row in doc.lines if row.subject_key}),
 			"lines": len(doc.lines),
@@ -1282,7 +1332,12 @@ class RequestExecutionService:
 				if not any(order.get(field) == name for field in fields):
 					continue
 
-				label = labels.get(order.action_group_key) or order.action_label or order.service_name or order.work_type
+				label = (
+					labels.get(order.action_group_key)
+					or order.action_label
+					or order.service_name
+					or order.work_type
+				)
 
 				if label not in said:
 					said.append(label)
@@ -1290,7 +1345,11 @@ class RequestExecutionService:
 			return ", ".join(said)
 
 		for kind, rows, fields in (
-			("client_user", reading.people, ("requested_client_user", "requested_holder_requested_client_user")),
+			(
+				"client_user",
+				reading.people,
+				("requested_client_user", "requested_holder_requested_client_user"),
+			),
 			("device", reading.machines, ("requested_device",)),
 		):
 			for row in rows.values():
@@ -1304,9 +1363,13 @@ class RequestExecutionService:
 						"subject_key": row.subject_key if person else None,
 						"action_group_key": None,
 						"subject": (names.get(row.subject_key) or row.full_name) if person else None,
-						"department": (departments.get(row.subject_key) or row.department) if person else None,
+						"department": (departments.get(row.subject_key) or row.department)
+						if person
+						else None,
 						"kind": "cancelled",
-						"title": "Requested Client User cancelled" if person else "Requested Device cancelled",
+						"title": "Requested Client User cancelled"
+						if person
+						else "Requested Device cancelled",
 						"detail": went_with(fields, row.name),
 						"reason": row.cancel_reason,
 						"at": row.cancelled_at,
@@ -1316,7 +1379,7 @@ class RequestExecutionService:
 
 		return entries
 
-	DEVICE_OPERATION_TITLE = {
+	DEVICE_OPERATION_TITLE: ClassVar[dict] = {
 		"device.assign": "Device assigned",
 		"device.transfer": "Device holder changed",
 		"device.repossess": "Device returned to stock",
@@ -1430,7 +1493,15 @@ class RequestExecutionService:
 		for opened in frappe.get_all(
 			"MSP Service Assignment",
 			filters={"source_request": doc.name, "name": ("not in", list(handled) or [""])},
-			fields=["name", "service_item", "client_user", "managed_device", "assignment_scope", "owner", "creation"],
+			fields=[
+				"name",
+				"service_item",
+				"client_user",
+				"managed_device",
+				"assignment_scope",
+				"owner",
+				"creation",
+			],
 			order_by="creation asc",
 		):
 			person = opened.client_user or frappe.db.get_value(
@@ -1477,7 +1548,7 @@ class RequestExecutionService:
 			"requested_done": len([order for order in requested if order.status in DONE_STATUSES]),
 			"requested_cancelled": len([order for order in requested if order.status == "Cancelled"]),
 			"unresolved_accepted": len(
-				[order for order in work if order.status not in DONE_STATUSES + ("Cancelled",)]
+				[order for order in work if order.status not in (*DONE_STATUSES, "Cancelled")]
 			),
 			"technician_added": len(additional)
 			+ len(
@@ -1619,7 +1690,7 @@ class RequestExecutionService:
 		"""
 		reviewed = doc.status not in ("Submitted", "Under Review")
 		executed = reviewed and all(
-			order.status in FINISHED_STATUSES + ("Awaiting Verification",) for order in orders
+			order.status in (*FINISHED_STATUSES, "Awaiting Verification") for order in orders
 		)
 		completed = doc.status == "Completed"
 
@@ -1630,20 +1701,10 @@ class RequestExecutionService:
 			{"key": "complete", "label": "Final validation", "done": completed, "needed": True},
 		]
 
-		current = (
-			"complete"
-			if completed
-			else "verify"
-			if executed
-			else "execute"
-			if reviewed
-			else "review"
-		)
+		current = "complete" if completed else "verify" if executed else "execute" if reviewed else "review"
 
 		for stage in stages:
-			stage["state"] = (
-				"done" if stage["done"] else "current" if stage["key"] == current else "todo"
-			)
+			stage["state"] = "done" if stage["done"] else "current" if stage["key"] == current else "todo"
 
 		return {"stages": stages, "current": current}
 
@@ -1651,17 +1712,14 @@ class RequestExecutionService:
 	def _activity(doc, orders):
 		"""What happened and when, told by the work itself rather than kept in a second place."""
 		names = [order.name for order in orders] or [""]
-		label = {
-			order.name: order.service_name or order.action_label or order.work_type
-			for order in orders
-		}
+		label = {order.name: order.service_name or order.action_label or order.work_type for order in orders}
 
 		rows = frappe.get_all(
 			"Comment",
 			filters={
 				"comment_type": "Comment",
 				"reference_doctype": ("in", (WORK_ORDER, "MSP Request")),
-				"reference_name": ("in", names + [doc.name]),
+				"reference_name": ("in", [*names, doc.name]),
 			},
 			fields=["reference_doctype", "reference_name", "content", "owner", "creation"],
 			order_by="creation asc",
@@ -1706,7 +1764,9 @@ class RequestExecutionService:
 		if not frappe.db.exists("MSP Request", request):
 			raise NotFoundError(f"Request {request} not found.", "NOT_FOUND")
 
-		return frappe.get_doc("MSP Request", request)
+		doc = frappe.get_doc("MSP Request", request)
+		RequestService._guard_request(doc)
+		return doc
 
 	# ------------------------------------------------------------------ carrying it out
 	@staticmethod
@@ -1731,9 +1791,7 @@ class RequestExecutionService:
 
 		order = RequestExecutionService._claimed(work_order, DEVICE_OPERATION)
 		doc = frappe.get_doc("MSP Request", order.request)
-		definition = operations.require(
-			order.operation_code or operations.from_legacy_work(order.action)
-		)
+		definition = operations.require(order.operation_code or operations.from_legacy_work(order.action))
 		code = definition["code"]
 		device = order.managed_device
 
@@ -1755,7 +1813,9 @@ class RequestExecutionService:
 
 			RequestExecutionService._receivable_holder(doc.customer, holder)
 
-			if (order.requested_holder or order.requested_holder_requested_client_user) and holder != requested:
+			if (
+				order.requested_holder or order.requested_holder_requested_client_user
+			) and holder != requested:
 				reason = (override_reason or "").strip()
 
 				if not reason:
@@ -1782,32 +1842,53 @@ class RequestExecutionService:
 				)
 			elif code == "device.assign" and before.get("current_holder"):
 				DeviceLifecycleService.transfer(
-					device=device, client_user=holder, effective_date=on_date, note=notes,
-					_commit=False, _within_request=doc.name,
+					device=device,
+					client_user=holder,
+					effective_date=on_date,
+					note=notes,
+					_commit=False,
+					_within_request=doc.name,
 				)
 			elif code == "device.assign":
 				DeviceLifecycleService.assign(
-					device=device, client_user=holder, effective_date=on_date, note=notes,
-					_commit=False, _within_request=doc.name,
+					device=device,
+					client_user=holder,
+					effective_date=on_date,
+					note=notes,
+					_commit=False,
+					_within_request=doc.name,
 				)
 			elif code == "device.transfer":
 				DeviceLifecycleService.transfer(
-					device=device, client_user=holder, effective_date=on_date, note=notes,
-					_commit=False, _within_request=doc.name,
+					device=device,
+					client_user=holder,
+					effective_date=on_date,
+					note=notes,
+					_commit=False,
+					_within_request=doc.name,
 				)
 			elif code == "device.repossess":
 				DeviceLifecycleService.repossess(
-					device=device, effective_date=on_date, note=notes, _commit=False,
+					device=device,
+					effective_date=on_date,
+					note=notes,
+					_commit=False,
 					_within_request=doc.name,
 				)
 			elif code == "device.retire":
 				DeviceLifecycleService.retire(
-					device=device, effective_date=on_date, note=notes, _commit=False,
+					device=device,
+					effective_date=on_date,
+					note=notes,
+					_commit=False,
 					_within_request=doc.name,
 				)
 			elif code == "device.reinstate":
 				DeviceLifecycleService.reinstate(
-					device=device, effective_date=on_date, note=notes, _commit=False,
+					device=device,
+					effective_date=on_date,
+					note=notes,
+					_commit=False,
 					_within_request=doc.name,
 				)
 			else:
@@ -1822,9 +1903,7 @@ class RequestExecutionService:
 			order.effective_date = on_date
 			order.execution_notes = notes or order.execution_notes
 			order.customer_visible_note = customer_note or order.customer_visible_note
-			RequestExecutionService._settle(
-				order, proven=RequestExecutionService._prove_device_operation
-			)
+			RequestExecutionService._settle(order, proven=RequestExecutionService._prove_device_operation)
 			RequestExecutionService._work_has_begun(doc)
 		except Exception:
 			frappe.db.rollback(save_point=savepoint)
@@ -1864,9 +1943,7 @@ class RequestExecutionService:
 		)
 
 		if not person or person.customer != customer:
-			raise ValidationError(
-				"The selected person does not belong to this Customer.", "VALIDATION_ERROR"
-			)
+			raise ValidationError("The selected person does not belong to this Customer.", "VALIDATION_ERROR")
 
 		if person.lifecycle_status not in ("Pending", "Active"):
 			raise ValidationError(
@@ -1883,9 +1960,7 @@ class RequestExecutionService:
 		work is shown the three holders and decides.
 		"""
 		row = (
-			frappe.db.get_value(
-				"MSP Request Line", order.request_line_name, "state_snapshot"
-			)
+			frappe.db.get_value("MSP Request Line", order.request_line_name, "state_snapshot")
 			if order.request_line_name
 			else None
 		)
@@ -1997,13 +2072,10 @@ class RequestExecutionService:
 
 		if action and action != order.action:
 			if action not in ("Suspend", "Resume", "Change", "Remove") or order.action == "Add":
-				raise ValidationError(
-					f"This work cannot be carried out as {action}.", "VALIDATION_ERROR"
-				)
+				raise ValidationError(f"This work cannot be carried out as {action}.", "VALIDATION_ERROR")
 
-			notes = (
-				f"Carried out as {action}; the request asked for {order.action}."
-				+ (f" {notes}" if notes else "")
+			notes = f"Carried out as {action}; the request asked for {order.action}." + (
+				f" {notes}" if notes else ""
 			)
 			order.action = action
 			order.operation_code = operations.from_legacy_action(action)
@@ -2032,9 +2104,7 @@ class RequestExecutionService:
 				assignment = order.source_service_assignment
 
 				if not assignment:
-					raise ValidationError(
-						"This act names no service to work on.", "VALIDATION_ERROR"
-					)
+					raise ValidationError("This act names no service to work on.", "VALIDATION_ERROR")
 
 				if order.action == "Suspend":
 					outcome = ServiceLifecycleService.suspend(
@@ -2117,9 +2187,7 @@ class RequestExecutionService:
 		if not work_orders:
 			raise ValidationError("Name the work to carry out.", "VALIDATION_ERROR")
 
-		requests = {
-			frappe.db.get_value(WORK_ORDER, name, "request") for name in work_orders
-		}
+		requests = {frappe.db.get_value(WORK_ORDER, name, "request") for name in work_orders}
 		requests.discard(None)
 
 		if len(requests) != 1:
@@ -2303,7 +2371,7 @@ class RequestExecutionService:
 			"plan": RequestExecutionService.get_execution_plan(doc.name),
 		}
 
-	IDENTIFIER_OWNERS = {
+	IDENTIFIER_OWNERS: ClassVar[dict] = {
 		"username": ("MSP Client User", REQUESTED_CLIENT_USER),
 		"serial_number": ("MSP Managed Device", REQUESTED_DEVICE),
 	}
@@ -2357,7 +2425,12 @@ class RequestExecutionService:
 		row = frappe.db.get_value(
 			doctype,
 			name,
-			["request", "customer", "status", "resolved_client_user" if doctype == REQUESTED_CLIENT_USER else "resolved_managed_device"],
+			[
+				"request",
+				"customer",
+				"status",
+				"resolved_client_user" if doctype == REQUESTED_CLIENT_USER else "resolved_managed_device",
+			],
 			as_dict=True,
 		)
 
@@ -2374,9 +2447,7 @@ class RequestExecutionService:
 			return
 
 		if kind == "username":
-			if frappe.db.exists(
-				"MSP Client User", {"customer": row.customer, "username": value}
-			):
+			if frappe.db.exists("MSP Client User", {"customer": row.customer, "username": value}):
 				raise ValidationError(
 					f'Username "{value}" is already used by another Client User for this Customer.',
 					"USERNAME_CONFLICT",
@@ -2600,13 +2671,11 @@ class RequestExecutionService:
 			raise NotFoundError(f"Managed Device {device} not found.", "NOT_FOUND")
 
 		if owner != customer:
-			raise ValidationError(
-				f"Device {device} does not belong to {customer}.", "PERMISSION_DENIED", 403
-			)
+			raise ValidationError(f"Device {device} does not belong to {customer}.", "PERMISSION_DENIED", 403)
 
 		return device
 
-	REQUESTED_KINDS = {"client_user": REQUESTED_CLIENT_USER, "device": REQUESTED_DEVICE}
+	REQUESTED_KINDS: ClassVar[dict] = {"client_user": REQUESTED_CLIENT_USER, "device": REQUESTED_DEVICE}
 
 	@staticmethod
 	def _requested_service(kind):
@@ -2630,6 +2699,8 @@ class RequestExecutionService:
 
 		if not name or not frappe.db.exists(doctype, name):
 			raise NotFoundError(f"{doctype} {name} not found.", "NOT_FOUND")
+
+		RequestExecutionService._request(frappe.db.get_value(doctype, name, "request"))
 
 		return doctype
 
@@ -2668,13 +2739,17 @@ class RequestExecutionService:
 		elif kind == "client_user" and mode == "create":
 			service.resolve_create(name, values)
 		elif kind == "device" and mode == "new":
-			service.resolve_new(name, values, interfaces=frappe.parse_json(interfaces) if isinstance(interfaces, str) else interfaces)
+			service.resolve_new(
+				name,
+				values,
+				interfaces=frappe.parse_json(interfaces) if isinstance(interfaces, str) else interfaces,
+			)
 		else:
-			raise ValidationError(f"{mode} is not a way to resolve this requested target.", "VALIDATION_ERROR")
+			raise ValidationError(
+				f"{mode} is not a way to resolve this requested target.", "VALIDATION_ERROR"
+			)
 
-		request = frappe.db.get_value(
-			RequestExecutionService.REQUESTED_KINDS[kind], name, "request"
-		)
+		request = frappe.db.get_value(RequestExecutionService.REQUESTED_KINDS[kind], name, "request")
 		RequestExecutionService._work_has_begun(frappe.get_doc("MSP Request", request))
 		frappe.db.commit()
 
@@ -2695,9 +2770,7 @@ class RequestExecutionService:
 			RequestedEntityPresentation,
 		)
 
-		request = frappe.db.get_value(
-			RequestExecutionService.REQUESTED_KINDS[kind], name, "request"
-		)
+		request = frappe.db.get_value(RequestExecutionService.REQUESTED_KINDS[kind], name, "request")
 
 		return {
 			"entity": RequestedEntityPresentation.of(kind, name),
@@ -2721,11 +2794,13 @@ class RequestExecutionService:
 		if not frappe.db.exists(WORK_ORDER, work_order):
 			raise NotFoundError(f"Work Order {work_order} not found.", "NOT_FOUND")
 
-		frappe.db.sql(
-			f"select name from `tab{WORK_ORDER}` where name = %s for update", work_order
-		)
+		from nexgen_msp.utils.request_locks import lock_parent
 
-		order = frappe.get_doc(WORK_ORDER, work_order)
+		parent = lock_parent(WORK_ORDER, work_order)
+		RequestService._guard_request(parent)
+		frappe.db.sql(f"select name from `tab{WORK_ORDER}` where name = %s for update", work_order)
+
+		order = frappe.get_doc(WORK_ORDER, work_order, for_update=True)
 
 		if order.work_type != expected_type:
 			raise ValidationError(
@@ -2743,7 +2818,7 @@ class RequestExecutionService:
 		# that request does. Cancelling or refusing one leaves its open work orders where
 		# they are, so without this a row left behind could still be carried out — and
 		# carried out behind a decision somebody took to stop it
-		asked = frappe.db.get_value("MSP Request", order.request, "status")
+		asked = parent.status
 
 		if asked not in LIVE_REQUEST_STATUSES:
 			raise ValidationError(
@@ -2828,9 +2903,7 @@ class RequestExecutionService:
 			if isinstance(wanted, tuple)
 			else assignment.operational_status == wanted
 		)
-		target = (
-			assignment.client_user if order.target_scope == "User" else assignment.managed_device
-		)
+		target = assignment.client_user if order.target_scope == "User" else assignment.managed_device
 		asked = order.client_user if order.target_scope == "User" else order.managed_device
 
 		return [
@@ -2841,7 +2914,7 @@ class RequestExecutionService:
 
 	# the one thing the record cannot prove: that the customer can actually use it
 
-	MANUAL_CHECK = {
+	MANUAL_CHECK: ClassVar[dict] = {
 		"Add": "Confirmed working for the customer",
 		"Change": "Confirmed working on the new terms",
 	}
@@ -2934,9 +3007,7 @@ class RequestExecutionService:
 		order = RequestExecutionService._order(work_order)
 
 		if order.status not in ("Blocked", "Failed"):
-			raise ValidationError(
-				f"This work is {order.status.lower()}, not held up.", "INVALID_TRANSITION"
-			)
+			raise ValidationError(f"This work is {order.status.lower()}, not held up.", "INVALID_TRANSITION")
 
 		order.status = "Open"
 		order.failure_reason = None
@@ -2990,9 +3061,7 @@ class RequestExecutionService:
 		order = RequestExecutionService._order(work_order)
 
 		if order.status in FINISHED_STATUSES:
-			raise ValidationError(
-				f"This work is already {order.status.lower()}.", "INVALID_TRANSITION"
-			)
+			raise ValidationError(f"This work is already {order.status.lower()}.", "INVALID_TRANSITION")
 
 		return order
 
@@ -3021,9 +3090,7 @@ class RequestExecutionService:
 		pending = [row.step for row in order.checklist if not row.is_done]
 
 		if pending:
-			raise ValidationError(
-				"Still to check: " + ", ".join(pending) + ".", "VALIDATION_ERROR"
-			)
+			raise ValidationError("Still to check: " + ", ".join(pending) + ".", "VALIDATION_ERROR")
 
 		order.customer_visible_note = customer_note or order.customer_visible_note
 		order.execution_notes = notes or order.execution_notes
@@ -3055,9 +3122,7 @@ class RequestExecutionService:
 		orders = RequestExecutionService._orders(doc.name)
 
 		if not orders:
-			raise ValidationError(
-				"There is no work on this request to close.", "VALIDATION_ERROR"
-			)
+			raise ValidationError("There is no work on this request to close.", "VALIDATION_ERROR")
 
 		waiting = []
 
@@ -3093,4 +3158,10 @@ class RequestExecutionService:
 		if not frappe.db.exists(WORK_ORDER, work_order):
 			raise NotFoundError(f"Work Order {work_order} not found.", "NOT_FOUND")
 
-		return frappe.get_doc(WORK_ORDER, work_order)
+		from nexgen_msp.utils.request_locks import lock_parent
+
+		parent = lock_parent(WORK_ORDER, work_order)
+		RequestService._guard_request(parent)
+		if parent.status not in LIVE_REQUEST_STATUSES:
+			raise ValidationError("This request is closed to further work.", "INVALID_TRANSITION")
+		return frappe.get_doc(WORK_ORDER, work_order, for_update=True)

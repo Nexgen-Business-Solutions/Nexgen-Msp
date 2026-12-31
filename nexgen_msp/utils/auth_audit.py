@@ -37,73 +37,73 @@ _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def record_auth_failure(event, user=None, detail=None):
-    """Record one failed attempt without disturbing the caller.
+	"""Record one failed attempt without disturbing the caller.
 
-    Committed on the spot, deliberately: `handle_errors` rolls the transaction
-    back before answering, and that rollback would erase the row a line after it
-    was decided. Frappe's own `LoginManager.fail` commits for the same reason.
+	Committed on the spot, deliberately: `handle_errors` rolls the transaction
+	back before answering, and that rollback would erase the row a line after it
+	was decided. Frappe's own `LoginManager.fail` commits for the same reason.
 
-    Only safe because every call site is an authentication decision taken before
-    the request has written anything of its own. Never call it after a business
-    write. It never raises — an audit failure must not turn a clean 401 into a
-    500.
-    """
-    try:
-        identity = _clean_identity(user)
-        row = frappe.get_doc(
-            {
-                "doctype": "Activity Log",
-                "user": identity,
-                "subject": _subject(event, identity, detail),
-                # "Login" even for setup and reauth failures: the Select is
-                # closed, and the controller fills `ip_address` only for that
-                # operation. The distinction lives in the event token.
-                "operation": "Login",
-                "status": "Failed",
-            }
-        ).insert(
-            ignore_permissions=True,
-            # a failed attempt against an address with no User row behind it is
-            # the common case here, not the exception
-            ignore_links=True,
-        )
-        _attribute(row.name, identity)
-        frappe.db.commit()
-    except Exception:
-        frappe.log_error(title="MSP auth audit failed", message=frappe.get_traceback())
+	Only safe because every call site is an authentication decision taken before
+	the request has written anything of its own. Never call it after a business
+	write. It never raises — an audit failure must not turn a clean 401 into a
+	500.
+	"""
+	try:
+		identity = _clean_identity(user)
+		row = frappe.get_doc(
+			{
+				"doctype": "Activity Log",
+				"user": identity,
+				"subject": _subject(event, identity, detail),
+				# "Login" even for setup and reauth failures: the Select is
+				# closed, and the controller fills `ip_address` only for that
+				# operation. The distinction lives in the event token.
+				"operation": "Login",
+				"status": "Failed",
+			}
+		).insert(
+			ignore_permissions=True,
+			# a failed attempt against an address with no User row behind it is
+			# the common case here, not the exception
+			ignore_links=True,
+		)
+		_attribute(row.name, identity)
+		frappe.db.commit()
+	except Exception:
+		frappe.log_error(title="MSP auth audit failed", message=frappe.get_traceback())
 
 
 def _attribute(row_name, identity):
-    """Point `owner` at the account that was tried, not at the anonymous caller.
+	"""Point `owner` at the account that was tried, not at the anonymous caller.
 
-    These endpoints are `allow_guest`, so the session user is Guest while the row
-    is written and `insert()` stamps `owner` from it. An address nobody owns
-    stays with Guest rather than inventing a link.
-    """
-    if not identity or identity == "Guest":
-        return
+	These endpoints are `allow_guest`, so the session user is Guest while the row
+	is written and `insert()` stamps `owner` from it. An address nobody owns
+	stays with Guest rather than inventing a link.
+	"""
+	if not identity or identity == "Guest":
+		return
 
-    if not frappe.db.exists("User", identity):
-        return
+	if not frappe.db.exists("User", identity):
+		return
 
-    frappe.db.set_value("Activity Log", row_name, "owner", identity, update_modified=False)
+	frappe.db.set_value("Activity Log", row_name, "owner", identity, update_modified=False)
 
 
 def _clean_identity(user):
-    identity = (user or "").strip() or getattr(frappe.session, "user", None) or "Guest"
-    return _CONTROL_CHARS.sub("", identity)[:MAX_IDENTITY_LEN]
+	identity = (user or "").strip() or getattr(frappe.session, "user", None) or "Guest"
+	return _CONTROL_CHARS.sub("", identity)[:MAX_IDENTITY_LEN]
 
 
 def _subject(event, identity, detail):
-    """One greppable line: the prefix finds every row, the token narrows it."""
-    parts = [f"{SUBJECT_PREFIX} {event}: identity={identity}"]
+	"""One greppable line: the prefix finds every row, the token narrows it."""
+	parts = [f"{SUBJECT_PREFIX} {event}: identity={identity}"]
 
-    cmd = frappe.form_dict.get("cmd") if frappe.form_dict else None
+	cmd = frappe.form_dict.get("cmd") if frappe.form_dict else None
 
-    if cmd:
-        parts.append(f"cmd={cmd}")
+	if cmd:
+		parts.append(f"cmd={cmd}")
 
-    if detail:
-        parts.append(f"— {detail}")
+	if detail:
+		parts.append(f"— {detail}")
 
-    return " ".join(parts)
+	return " ".join(parts)

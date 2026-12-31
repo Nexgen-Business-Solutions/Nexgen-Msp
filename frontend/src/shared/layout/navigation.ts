@@ -62,6 +62,7 @@ export const PORTAL_NAV: NavItem[] = [
   { id: 'portal-users', label: 'Users', icon: Users, path: '/msp/users' },
   { id: 'portal-devices', label: 'Devices', icon: Laptop, path: '/msp/devices' },
   { id: 'portal-services', label: 'Services', icon: Layers, path: '/msp/services' },
+  { id: 'portal-profile', label: 'Company profile', icon: Building2, path: '/msp/customer-profiles' },
   { id: 'portal-invoices', label: 'Invoices', icon: Receipt, path: '/msp/invoices', needsInvoices: true },
 ];
 
@@ -90,7 +91,7 @@ export const isAdmin = (roles: string[] = []) => roles.some((role) => ADMIN_ROLE
 
 export type NavSection = { id: string; label: string | null; items: NavItem[] };
 
-const OPERATIONS = INTERNAL_NAV.slice(1);
+const OPERATIONS = [...INTERNAL_NAV.slice(1), { id: 'customer-profiles', label: 'Customer profiles', icon: Building2, path: '/msp/customer-profiles' }];
 
 const COMMERCIAL: NavItem[] = [
   { id: 'services', label: 'Services', icon: Package, path: '/msp/services' },

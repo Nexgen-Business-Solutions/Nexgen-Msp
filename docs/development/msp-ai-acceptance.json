@@ -1,0 +1,4494 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-30",
+  "branch": "msp-ai",
+  "audited_baseline": "3dd2e89af419184168f556bb2673b8253c1602ac",
+  "source_plan": "Nexgen_MSP_Development_Plan_2026-12-30.json",
+  "status_semantics": "Implemented, automated verification, real environment acceptance and business acceptance are separate. No issue/board status was changed.",
+  "counts": {
+    "audit_entries": 44,
+    "acceptance_journeys": 44,
+    "audited_issues": 44
+  },
+  "roadmap_phases": [
+    {
+      "number": 1,
+      "title": "Foundation",
+      "existing_issues": [
+        3,
+        7,
+        10,
+        11,
+        12,
+        13,
+        17,
+        18,
+        32
+      ],
+      "depends_on_phases": [],
+      "delivery_packages": [
+        "D1"
+      ]
+    },
+    {
+      "number": 2,
+      "title": "MSP Master Data",
+      "existing_issues": [
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        22,
+        27,
+        35,
+        52
+      ],
+      "depends_on_phases": [
+        1
+      ],
+      "delivery_packages": [
+        "D4"
+      ]
+    },
+    {
+      "number": 3,
+      "title": "Services & Contracts",
+      "existing_issues": [
+        25,
+        33,
+        36,
+        39,
+        51
+      ],
+      "depends_on_phases": [
+        1,
+        2
+      ],
+      "delivery_packages": [
+        "D2",
+        "D3",
+        "D4"
+      ]
+    },
+    {
+      "number": 4,
+      "title": "Service Operations",
+      "existing_issues": [
+        17,
+        18,
+        26,
+        27,
+        28,
+        35,
+        36,
+        38,
+        39,
+        47,
+        51,
+        52,
+        53
+      ],
+      "depends_on_phases": [
+        1,
+        2,
+        3
+      ],
+      "delivery_packages": [
+        "D3"
+      ]
+    },
+    {
+      "number": 5,
+      "title": "SLA & Automation",
+      "existing_issues": [
+        21,
+        23,
+        40,
+        47,
+        48,
+        53
+      ],
+      "depends_on_phases": [
+        1,
+        4
+      ],
+      "delivery_packages": [
+        "D5"
+      ]
+    },
+    {
+      "number": 6,
+      "title": "Billing",
+      "existing_issues": [
+        15,
+        16,
+        19,
+        20,
+        21,
+        23,
+        29,
+        30,
+        31,
+        33,
+        34,
+        39
+      ],
+      "depends_on_phases": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "delivery_packages": [
+        "D2",
+        "D5"
+      ]
+    },
+    {
+      "number": 7,
+      "title": "Intelligence",
+      "existing_issues": [
+        38,
+        48,
+        49,
+        52
+      ],
+      "depends_on_phases": [
+        1,
+        2,
+        3,
+        4,
+        6
+      ],
+      "delivery_packages": [
+        "D0",
+        "D4"
+      ]
+    },
+    {
+      "number": 8,
+      "title": "Integrations & Production",
+      "existing_issues": [
+        2,
+        3,
+        32,
+        37,
+        48,
+        49,
+        50
+      ],
+      "depends_on_phases": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "delivery_packages": [
+        "D0",
+        "D6",
+        "D7"
+      ]
+    }
+  ],
+  "delivery_packages": [
+    {
+      "id": "D0",
+      "title": "Release baseline, test environment and observability",
+      "priority": "P1",
+      "depends_on": [],
+      "findings": [
+        "BL-01",
+        "BL-02",
+        "REL-01",
+        "REL-02",
+        "SEC-06",
+        "SEC-08"
+      ],
+      "existing_issues": [
+        2,
+        3,
+        48,
+        49,
+        50
+      ],
+      "scope": [
+        "Record exact live and candidate Git SHA, asset build and migration revision.",
+        "Repair supported Frappe/ERPNext CI and protect the actual delivery branches.",
+        "Create repeatable sanitized staging fixtures, sink email and rollback/migration checks.",
+        "Remove generated test authentication material from tracked outputs and rotate only if reused."
+      ],
+      "out_of_scope": [
+        "No production migration or account changes merely to investigate.",
+        "No assumption that deploy-main is the live version."
+      ],
+      "acceptance": [
+        "One named candidate commit installs, builds and migrates reproducibly in staging.",
+        "Actual release branches require passing checks and independent review.",
+        "The application exposes sufficient build/schema information to identify the running release.",
+        "Old-schema readiness failures are sanitized and block incomplete deployment."
+      ],
+      "task_ids": [
+        "J-A01",
+        "J-X03",
+        "J-U03"
+      ],
+      "exit_gate": "G0: reproducible candidate and safe acceptance environment.",
+      "implementation_status": "Source implementation complete with explicit remaining acceptance gates"
+    },
+    {
+      "id": "D1",
+      "title": "Consistent access, account lifecycle and customer boundaries",
+      "priority": "P1",
+      "depends_on": [
+        "D0"
+      ],
+      "findings": [
+        "SEC-01",
+        "SEC-02",
+        "SEC-03",
+        "SEC-04",
+        "SEC-05",
+        "SEC-09",
+        "RISK-SEC-01",
+        "RISK-SEC-02"
+      ],
+      "existing_issues": [
+        3,
+        7,
+        10,
+        11,
+        12,
+        13,
+        17,
+        18,
+        32
+      ],
+      "scope": [
+        "Align runtime access, provisioning, editor and migration behavior with the latest owner policy.",
+        "Keep customer revocation durable and preserve unrelated ERP Desk rights.",
+        "Apply scope checks to generic document paths and explicit write methods to mutations.",
+        "Make multi-customer authority edits explicit; validate integration and import-file concerns in staging.",
+        "Verify fresh sign-in, required two-factor setup/challenge, account security controls, sign-out and password/session recovery as explicit user tasks."
+      ],
+      "out_of_scope": [
+        "Do not silently broaden customer or staff grants.",
+        "Do not reintroduce the declined create-person-in-decision-matrix feature."
+      ],
+      "acceptance": [
+        "Every role/authority variant has matching visible actions and backend permission results.",
+        "Revoked access stays revoked after read/reconciliation/migrate/restart.",
+        "Customer A/B negative cases pass for each tenant DocType and generic route.",
+        "Valid mixed staff/customer accounts keep their intended staff scope and independent Desk eligibility.",
+        "Fresh sign-in, two-factor and reset/session recovery cases in J-A01/J-A03 pass on staging for the intended account policies; an existing signed-in administrator walkthrough is not login coverage.",
+        "Manager and Operator decision-only, submit-plus-decision, department and effective-date authority cases in J-R08 match the backend and visible decisions."
+      ],
+      "task_ids": [
+        "J-A01",
+        "J-A02",
+        "J-A03",
+        "J-C04",
+        "J-X01",
+        "J-X02",
+        "J-R08"
+      ],
+      "exit_gate": "G1: role and tenant boundary matrix passes on the candidate.",
+      "implementation_status": "Source implementation complete with explicit remaining acceptance gates"
+    },
+    {
+      "id": "D2",
+      "title": "Billing correctness and truthful accounting outcomes",
+      "priority": "P1",
+      "depends_on": [
+        "D0"
+      ],
+      "findings": [
+        "B01",
+        "B02",
+        "B03",
+        "B04",
+        "B05",
+        "B07",
+        "B09",
+        "B10"
+      ],
+      "existing_issues": [
+        15,
+        16,
+        19,
+        20,
+        21,
+        29,
+        30,
+        33,
+        39,
+        51,
+        31,
+        34
+      ],
+      "scope": [
+        "Fix grouping/notification behavior after invoice posting.",
+        "Make cumulative billing and credit precision reconcile to original coverage.",
+        "Give split-rate edits stable row identity and preserve intended accounting/tax attributes.",
+        "Prove safe duplicate/concurrent creation and accurate posted-versus-email state.",
+        "Decide and document supported payment-term preservation.",
+        "Own acceptance of existing invoice status, draft/cancelled PDF labels, price/discount columns and role-aware invoice visibility; do not invent a defect where the journey remains unexecuted."
+      ],
+      "out_of_scope": [
+        "Issue20 remains not_planned; configurable posting-date/issue-date feature is not silently added.",
+        "No changes to agreed commercial rounding policy without owner acceptance."
+      ],
+      "acceptance": [
+        "One full run and multiple partitions over the same unchanged coverage reconcile to the same agreed entitlement.",
+        "The selected split segment retains its intended discount after validation and posting.",
+        "Full/partial credits reconcile quantity, money, tax and account dimensions without excess return.",
+        "One billing run creates one Sales Order / Sales Invoice pair under controlled concurrency; email failure cannot masquerade as unposted accounting.",
+        "Automatic post-run notification goes only to the designated valid accounting contact under the agreed policy; a missing contact or portal-only selection cannot bypass it. Manual authorized To/CC behavior is tested separately in D5.",
+        "The invoice status/PDF journey J-B04 passes for draft, submitted, cancelled and credit documents, with Operator denial and permitted Manager visibility."
+      ],
+      "task_ids": [
+        "J-C03",
+        "J-S02",
+        "J-R04",
+        "J-B01",
+        "J-B02",
+        "J-B03",
+        "J-B06",
+        "J-B04"
+      ],
+      "exit_gate": "G2: agreed financial scenarios reconcile end to end in ERPNext staging.",
+      "implementation_status": "Source implementation complete with explicit remaining acceptance gates"
+    },
+    {
+      "id": "D3",
+      "title": "Complete request journeys and lifecycle explanations",
+      "priority": "P2",
+      "depends_on": [
+        "D1",
+        "D6"
+      ],
+      "findings": [
+        "B06",
+        "B11",
+        "B12",
+        "UI-05",
+        "UI-06",
+        "OPS-01",
+        "UI-07"
+      ],
+      "existing_issues": [
+        26,
+        27,
+        28,
+        35,
+        36,
+        38,
+        39,
+        51,
+        52
+      ],
+      "scope": [
+        "Preserve service context when entering the request builder.",
+        "Explain eligible targets/exclusions before an action is chosen.",
+        "Keep request dates visible and status consistent with dated lifecycle.",
+        "Make partial fulfilment, failures and remaining ownership explicit.",
+        "Validate draft persistence, approval, execution and recovery as connected tasks.",
+        "Protect dirty request navigation with explicit Save and leave / Discard and leave / Stay handling; keep existing manual drafts and failed-save recovery.",
+        "Own acceptance of the supported invoice-dispute journey J-B07, retaining invoice context and staff/customer follow-up; no new dispute defect is assumed."
+      ],
+      "out_of_scope": [
+        "Do not change target eligibility to make counts look simpler.",
+        "Do not treat whole-request rejection as rollback of already completed work."
+      ],
+      "acceptance": [
+        "The exact 24-person/22-device scenario names both no-device exclusions and other real reasons at selection time.",
+        "Draft save/leave/find/reopen/reload preserves one identity and all intended inputs.",
+        "Late processing respects the requested effective date or shows an authorized explained deviation.",
+        "Future resume remains suspended until effective; every partial closure explains completed and unfinished actions.",
+        "Leaving a populated unsaved request by its Back action, sidebar or supported browser-leave path requires an intentional outcome; Stay preserves all selections/actions/notes and failed save does not navigate away.",
+        "A supported invoice-dispute journey retains the invoice reference through its request/status/history and returns to the original invoice context."
+      ],
+      "task_ids": [
+        "J-S03",
+        "J-R01",
+        "J-R02",
+        "J-R03",
+        "J-R04",
+        "J-R05",
+        "J-R06",
+        "J-R07",
+        "J-R08",
+        "J-R09",
+        "J-R10",
+        "J-B07"
+      ],
+      "exit_gate": "G3: requester → approver → technician → requester circuit completes with reliable recovery.",
+      "implementation_status": "Source implementation complete with explicit remaining acceptance gates"
+    },
+    {
+      "id": "D4",
+      "title": "Customer and asset workspace completion",
+      "priority": "P2",
+      "depends_on": [
+        "D1",
+        "D6"
+      ],
+      "findings": [
+        "BL-03",
+        "BL-04",
+        "UI-08",
+        "UI-09"
+      ],
+      "existing_issues": [
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        18,
+        22,
+        25,
+        27,
+        33,
+        52
+      ],
+      "scope": [
+        "Provide permitted customer profile/read-only screens without exposing commercial controls.",
+        "Fix customer-list/count refresh after creation.",
+        "Verify people/device/service navigation, identity, current versus historic holdings and lifecycle results.",
+        "Preserve authorized originating list filters/search/pagination when returning from user/device details.",
+        "Present a coherent free-of-charge customer state without contradictory missing-rate blockers or false no-contract wording."
+      ],
+      "out_of_scope": [
+        "No replacement of the customer master or duplicate customer forms.",
+        "No cosmetic redesign that postpones required task completion."
+      ],
+      "acceptance": [
+        "Admin creates and immediately finds a customer without manual refresh.",
+        "Manager can edit only approved own-company profile fields; Technician can reach required read-only data.",
+        "User/device views agree after transfer/replacement and show current versus historical service state clearly.",
+        "Users customer/search and Devices customer filters survive an in-page detail/back round trip; direct detail entry has a safe default fallback.",
+        "A free-of-charge customer with an active contract shows truthful contract facts and a non-applicable billing-readiness state. Missing rates do not masquerade as a billing defect; the real billing exemption guard remains."
+      ],
+      "task_ids": [
+        "J-C01",
+        "J-C02",
+        "J-C05",
+        "J-C06",
+        "J-D01",
+        "J-D02",
+        "J-D03",
+        "J-S01",
+        "J-S02"
+      ],
+      "exit_gate": "G4: normal customer and asset maintenance passes by role.",
+      "implementation_status": "Source implementation complete with explicit remaining acceptance gates"
+    },
+    {
+      "id": "D5",
+      "title": "Communication audiences, invoice composer and delivery recovery",
+      "priority": "P2",
+      "depends_on": [
+        "D1",
+        "D2",
+        "D6"
+      ],
+      "findings": [
+        "B08",
+        "SEC-07"
+      ],
+      "existing_issues": [
+        21,
+        23,
+        40,
+        47,
+        53
+      ],
+      "scope": [
+        "Separate automatic designated-accountant policy from explicitly authorized manual invoice sends.",
+        "Complete editable/reviewable To/CC and message/PDF context at invoice level.",
+        "Enforce company-only mentions while preserving ordinary request-team notifications.",
+        "Prove actual queued/sent/failed/retry and reminder behavior with captured email."
+      ],
+      "out_of_scope": [
+        "No new mail transport; reuse the existing Frappe queue.",
+        "No real customer email sends during acceptance testing."
+      ],
+      "acceptance": [
+        "A historical invoice can be sent to a reviewed valid explicit recipient without changing accounting or saved billing contacts.",
+        "Unlinked technicians and other-company names are excluded from company-only mentions.",
+        "Each eligible recipient receives one intended comment/email event; retries and revocation do not leak or duplicate it.",
+        "Reminder configuration persists and accurately stops/schedules delivery under controlled clock tests."
+      ],
+      "task_ids": [
+        "J-M01",
+        "J-B05",
+        "J-N01",
+        "J-N02",
+        "J-N03"
+      ],
+      "exit_gate": "G5: recipients, content, accounting independence and recovery verified end to end.",
+      "implementation_status": "Source implementation complete with explicit remaining acceptance gates"
+    },
+    {
+      "id": "D6",
+      "title": "Shared interaction, accessibility and responsive behavior",
+      "priority": "P2",
+      "depends_on": [
+        "D0"
+      ],
+      "findings": [
+        "UI-01",
+        "UI-02",
+        "UI-03",
+        "UI-04",
+        "UI-10",
+        "UI-11",
+        "UI-12"
+      ],
+      "existing_issues": [
+        9,
+        26,
+        37
+      ],
+      "scope": [
+        "Fix topmost-layer Escape, dialog naming/focus and keyboard selectors once at shared-component level.",
+        "Retain dirty form data or require an explicit intentional dismissal.",
+        "Complete business-text protection across active surfaces.",
+        "Resolve any verified responsive/task-layout failures from this follow-up.",
+        "Give narrow toolbar icons persistent accessible names, date-range inputs distinct associated From/To labels, and dynamic list state changes suitable announcements.",
+        "Provide a consistent shared list/detail return-context contract for D4 and dirty-navigation contract for D3."
+      ],
+      "out_of_scope": [
+        "No broad visual rebrand without demonstrated task value.",
+        "Do not globally disable translation of instructional UI.",
+        "CSS/DOM evidence does not establish a real mobile layout pass; narrow viewport browser rendering remains an explicit acceptance gate."
+      ],
+      "acceptance": [
+        "Keyboard users can complete the representative request/customer form without leaving active overlays or losing work.",
+        "Mobile/tablet/desktop controls, errors and primary actions remain visible and reachable.",
+        "Actual browser translation preserves business names/identifiers while instructions translate.",
+        "Filters/Refresh retain meaningful accessible names at every responsive breakpoint.",
+        "Activity From/To controls have distinct programmatic labels; opening their dialog moves focus correctly.",
+        "Loading, error and refreshed-result messages are announced without duplicating or overwhelming updates; validate with an actual supported screen reader before certification."
+      ],
+      "task_ids": [
+        "J-U01",
+        "J-U02",
+        "J-U03",
+        "J-U04",
+        "J-U05"
+      ],
+      "exit_gate": "G6: shared interaction contract passes on actual rendered UI.",
+      "implementation_status": "Source implementation complete with explicit remaining acceptance gates"
+    },
+    {
+      "id": "D7",
+      "title": "Independent acceptance, backlog reconciliation and controlled release",
+      "priority": "P2",
+      "depends_on": [
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
+        "D6"
+      ],
+      "findings": [
+        "BL-05",
+        "BL-06"
+      ],
+      "existing_issues": [
+        2,
+        3,
+        4
+      ],
+      "scope": [
+        "Map each correction to existing issues or one focused new issue without duplicate implementation.",
+        "Record requirement, tested commit, execution evidence, deployed build and business acceptance.",
+        "Distinguish not planned, code complete, staging verified, deployed and accepted.",
+        "Reconcile stale PR24 and map current work to the existing eight-phase roadmap."
+      ],
+      "out_of_scope": [
+        "Do not bulk-close issues from code presence or unit-test count alone.",
+        "Do not estimate unmeasured person-days or promise a release date before staging scope is known."
+      ],
+      "acceptance": [
+        "Every applicable core journey has pass/fail/blocked plus evidence/environment/role and expected data result.",
+        "No unresolved P1 finding or unvalidated P1 financial creation race is concealed by an overall green label.",
+        "Existing fixes retain regression evidence, and live smoke checks identify the exact released build."
+      ],
+      "task_ids": [
+        "J-A01",
+        "J-A02",
+        "J-A03",
+        "J-C01",
+        "J-C02",
+        "J-C03",
+        "J-C04",
+        "J-C05",
+        "J-C06",
+        "J-D01",
+        "J-D02",
+        "J-D03",
+        "J-S01",
+        "J-S02",
+        "J-S03",
+        "J-R01",
+        "J-R02",
+        "J-R03",
+        "J-R04",
+        "J-R05",
+        "J-R06",
+        "J-R07",
+        "J-R08",
+        "J-R09",
+        "J-R10",
+        "J-M01",
+        "J-B01",
+        "J-B02",
+        "J-B03",
+        "J-B04",
+        "J-B05",
+        "J-B06",
+        "J-B07",
+        "J-N01",
+        "J-N02",
+        "J-N03",
+        "J-X01",
+        "J-X02",
+        "J-X03",
+        "J-U01",
+        "J-U02",
+        "J-U03",
+        "J-U04",
+        "J-U05"
+      ],
+      "exit_gate": "G7: accepted candidate with transparent remaining limitations and rollback readiness.",
+      "implementation_status": "Evidence/roadmap/release procedure prepared; acceptance and repository administration pending"
+    }
+  ],
+  "findings": [
+    {
+      "id": "B01",
+      "title": "Invoice posting commits, then its notification crashes on a changed grouping key",
+      "priority": "P1",
+      "classification": "confirmed defect; isolated execution reproduced",
+      "delivery_packages": [
+        "D2"
+      ],
+      "related_issues": [
+        21,
+        23,
+        33
+      ],
+      "journeys": [
+        "J-B03",
+        "J-U03"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B02",
+      "title": "Separate billing passes round the same month independently and can overcharge",
+      "priority": "P1",
+      "classification": "confirmed arithmetic defect; isolated execution reproduced",
+      "delivery_packages": [
+        "D2"
+      ],
+      "related_issues": [
+        15,
+        33
+      ],
+      "journeys": [
+        "J-C03",
+        "J-S02",
+        "J-B01",
+        "J-B02"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "BL-01",
+      "title": "The merged refactor had no recorded independent PR review and was merged before failing checks finished",
+      "priority": "P1",
+      "classification": "Confirmed GitHub evidence",
+      "delivery_packages": [
+        "D0"
+      ],
+      "related_issues": [],
+      "journeys": [],
+      "branch_state": "Independent reviews completed and actionable findings corrected; formal PR approval remains a release gate",
+      "accepted": false
+    },
+    {
+      "id": "BL-02",
+      "title": "Latest available CI failed during app installation; automated tests never ran",
+      "priority": "P1",
+      "classification": "Confirmed job logs and steps",
+      "delivery_packages": [
+        "D0"
+      ],
+      "related_issues": [
+        3
+      ],
+      "journeys": [],
+      "branch_state": "Supported isolated CI installs ERPNext before MSP and supplies fixtures; final full CI acceptance pending",
+      "accepted": false
+    },
+    {
+      "id": "REL-01",
+      "title": "Active development and deployment branches are outside the retrieved branch rules and push-test trigger",
+      "priority": "P1",
+      "classification": "Confirmed branch metadata, ruleset patterns and workflow source",
+      "delivery_packages": [
+        "D0"
+      ],
+      "related_issues": [
+        3
+      ],
+      "journeys": [],
+      "branch_state": "CI triggers/checks implemented; proposed branch-protection payload prepared; GitHub administration setting remains unapplied",
+      "accepted": false
+    },
+    {
+      "id": "SEC-01",
+      "title": "Legacy state-changing API methods still accept GET, outside Frappe CSRF enforcement",
+      "priority": "P1",
+      "classification": "Confirmed source configuration and official framework behavior; no live exploitation performed",
+      "delivery_packages": [
+        "D1"
+      ],
+      "related_issues": [
+        3,
+        7,
+        10,
+        11,
+        12,
+        13,
+        32
+      ],
+      "journeys": [],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "SEC-02",
+      "title": "Customer Site and Department bypass the application’s generic-document scope guard",
+      "priority": "P1",
+      "classification": "Confirmed source permission gap; framework-backed exposure inference; database-backed/live test still required",
+      "delivery_packages": [
+        "D1"
+      ],
+      "related_issues": [
+        3,
+        7,
+        13,
+        32
+      ],
+      "journeys": [
+        "J-A02"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "SEC-03",
+      "title": "Every migration can remove legitimate ERPNext Desk access from mixed-role users",
+      "priority": "P1",
+      "classification": "Confirmed by executing the actual function with an in-memory database recorder",
+      "delivery_packages": [
+        "D1"
+      ],
+      "related_issues": [
+        3,
+        32
+      ],
+      "journeys": [
+        "J-A01",
+        "J-X01"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "SEC-04",
+      "title": "Reconciliation silently restores revoked customer permissions",
+      "priority": "P1",
+      "classification": "Confirmed actual reconciliation function behavior with synthetic in-memory membership state",
+      "delivery_packages": [
+        "D1"
+      ],
+      "related_issues": [
+        3,
+        7,
+        13,
+        17,
+        32
+      ],
+      "journeys": [
+        "J-X01"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B03",
+      "title": "Discounting a split-rate row changes the first row, and revalidation changes the scope again",
+      "priority": "P2",
+      "classification": "confirmed defect; isolated setter execution plus source trace",
+      "delivery_packages": [
+        "D2"
+      ],
+      "related_issues": [
+        15,
+        33
+      ],
+      "journeys": [
+        "J-C03",
+        "J-S02",
+        "J-B02"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B04",
+      "title": "Remaining credit entitlement is rounded more coarsely than the original charge",
+      "priority": "P2",
+      "classification": "confirmed defect; isolated execution reproduced",
+      "delivery_packages": [
+        "D2"
+      ],
+      "related_issues": [
+        19,
+        29,
+        33
+      ],
+      "journeys": [
+        "J-B01",
+        "J-B06"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B06",
+      "title": "A future resume marks a currently suspended service as Active immediately",
+      "priority": "P2",
+      "classification": "confirmed defect; isolated status resolver execution reproduced",
+      "delivery_packages": [
+        "D3"
+      ],
+      "related_issues": [
+        33,
+        36,
+        39
+      ],
+      "journeys": [
+        "J-D02",
+        "J-S02",
+        "J-R03",
+        "J-R04",
+        "J-R09"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B07",
+      "title": "Post-run notification can bypass the designated-accountant rule by selecting only another portal user",
+      "priority": "P2",
+      "classification": "confirmed requirements mismatch; isolated execution reproduced",
+      "delivery_packages": [
+        "D2"
+      ],
+      "related_issues": [
+        21
+      ],
+      "journeys": [
+        "J-B03",
+        "J-B05",
+        "J-N01"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B08",
+      "title": "Manual invoice email is marked complete but lacks requested editable To/CC and message review",
+      "priority": "P2",
+      "classification": "confirmed missing acceptance behavior; isolated recipient rejection reproduced",
+      "delivery_packages": [
+        "D5"
+      ],
+      "related_issues": [
+        23
+      ],
+      "journeys": [
+        "J-B05"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B09",
+      "title": "Credit construction drops original income accounts and fixed-tax amounts",
+      "priority": "P2",
+      "classification": "confirmed accounting adapter omissions; resulting ledger/tax effect requires ERPNext integration test",
+      "delivery_packages": [
+        "D2"
+      ],
+      "related_issues": [
+        19,
+        30,
+        33
+      ],
+      "journeys": [
+        "J-B06"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B12",
+      "title": "Service-action exclusion explanations no longer satisfy the closed bulk-request issue",
+      "priority": "P2",
+      "classification": "confirmed source/test mismatch with recorded acceptance; product decision may clarify changed intent",
+      "delivery_packages": [
+        "D3"
+      ],
+      "related_issues": [
+        28
+      ],
+      "journeys": [
+        "J-D01",
+        "J-R02",
+        "J-R03"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "BL-03",
+      "title": "Customer Manager profile editing and Technician customer read-only view have no accessible screen",
+      "priority": "P2",
+      "classification": "Confirmed in both reviewed branch source trees",
+      "delivery_packages": [
+        "D4"
+      ],
+      "related_issues": [
+        4,
+        6,
+        11,
+        12
+      ],
+      "journeys": [
+        "J-A03",
+        "J-C02"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "BL-04",
+      "title": "Creating a customer invalidates a different cache from the visible customer register",
+      "priority": "P2",
+      "classification": "Confirmed source mismatch; live reproduction pending",
+      "delivery_packages": [
+        "D4"
+      ],
+      "related_issues": [
+        5,
+        9
+      ],
+      "journeys": [
+        "J-C01"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "BL-05",
+      "title": "Closed issue metadata does not reliably demonstrate accepted delivery",
+      "priority": "P2",
+      "classification": "Confirmed current metadata",
+      "delivery_packages": [
+        "D7"
+      ],
+      "related_issues": [],
+      "journeys": [],
+      "branch_state": "Issue and journey evidence ledger implemented; no historical Done item is automatically accepted",
+      "accepted": false
+    },
+    {
+      "id": "REL-02",
+      "title": "The running portal cannot be tied to a verified repository commit from the available evidence",
+      "priority": "P2",
+      "classification": "Confirmed traceability gap; deployment provenance remains unknown",
+      "delivery_packages": [
+        "D0"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-X03"
+      ],
+      "branch_state": "Build/schema/artifact identity implemented and verified in CI; running production revision remains unidentified until authorized deployment inspection",
+      "accepted": false
+    },
+    {
+      "id": "SEC-05",
+      "title": "Account editing still rejects mixed staff/customer roles that runtime access explicitly supports",
+      "priority": "P2",
+      "classification": "Confirmed code behavior and mismatch with the latest stated policy; preferred provisioning UX needs product decision",
+      "delivery_packages": [
+        "D1"
+      ],
+      "related_issues": [
+        32
+      ],
+      "journeys": [
+        "J-A01",
+        "J-X01"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "SEC-06",
+      "title": "Generated local test password, MFA secrets and browser states are tracked in Git",
+      "priority": "P2",
+      "classification": "Confirmed tracked-file metadata; no production reuse or compromise established",
+      "delivery_packages": [
+        "D0"
+      ],
+      "related_issues": [],
+      "journeys": [],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "SEC-07",
+      "title": "Company-only mention picker explicitly includes unlinked global technicians",
+      "priority": "P2",
+      "classification": "Confirmed actual eligibility function and explicit requirement mismatch; the live audit observed technicians in live picker, membership not independently verified live",
+      "delivery_packages": [
+        "D5"
+      ],
+      "related_issues": [
+        47,
+        53
+      ],
+      "journeys": [
+        "J-M01"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "SEC-08",
+      "title": "Unchanged package version hides schema drift and returns raw database errors",
+      "priority": "P2",
+      "classification": "Confirmed actual schema helper and error wrapper behavior with a synthetic database exception",
+      "delivery_packages": [
+        "D0"
+      ],
+      "related_issues": [
+        40,
+        48,
+        49,
+        50
+      ],
+      "journeys": [
+        "J-N02",
+        "J-N03",
+        "J-X03",
+        "J-U03"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "SEC-09",
+      "title": "Multi-customer decision rights are reduced to the first customer on the account screen",
+      "priority": "P2",
+      "classification": "Confirmed by actual per-account read/write functions with two synthetic customer matrices",
+      "delivery_packages": [
+        "D1"
+      ],
+      "related_issues": [
+        17,
+        18,
+        32
+      ],
+      "journeys": [
+        "J-C04",
+        "J-R06",
+        "J-X01"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-01",
+      "title": "Escape closes both the open picker and its editing modal, discarding unsaved input",
+      "priority": "P2",
+      "classification": "Reproduced with actual Modal and Select in JSDOM; CustomerModal reset path verified in source",
+      "delivery_packages": [
+        "D6"
+      ],
+      "related_issues": [
+        9
+      ],
+      "journeys": [
+        "J-C01",
+        "J-C06",
+        "J-D02",
+        "J-D03",
+        "J-R01",
+        "J-R05",
+        "J-U01",
+        "J-U02",
+        "J-U03"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-02",
+      "title": "Shared modal opens without an accessible name or focus management",
+      "priority": "P2",
+      "classification": "Accessible name and focus behavior reproduced in JSDOM; missing focus trap confirmed in source",
+      "delivery_packages": [
+        "D6"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-C06",
+        "J-R01",
+        "J-X03",
+        "J-U01",
+        "J-U02"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-03",
+      "title": "Custom Select does not provide keyboard option navigation or expose expanded popup state",
+      "priority": "P2",
+      "classification": "Source verified and ArrowDown behavior reproduced in JSDOM",
+      "delivery_packages": [
+        "D6"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-U01",
+        "J-U02"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-04",
+      "title": "Closed translation issue #37 has unprotected business names and identifiers remaining",
+      "priority": "P2",
+      "classification": "Source protection gaps confirmed; Chrome/Edge translation behavior still requires browser validation",
+      "delivery_packages": [
+        "D6"
+      ],
+      "related_issues": [
+        37
+      ],
+      "journeys": [
+        "J-U04"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-05",
+      "title": "Six-column limit silently removes Submitted On and Age from the default request listing",
+      "priority": "P2",
+      "classification": "Reproduced by executing actual defaultChoice; corroborated by the live audit’s live read-only UI observation",
+      "delivery_packages": [
+        "D3"
+      ],
+      "related_issues": [
+        38
+      ],
+      "journeys": [
+        "J-R07",
+        "J-U05"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-06",
+      "title": "Service-specific Request change action opens a blank request and drops the selected service",
+      "priority": "P2",
+      "classification": "Confirmed producer/consumer route mismatch in source; runtime journey pending",
+      "delivery_packages": [
+        "D3"
+      ],
+      "related_issues": [
+        36
+      ],
+      "journeys": [
+        "J-S03"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B11",
+      "title": "One current request device picker still uses an ambiguous dash for a missing serial number",
+      "priority": "P3",
+      "classification": "confirmed narrow UI acceptance gap from source",
+      "delivery_packages": [
+        "D3"
+      ],
+      "related_issues": [
+        27
+      ],
+      "journeys": [
+        "J-D01",
+        "J-R03"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "BL-06",
+      "title": "Eight-phase roadmap is described but only two phase epics are attached in the repository hierarchy",
+      "priority": "P3",
+      "classification": "Confirmed repository issue hierarchy; Project32 draft cards not independently read",
+      "delivery_packages": [
+        "D7"
+      ],
+      "related_issues": [
+        2
+      ],
+      "journeys": [],
+      "branch_state": "All 44 issues mapped to the eight roadmap phases; missing native phase epics/project updates remain unapplied",
+      "accepted": false
+    },
+    {
+      "id": "B05",
+      "title": "Posting replaces existing invoice payment terms and installment schedules",
+      "priority": "P2",
+      "classification": "confirmed behavior; contract-policy risk needing explicit supported-terms decision",
+      "delivery_packages": [
+        "D2"
+      ],
+      "related_issues": [
+        20,
+        30
+      ],
+      "journeys": [
+        "J-B03"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "B10",
+      "title": "Concurrent create-invoice requests lack a lock on the shared billing run",
+      "priority": "P1",
+      "classification": "code-supported concurrency risk; not reproduced with two database sessions",
+      "delivery_packages": [
+        "D2"
+      ],
+      "related_issues": [
+        15,
+        16,
+        33
+      ],
+      "journeys": [
+        "J-B03"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "RISK-SEC-01",
+      "title": "Global session-MFA hook may interfere with non-MSP ERP document API integrations",
+      "priority": "P2",
+      "classification": "Review required; code scope confirmed, production integration impact not established",
+      "delivery_packages": [
+        "D1"
+      ],
+      "related_issues": [],
+      "journeys": [],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "RISK-SEC-02",
+      "title": "Excel imports resolve a private File URL without an explicit File read-permission check",
+      "priority": "P2",
+      "classification": "Code concern confirmed; privileged caller policy and concrete unauthorized File access unverified",
+      "delivery_packages": [
+        "D1"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-X02"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "OPS-01",
+      "title": "A rejected request contains accepted work and a note that a service action could not be completed",
+      "priority": "P2",
+      "classification": "Live operational observation; root cause unverified",
+      "delivery_packages": [
+        "D3"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-R09",
+        "J-R10"
+      ],
+      "branch_state": "Partial-closure evidence, ownership and record-specific authorization implemented; original live service failure remains unreproduced",
+      "accepted": false
+    },
+    {
+      "id": "UI-07",
+      "title": "Leaving an unsaved request silently loses the work",
+      "priority": "P2",
+      "classification": "Observed UX finding",
+      "delivery_packages": [
+        "D3"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-R05",
+        "J-U05"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-08",
+      "title": "Back to users/devices discards the originating list filters and search",
+      "priority": "P2",
+      "classification": "Observed UX finding",
+      "delivery_packages": [
+        "D4"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-A02",
+        "J-C05",
+        "J-D01",
+        "J-U05"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-09",
+      "title": "Free-of-charge customer shows contradictory billing readiness, rate blockers and contract messaging",
+      "priority": "P2",
+      "classification": "Observed UX finding",
+      "delivery_packages": [
+        "D4"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-C02",
+        "J-C03",
+        "J-B01"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-10",
+      "title": "Filters and Refresh lose their text labels at narrow breakpoints without an alternative accessible name",
+      "priority": "P2",
+      "classification": "Observed UX finding",
+      "delivery_packages": [
+        "D6"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-U02"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-11",
+      "title": "Activity date-range inputs have no individual accessible labels",
+      "priority": "P2",
+      "classification": "Observed UX finding",
+      "delivery_packages": [
+        "D6"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-X03",
+        "J-U01"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    },
+    {
+      "id": "UI-12",
+      "title": "Shared list status changes lack announcement markup",
+      "priority": "P3",
+      "classification": "Observed UX finding",
+      "delivery_packages": [
+        "D6"
+      ],
+      "related_issues": [],
+      "journeys": [
+        "J-U03"
+      ],
+      "branch_state": "Source implementation complete; candidate environment and business acceptance remain separate",
+      "accepted": false
+    }
+  ],
+  "issues": [
+    {
+      "number": 2,
+      "title": "[Feature]: Nexgen MSP Product Roadmap",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/2",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "In progress (observed)",
+      "audit_disposition": "Planning incomplete",
+      "related_findings": [
+        "BL-06"
+      ],
+      "journeys": [],
+      "packages": [
+        "D0"
+      ],
+      "roadmap_phases": [
+        8
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 3,
+      "title": "[Epic]: Phase 1 — Platform Foundation & Security",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/3",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "In progress (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "SEC-01",
+        "SEC-02",
+        "SEC-03",
+        "SEC-04",
+        "REL-01",
+        "BL-02"
+      ],
+      "journeys": [],
+      "packages": [
+        "D0",
+        "D1"
+      ],
+      "roadmap_phases": [
+        1,
+        8
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 4,
+      "title": "[Epic]: Customer Management",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/4",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "In progress (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "BL-03"
+      ],
+      "journeys": [
+        "J-C02"
+      ],
+      "packages": [
+        "D4"
+      ],
+      "roadmap_phases": [
+        2
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 5,
+      "title": "[Feature]: Customer Creation & Administration",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/5",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "BL-04"
+      ],
+      "journeys": [
+        "J-C01"
+      ],
+      "packages": [
+        "D4"
+      ],
+      "roadmap_phases": [
+        2
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 6,
+      "title": "[Feature]: Customer Profile Management",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/6",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "BL-03"
+      ],
+      "journeys": [
+        "J-C02"
+      ],
+      "packages": [
+        "D4"
+      ],
+      "roadmap_phases": [
+        2
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 7,
+      "title": "[Feature]: Customer Access & Isolation",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/7",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "SEC-01",
+        "SEC-02",
+        "SEC-04"
+      ],
+      "journeys": [
+        "J-A02",
+        "J-A03",
+        "J-X01"
+      ],
+      "packages": [
+        "D1"
+      ],
+      "roadmap_phases": [
+        1
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 8,
+      "title": "[Task]: Implement Customer Creation Backend",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/8",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [],
+      "journeys": [
+        "J-C01"
+      ],
+      "packages": [
+        "D4"
+      ],
+      "roadmap_phases": [
+        2
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 9,
+      "title": "[Task]: Implement Add Customer Frontend",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/9",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "BL-04",
+        "UI-01"
+      ],
+      "journeys": [
+        "J-C01",
+        "J-U01"
+      ],
+      "packages": [
+        "D4",
+        "D6"
+      ],
+      "roadmap_phases": [
+        2
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 10,
+      "title": "[Task]: Enforce Customer Creation Permissions & Validation",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/10",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [
+        "SEC-01"
+      ],
+      "journeys": [
+        "J-C01"
+      ],
+      "packages": [
+        "D1",
+        "D4"
+      ],
+      "roadmap_phases": [
+        1,
+        2
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 11,
+      "title": "[Task]: Implement Customer Profile Role Permissions",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/11",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "SEC-01",
+        "BL-03"
+      ],
+      "journeys": [
+        "J-C02"
+      ],
+      "packages": [
+        "D1",
+        "D4"
+      ],
+      "roadmap_phases": [
+        1,
+        2
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 12,
+      "title": "[Task]: Restrict Customer Manager Editable Profile Fields",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/12",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "SEC-01",
+        "BL-03"
+      ],
+      "journeys": [
+        "J-C02"
+      ],
+      "packages": [
+        "D1",
+        "D4"
+      ],
+      "roadmap_phases": [
+        1,
+        2
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 13,
+      "title": "[Task]: Enforce Customer-Level Access & Role Alignment",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/13",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "SEC-02",
+        "SEC-04",
+        "SEC-01"
+      ],
+      "journeys": [
+        "J-A02",
+        "J-X01"
+      ],
+      "packages": [
+        "D1"
+      ],
+      "roadmap_phases": [
+        1
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 15,
+      "title": "[Bug]: MSP Billing — Last-Billed Checkpoint, Incremental Proration and Posting-Date Failure",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/15",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "B02",
+        "B03",
+        "B10"
+      ],
+      "journeys": [
+        "J-B01",
+        "J-B02",
+        "J-B03"
+      ],
+      "packages": [
+        "D2"
+      ],
+      "roadmap_phases": [
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 16,
+      "title": "[Bug]: MSP Invoice Creation Blocked — posting_date datetime.date Type Mismatch",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/16",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [
+        "B10"
+      ],
+      "journeys": [
+        "J-B03"
+      ],
+      "packages": [
+        "D2"
+      ],
+      "roadmap_phases": [
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 17,
+      "title": "[Bug]: Incorrect Decision-Maker Customer Association",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/17",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "SEC-04",
+        "SEC-09"
+      ],
+      "journeys": [
+        "J-C04",
+        "J-R06",
+        "J-X01"
+      ],
+      "packages": [
+        "D1",
+        "D3"
+      ],
+      "roadmap_phases": [
+        1,
+        4
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 18,
+      "title": "[Feature]: Add and Manage Decision-Makers from Customer Screen",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/18",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "SEC-09"
+      ],
+      "journeys": [
+        "J-C04",
+        "J-R06",
+        "J-X01"
+      ],
+      "packages": [
+        "D1",
+        "D3",
+        "D4"
+      ],
+      "roadmap_phases": [
+        1,
+        4
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 19,
+      "title": "[Bug]: No Credit Generated When an Advance-Billed Service Ends Before Quarter-End",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/19",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [
+        "B04",
+        "B09"
+      ],
+      "journeys": [
+        "J-B01",
+        "J-B06"
+      ],
+      "packages": [
+        "D2"
+      ],
+      "roadmap_phases": [
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 20,
+      "title": "[Feature]: Configurable Invoice Posting Date with Issue-Date-Based Payment Terms",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/20",
+      "audited_state": "closed",
+      "audited_reason": "not_planned",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Deferred / not planned",
+      "related_findings": [
+        "B05"
+      ],
+      "journeys": [],
+      "packages": [
+        "D2"
+      ],
+      "roadmap_phases": [
+        6
+      ],
+      "branch_acceptance": "Deferred; excluded posting-date feature remains unimplemented",
+      "accepted": false
+    },
+    {
+      "number": 21,
+      "title": "[Bug]: Invoice Notifications Sent to All Customer Portal Users Instead of Designated Accounting Contact",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/21",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "B01",
+        "B07"
+      ],
+      "journeys": [
+        "J-B03",
+        "J-B05",
+        "J-N01"
+      ],
+      "packages": [
+        "D2",
+        "D5"
+      ],
+      "roadmap_phases": [
+        5,
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 22,
+      "title": "[Bug]: MAC Address Field Does Not Enforce Parallels RAS-Compatible Format",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/22",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [],
+      "journeys": [
+        "J-D03"
+      ],
+      "packages": [
+        "D4"
+      ],
+      "roadmap_phases": [
+        2
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 23,
+      "title": "[Feature]: Send or Resend Existing Invoices by Email with CC — Nexgen Staff Only",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/23",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "B08",
+        "B01"
+      ],
+      "journeys": [
+        "J-B05"
+      ],
+      "packages": [
+        "D5"
+      ],
+      "roadmap_phases": [
+        5,
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 25,
+      "title": "[Bug]: Adding an existing Item to MSP falsely reports that the Item changed (1.0 vs 1)",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/25",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [],
+      "journeys": [
+        "J-S01"
+      ],
+      "packages": [
+        "D4"
+      ],
+      "roadmap_phases": [
+        3
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 26,
+      "title": "[Bug]: Save draft gives no clear confirmation and request cannot be found after leaving the form",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/26",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [],
+      "journeys": [
+        "J-C06",
+        "J-R05",
+        "J-U01",
+        "J-U03"
+      ],
+      "packages": [
+        "D0",
+        "D3",
+        "D4",
+        "D6"
+      ],
+      "roadmap_phases": [
+        4
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 27,
+      "title": "[Bug]: Device-related service requests do not display the device serial number",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/27",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "B11"
+      ],
+      "journeys": [
+        "J-D01",
+        "J-D02",
+        "J-R03"
+      ],
+      "packages": [
+        "D3",
+        "D4"
+      ],
+      "roadmap_phases": [
+        2,
+        4
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 28,
+      "title": "[Bug]: Bulk request shows 24 people but Datto applies to 22 devices without clearly explaining exclusions",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/28",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "B12"
+      ],
+      "journeys": [
+        "J-D01",
+        "J-R02",
+        "J-R03"
+      ],
+      "packages": [
+        "D3",
+        "D4"
+      ],
+      "roadmap_phases": [
+        4
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 29,
+      "title": "[Bug]: Invoiced credit note displays a positive total in billing history instead of a negative credit",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/29",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [
+        "B04"
+      ],
+      "journeys": [
+        "J-B01",
+        "J-B04",
+        "J-B06"
+      ],
+      "packages": [
+        "D2"
+      ],
+      "roadmap_phases": [
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 30,
+      "title": "[Bug]: Billing run remains Invoice Drafted after linked credit note is posted directly in ERPNext",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/30",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [
+        "B09",
+        "B05"
+      ],
+      "journeys": [
+        "J-B03",
+        "J-B04",
+        "J-B06"
+      ],
+      "packages": [
+        "D2"
+      ],
+      "roadmap_phases": [
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 31,
+      "title": "[Bug]: Branded invoice print hides item discounts and net unit prices — retain design and update item columns",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/31",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [],
+      "journeys": [
+        "J-B04"
+      ],
+      "packages": [
+        "D2"
+      ],
+      "roadmap_phases": [
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 32,
+      "title": "[Bug]: Restore deliberate MSP access and Desk icon; keep Desk login default and customer isolation",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/32",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "SEC-01",
+        "SEC-02",
+        "SEC-03",
+        "SEC-04",
+        "SEC-05",
+        "SEC-09"
+      ],
+      "journeys": [
+        "J-A01",
+        "J-A02",
+        "J-A03",
+        "J-C04",
+        "J-R06",
+        "J-X01"
+      ],
+      "packages": [
+        "D0",
+        "D1",
+        "D3"
+      ],
+      "roadmap_phases": [
+        1,
+        8
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 33,
+      "title": "[Feature] Customer-level services with fixed and quantity-based billing (no user/device)",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/33",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "B01",
+        "B02",
+        "B03",
+        "B04",
+        "B09",
+        "B06",
+        "B10"
+      ],
+      "journeys": [
+        "J-C03",
+        "J-S01",
+        "J-S02",
+        "J-B02",
+        "J-B03",
+        "J-B06"
+      ],
+      "packages": [
+        "D2",
+        "D4"
+      ],
+      "roadmap_phases": [
+        3,
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 34,
+      "title": "[Bug] Draft invoices print as final invoices in Nexgen MSP custom print format",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/34",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [],
+      "journeys": [
+        "J-B04"
+      ],
+      "packages": [
+        "D2"
+      ],
+      "roadmap_phases": [
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 35,
+      "title": "[Bug] New request: blank New User / Device dialog when no customer is selected",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/35",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [],
+      "journeys": [
+        "J-C06",
+        "J-R01"
+      ],
+      "packages": [
+        "D3",
+        "D4"
+      ],
+      "roadmap_phases": [
+        2,
+        4
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 36,
+      "title": "[Bug] Device-linked service shows only Add instead of Suspend / Remove in customer request",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/36",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "B06",
+        "UI-06"
+      ],
+      "journeys": [
+        "J-S03",
+        "J-R03"
+      ],
+      "packages": [
+        "D3"
+      ],
+      "roadmap_phases": [
+        3,
+        4
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 37,
+      "title": "[Bug] Browser auto-translation changes ERPNext item names in MSP portal",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/37",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "UI-04"
+      ],
+      "journeys": [
+        "J-U04"
+      ],
+      "packages": [
+        "D6"
+      ],
+      "roadmap_phases": [
+        8
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 38,
+      "title": "[Enhancement] Show request submission date and time on MSP Requests page",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/38",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "UI-05"
+      ],
+      "journeys": [
+        "J-R07",
+        "J-U05"
+      ],
+      "packages": [
+        "D3",
+        "D6"
+      ],
+      "roadmap_phases": [
+        4,
+        7
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 39,
+      "title": "[Bug][High] Customer cancellation/suspension effective date ignored during staff fulfillment, causing overbilling",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/39",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "B06"
+      ],
+      "journeys": [
+        "J-D02",
+        "J-D03",
+        "J-S02",
+        "J-R04",
+        "J-R08",
+        "J-R09"
+      ],
+      "packages": [
+        "D1",
+        "D2",
+        "D3",
+        "D4"
+      ],
+      "roadmap_phases": [
+        3,
+        4,
+        6
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 40,
+      "title": "[Feature] Centralized Email & Notification Management Center",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/40",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [
+        "SEC-08"
+      ],
+      "journeys": [
+        "J-N01",
+        "J-N02",
+        "J-N03"
+      ],
+      "packages": [
+        "D5"
+      ],
+      "roadmap_phases": [
+        5
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 47,
+      "title": "[Feature] Two-Way Comments on MSP Requests with Full-Content Email Notifications",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/47",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [
+        "SEC-07"
+      ],
+      "journeys": [
+        "J-R06",
+        "J-R08",
+        "J-M01",
+        "J-N01"
+      ],
+      "packages": [
+        "D1",
+        "D3",
+        "D5"
+      ],
+      "roadmap_phases": [
+        4,
+        5
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 48,
+      "title": "[Bug] Email Management notification rules fail to load — SQL 1054 unknown column 'enabled'",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/48",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Original live screen restored",
+      "related_findings": [
+        "SEC-08"
+      ],
+      "journeys": [
+        "J-N03",
+        "J-X03",
+        "J-U03"
+      ],
+      "packages": [
+        "D0",
+        "D5",
+        "D6"
+      ],
+      "roadmap_phases": [
+        5,
+        7,
+        8
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 49,
+      "title": "[Bug] Request Comments section fails to load — missing MSP Request Comment database table (1146)",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/49",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Original live screen restored",
+      "related_findings": [
+        "SEC-08"
+      ],
+      "journeys": [
+        "J-X03",
+        "J-U03"
+      ],
+      "packages": [
+        "D0",
+        "D6"
+      ],
+      "roadmap_phases": [
+        7,
+        8
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 50,
+      "title": "[Bug] Migration blocked by request_v3_snapshot: missing configuration_snapshot_json on MSP Request SR-2026-00009",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/50",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [
+        "SEC-08"
+      ],
+      "journeys": [
+        "J-X03"
+      ],
+      "packages": [
+        "D0"
+      ],
+      "roadmap_phases": [
+        8
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 51,
+      "title": "[Bug] Authorized operator cannot backdate a direct service stop",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/51",
+      "audited_state": "open",
+      "audited_reason": null,
+      "audited_board_status": "Not established in inspected Project 32 views",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [],
+      "journeys": [
+        "J-R04",
+        "J-R09"
+      ],
+      "packages": [
+        "D2",
+        "D3"
+      ],
+      "roadmap_phases": [
+        3,
+        4
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 52,
+      "title": "[Bug] Users page shows a device service as active multiple times after device replacement",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/52",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Implementation present; acceptance pending",
+      "related_findings": [],
+      "journeys": [
+        "J-C05",
+        "J-D01",
+        "J-D02",
+        "J-R09"
+      ],
+      "packages": [
+        "D3",
+        "D4"
+      ],
+      "roadmap_phases": [
+        2,
+        4,
+        7
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    },
+    {
+      "number": 53,
+      "title": "[Feature] Add @mentions in request comments limited to the request’s customer company",
+      "url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/issues/53",
+      "audited_state": "closed",
+      "audited_reason": "completed",
+      "audited_board_status": "Done (observed)",
+      "audit_disposition": "Remaining gap / follow-up",
+      "related_findings": [
+        "SEC-07"
+      ],
+      "journeys": [
+        "J-M01"
+      ],
+      "packages": [
+        "D5"
+      ],
+      "roadmap_phases": [
+        4,
+        5
+      ],
+      "branch_acceptance": "Awaiting candidate verification and business acceptance",
+      "accepted": false
+    }
+  ],
+  "journeys": [
+    {
+      "id": "J-A01",
+      "area": "Entry and orientation",
+      "title": "Sign in, land correctly and deliberately open MSP",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR",
+        "DENIED"
+      ],
+      "routes": [
+        "/desk",
+        "/msp/login",
+        "/msp"
+      ],
+      "steps": [
+        "Authenticate using a fresh authorized account/session.",
+        "Check landing, application icon, active role/company and navigation.",
+        "Open /msp deliberately and follow one menu entry.",
+        "Complete fresh-account two-factor setup where required, then a new login challenge; inspect the account security modal and sign out."
+      ],
+      "acceptance": [
+        "Existing authorized staff Desk users retain Desk landing and can enter MSP.",
+        "Customer Website Users enter their permitted portal without staff controls.",
+        "Denied users receive a clear stable denial with no redirect loop.",
+        "Required two-factor setup/challenge explains each step and completes only after accepted verification; cancellation returns to a clear state.",
+        "Account security status is understandable, and sign-out removes authenticated navigation and permits an intentional new sign-in."
+      ],
+      "related_issues": [
+        32
+      ],
+      "related_findings": [
+        "SEC-03",
+        "SEC-05"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D0",
+        "D1"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-A02",
+      "area": "Entry and orientation",
+      "title": "Understand and switch customer context",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp",
+        "/msp/users",
+        "/msp/devices",
+        "/msp/requests"
+      ],
+      "steps": [
+        "Locate the current customer/scope.",
+        "Change to another permitted customer if available.",
+        "Open a list and a detail; use Back."
+      ],
+      "acceptance": [
+        "Current company is explicit throughout the journey.",
+        "Old-customer filters/selections/comments do not persist into a different company.",
+        "Customer-only accounts cannot choose or discover unpermitted companies."
+      ],
+      "related_issues": [
+        7,
+        13,
+        32
+      ],
+      "related_findings": [
+        "SEC-02",
+        "UI-08"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D1"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-A03",
+      "area": "Entry and orientation",
+      "title": "Recover from unavailable or unauthorized pages",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR",
+        "DENIED"
+      ],
+      "routes": [
+        "/msp/unauthorized",
+        "/msp/billing",
+        "/msp/accounts",
+        "/msp/settings",
+        "/msp/forgot-password",
+        "/msp/reset-password"
+      ],
+      "steps": [
+        "Use a saved link to a permitted and then a forbidden page.",
+        "Expire a synthetic session during navigation.",
+        "Return to a useful allowed page.",
+        "On staging exercise wrong/expired OTP, cancelled setup, forgotten password, expired/invalid reset links and a successful controlled reset.",
+        "Expire a staged session during a dirty request and recover deliberately without an accidental submit."
+      ],
+      "acceptance": [
+        "Denial identifies the problem without leaking another customer’s record.",
+        "No permitted-looking action ends in an unexplained dead end.",
+        "Session recovery does not silently submit or discard unsaved work.",
+        "Wrong/expired OTP and invalid/expired reset links explain the next recovery action without a redirect loop or loss of the ability to retry.",
+        "Forgot-password feedback follows the established account-privacy policy; captured recovery mail points to the intended environment.",
+        "A successful controlled reset permits a new sign-in, while stale reset links produce an understandable recovery state."
+      ],
+      "related_issues": [
+        7,
+        32
+      ],
+      "related_findings": [
+        "BL-03"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D1"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-C01",
+      "area": "Customers and people",
+      "title": "Create a customer and immediately find it again",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/customers",
+        "/msp/customers/:customer"
+      ],
+      "steps": [
+        "Open New customer.",
+        "Exercise required-field and invalid-address feedback.",
+        "Save a clearly labeled synthetic customer, return to the register, search and reopen."
+      ],
+      "acceptance": [
+        "Correct field-level errors and retained valid input.",
+        "One customer created; register/counts update immediately.",
+        "Detail and register agree without forced refresh."
+      ],
+      "related_issues": [
+        5,
+        8,
+        9,
+        10
+      ],
+      "related_findings": [
+        "BL-04",
+        "UI-01"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D4"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-C02",
+      "area": "Customers and people",
+      "title": "Read or edit the intended customer profile by role",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/customers/:customer"
+      ],
+      "steps": [
+        "Find a customer/profile entry point.",
+        "Read website, address and contacts.",
+        "Exercise only role-permitted edits; inspect denied fields."
+      ],
+      "acceptance": [
+        "Manager can reach and save approved own-company profile fields.",
+        "Technician reaches intended read-only information.",
+        "Operator cannot edit the customer master; customer roles never change pricing/terms."
+      ],
+      "related_issues": [
+        4,
+        6,
+        11,
+        12
+      ],
+      "related_findings": [
+        "BL-03",
+        "UI-09"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D4"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-C03",
+      "area": "Customers and people",
+      "title": "Maintain the customer contract and service pricing",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/customers/:customer",
+        "/msp/customers/:customer/contract"
+      ],
+      "steps": [
+        "Locate contract, billing frequency/currency and service rates.",
+        "Edit a synthetic future rate/quantity and review effective date and history.",
+        "Navigate away/back and inspect a billing preview."
+      ],
+      "acceptance": [
+        "Commercial fields have clear ownership, currency and effective dates.",
+        "Changes do not rewrite invoiced history.",
+        "Save outcome and current-versus-historical prices are understandable."
+      ],
+      "related_issues": [
+        33
+      ],
+      "related_findings": [
+        "B03",
+        "B02",
+        "UI-09"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D2"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-C04",
+      "area": "Customers and people",
+      "title": "Manage decision rights across customer and account views",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/customers/:customer",
+        "/msp/accounts/:email"
+      ],
+      "steps": [
+        "Select an existing eligible person for a customer.",
+        "Assign dated authority; review the same relationship on the account.",
+        "Repeat for a second permitted customer with different rights; end one relationship."
+      ],
+      "acceptance": [
+        "Both company relationships are visible and edits target the explicitly selected company.",
+        "Relationship removal preserves the person/account.",
+        "No automatic portal or staff grant follows decision-maker selection."
+      ],
+      "related_issues": [
+        17,
+        18,
+        32
+      ],
+      "related_findings": [
+        "SEC-09"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D1"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-C05",
+      "area": "Customers and people",
+      "title": "Find a person, understand current services and navigate history",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/users",
+        "/msp/users/:name"
+      ],
+      "steps": [
+        "Search/filter a person.",
+        "Open current services, device holdings and requests.",
+        "Compare replacement-device history with current ownership; return to the filtered list."
+      ],
+      "acceptance": [
+        "Current versus historic holdings are clearly separated.",
+        "Counts do not imply duplicate active services.",
+        "Search/filter context and relevant navigation remain usable."
+      ],
+      "related_issues": [
+        52
+      ],
+      "related_findings": [
+        "UI-08"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D4"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-C06",
+      "area": "Customers and people",
+      "title": "Create or request a new person without unnecessary data entry",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/users",
+        "/msp/requests/new"
+      ],
+      "steps": [
+        "Use a permitted new-person path.",
+        "Try name-only and richer-detail inputs according to the supported workflow.",
+        "Correct a validation error and review the final person/request summary."
+      ],
+      "acceptance": [
+        "Only required fields block progress.",
+        "Duplicate or invalid values produce actionable feedback without lost input.",
+        "Customer users request changes; they do not silently acquire staff creation authority."
+      ],
+      "related_issues": [
+        26,
+        35
+      ],
+      "related_findings": [
+        "UI-01",
+        "UI-02"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D4"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-D01",
+      "area": "Devices",
+      "title": "Find and identify the correct device",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/devices",
+        "/msp/devices/:name"
+      ],
+      "steps": [
+        "Search a hostname and serial number.",
+        "Inspect a user with no device, one device, two devices and a shared device.",
+        "Open current holder, services and history."
+      ],
+      "acceptance": [
+        "Hostname plus recorded serial identify each device consistently.",
+        "Missing serial and unassigned-device states are explicit.",
+        "People count is not labeled device count."
+      ],
+      "related_issues": [
+        27,
+        28,
+        52
+      ],
+      "related_findings": [
+        "B11",
+        "B12",
+        "UI-08"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D4"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-D02",
+      "area": "Devices",
+      "title": "Assign, transfer or repossess a device with clear consequence",
+      "roles": [
+        "ADMIN",
+        "TECH"
+      ],
+      "routes": [
+        "/msp/devices/:name",
+        "/msp/users/:name"
+      ],
+      "steps": [
+        "Open the appropriate action and choose a target user.",
+        "Review effective date, prior/current holder and affected services.",
+        "Execute on a synthetic device and revisit both user and device."
+      ],
+      "acceptance": [
+        "Context and consequences are visible before confirmation.",
+        "Both views agree immediately after save.",
+        "Failure or retry does not create duplicate holdings or lose history."
+      ],
+      "related_issues": [
+        27,
+        39,
+        52
+      ],
+      "related_findings": [
+        "B06",
+        "UI-01"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D4"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-D03",
+      "area": "Devices",
+      "title": "Retire, reinstate and validate a device record",
+      "roles": [
+        "ADMIN",
+        "TECH"
+      ],
+      "routes": [
+        "/msp/devices/:name"
+      ],
+      "steps": [
+        "Inspect unavailable/retired device action eligibility.",
+        "Enter a valid and invalid MAC address in a permitted edit path.",
+        "Retire and reinstate a synthetic device; review reason/date/history."
+      ],
+      "acceptance": [
+        "Invalid MAC input is explained and canonical accepted formatting is consistent.",
+        "Unavailable actions explain their prerequisite.",
+        "Retirement/reinstatement preserves traceable history."
+      ],
+      "related_issues": [
+        22,
+        39
+      ],
+      "related_findings": [
+        "UI-01"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D4"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-S01",
+      "area": "Services",
+      "title": "Create or edit catalogue entries without false integrity alarms",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/services",
+        "/msp/services/detail",
+        "/msp/item-integrity"
+      ],
+      "steps": [
+        "Select an existing numeric-equivalent Item.",
+        "Review User, Device and Customer scope.",
+        "Change a genuine material value and inspect confirmation/guard behavior."
+      ],
+      "acceptance": [
+        "Equivalent numeric serialization does not falsely accuse the Item of change.",
+        "Real stale changes are detected with a clear recovery path.",
+        "Scope, units and billing implication remain visible."
+      ],
+      "related_issues": [
+        25,
+        33
+      ],
+      "related_findings": [],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D4"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-S02",
+      "area": "Services",
+      "title": "Manage a customer-level service without inventing a user/device",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/customers/:customer",
+        "/msp/services",
+        "/msp/requests/new"
+      ],
+      "steps": [
+        "Find a customer-scoped service.",
+        "For permitted staff, add/change dated quantity, suspend/resume/end.",
+        "For customer roles, inspect visibility and permitted request route."
+      ],
+      "acceptance": [
+        "No artificial person or device is required.",
+        "Quantity/UOM/rate/effective interval are clear.",
+        "Current lifecycle state agrees with dates and the request/billing preview."
+      ],
+      "related_issues": [
+        33,
+        39
+      ],
+      "related_findings": [
+        "B06",
+        "B02",
+        "B03"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D2",
+        "D4"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-S03",
+      "area": "Services",
+      "title": "Request a change starting from an existing service",
+      "roles": [
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/services",
+        "/msp/requests/new?service=:item"
+      ],
+      "steps": [
+        "Open a specific subscribed service.",
+        "Choose Request change.",
+        "Select eligible targets and operation; inspect review."
+      ],
+      "acceptance": [
+        "The selected service remains explicit through the handoff.",
+        "The user chooses a valid operation and target without rediscovering the service.",
+        "Back navigation preserves intended context without accidental submission."
+      ],
+      "related_issues": [
+        36
+      ],
+      "related_findings": [
+        "UI-06"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R01",
+      "area": "Requests",
+      "title": "Start a request and recover from missing prerequisites",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/requests/new"
+      ],
+      "steps": [
+        "Open the builder with role-appropriate authority.",
+        "Use New person/device before customer selection where applicable.",
+        "Correct missing customer or person information and continue."
+      ],
+      "acceptance": [
+        "The dialog does not open blank behind an unrelated warning.",
+        "The necessary selector is explained and focused.",
+        "Unauthorized request raisers see a clear explanation and no misleading action."
+      ],
+      "related_issues": [
+        35
+      ],
+      "related_findings": [
+        "UI-01",
+        "UI-02"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R02",
+      "area": "Requests",
+      "title": "Choose people, departments or entire company without losing scope",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/requests/new"
+      ],
+      "steps": [
+        "Select one person, a department and entire company in separate runs.",
+        "Review the selected subjects and duplicates.",
+        "Move between steps and change scope."
+      ],
+      "acceptance": [
+        "Selection count and origin remain clear.",
+        "Only explicitly intended subjects are included.",
+        "Scope changes refresh actions and do not retain stale targets."
+      ],
+      "related_issues": [
+        28
+      ],
+      "related_findings": [
+        "B12"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R03",
+      "area": "Requests",
+      "title": "Understand service eligibility before choosing a bulk action",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/requests/new"
+      ],
+      "steps": [
+        "Use 24 selected people with 22 linked devices and two no-device exclusions.",
+        "Inspect Add/Suspend/End/Change eligibility for a device service.",
+        "Inspect no-device, already-served, pending-conflict and unavailable-device reasons."
+      ],
+      "acceptance": [
+        "At the action-selection point, selected people, linked devices and eligible targets are distinguished.",
+        "Every exclusion has the real named target and plain-language reason.",
+        "Review contains exactly the eligible intended targets; viewing exclusions performs no mutation."
+      ],
+      "related_issues": [
+        27,
+        28,
+        36
+      ],
+      "related_findings": [
+        "B12",
+        "B11",
+        "B06"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R04",
+      "area": "Requests",
+      "title": "Review requested effective dates and consequences",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/requests/new"
+      ],
+      "steps": [
+        "Choose add, suspend, resume and end in separate scenarios.",
+        "Request a past or future date where permitted.",
+        "Inspect review before submission and correct a date."
+      ],
+      "acceptance": [
+        "Requested date is visible in the summary and retained.",
+        "Invalid dates explain the exact constraint.",
+        "Customer intent and future/current state are not conflated."
+      ],
+      "related_issues": [
+        39,
+        51
+      ],
+      "related_findings": [
+        "B06"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D2",
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R05",
+      "area": "Requests",
+      "title": "Save a draft, leave, find it and resume without lost work",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/requests/new",
+        "/msp/requests",
+        "/msp/requests/new?draft=:id"
+      ],
+      "steps": [
+        "Save a person-only draft and a draft with actions.",
+        "Observe confirmation and returned ID, leave via menu, find and reopen.",
+        "Reload and save again; simulate one save failure in an isolated environment."
+      ],
+      "acceptance": [
+        "One stable draft ID is visible and reused.",
+        "Saved draft appears in the author’s list and restores all intended inputs.",
+        "Error handling preserves unsaved work and does not falsely confirm saving."
+      ],
+      "related_issues": [
+        26
+      ],
+      "related_findings": [
+        "UI-01",
+        "UI-07"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R06",
+      "area": "Requests",
+      "title": "Submit and route a request to the correct decision maker",
+      "roles": [
+        "MANAGER",
+        "OPERATOR",
+        "ADMIN",
+        "TECH"
+      ],
+      "routes": [
+        "/msp/requests/new",
+        "/msp/requests/:name"
+      ],
+      "steps": [
+        "Submit a synthetic request under an account with explicit submit rights.",
+        "Open it as an eligible decision maker and as a non-decider.",
+        "Inspect next action, recipient/audience and request status."
+      ],
+      "acceptance": [
+        "Submission has a clear persistent result and reference.",
+        "Only eligible decision makers can approve; role label alone does not imply authority.",
+        "Submitting once produces one request and one intended notification event."
+      ],
+      "related_issues": [
+        17,
+        18,
+        32,
+        47
+      ],
+      "related_findings": [
+        "SEC-09"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R07",
+      "area": "Requests",
+      "title": "Triage the staff queue and understand age, ownership and next action",
+      "roles": [
+        "ADMIN",
+        "TECH"
+      ],
+      "routes": [
+        "/msp/requests",
+        "/msp/requests/:name"
+      ],
+      "steps": [
+        "Filter requests by customer/status/priority.",
+        "Find when each was submitted and who owns the next action.",
+        "Open one request, inspect context, then return to the queue."
+      ],
+      "acceptance": [
+        "Default view includes precise submission date/time and useful age.",
+        "Filters and navigation context survive normal inspection.",
+        "Urgent, awaiting-customer and actionable work are distinguishable without opening every row."
+      ],
+      "related_issues": [
+        38
+      ],
+      "related_findings": [
+        "UI-05"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R08",
+      "area": "Requests",
+      "title": "Review and approve/reject individual lines coherently",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/requests/:name"
+      ],
+      "steps": [
+        "Inspect grouped versus individual request actions.",
+        "Approve a subset and reject a subset with reasons under the correct authority.",
+        "Compare overall status, line statuses and next available action.",
+        "Repeat with Manager and Operator decision-only and submit-plus-decision accounts, then department-scoped and effective-date boundary variants."
+      ],
+      "acceptance": [
+        "Overall and line statuses explain what remains possible.",
+        "Reasons are attributed and visible to intended readers.",
+        "Rejected lines are not executed, and completed history is preserved.",
+        "Customer approval follows the named active can_approve authority and coverage of every request line; Manager/Operator role labels do not substitute for it.",
+        "Decision-only accounts can decide eligible requests without acquiring submission rights; no-authority, inactive, future and expired rows cannot decide.",
+        "Department-scoped authority cannot decide out-of-scope user/device/new-person lines; company-wide authority handles the intended company only."
+      ],
+      "related_issues": [
+        39,
+        47
+      ],
+      "related_findings": [],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D1",
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R09",
+      "area": "Requests",
+      "title": "Fulfil a request, recover from partial failure and verify the result",
+      "roles": [
+        "ADMIN",
+        "TECH"
+      ],
+      "routes": [
+        "/msp/requests/:name",
+        "/msp/users/:name",
+        "/msp/devices/:name"
+      ],
+      "steps": [
+        "Prepare requested entities and execute approved actions.",
+        "Use a controlled failing action, then recover/retry.",
+        "Check customer intent/effective dates, linked objects and completion summary."
+      ],
+      "acceptance": [
+        "Partial completion identifies exact remaining work and its owner.",
+        "Retries do not duplicate entities or service changes.",
+        "Effective dates and resulting current-state displays agree across all affected screens."
+      ],
+      "related_issues": [
+        39,
+        51,
+        52
+      ],
+      "related_findings": [
+        "B06",
+        "OPS-01"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-R10",
+      "area": "Requests",
+      "title": "Close or reject partially fulfilled work with an explicit remaining-action disposition",
+      "roles": [
+        "ADMIN",
+        "TECH"
+      ],
+      "routes": [
+        "/msp/requests/:name"
+      ],
+      "steps": [
+        "Create a staging request with one completed and one blocked action.",
+        "Choose the appropriate closure/rejection path.",
+        "Review history as staff and requester."
+      ],
+      "acceptance": [
+        "Completed work is not implied to be rolled back.",
+        "Unfinished work and follow-up ownership are explicit.",
+        "The record cannot be mistaken for fully successful fulfilment."
+      ],
+      "related_issues": [],
+      "related_findings": [
+        "OPS-01"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-M01",
+      "area": "Comments and notifications",
+      "title": "Exchange comments and mention only eligible company members",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/requests/:name"
+      ],
+      "steps": [
+        "Open the same synthetic request from staff and customer sessions.",
+        "Post, reply and select mentions; include same-name Company B and unlinked staff controls.",
+        "Inspect captured mail, retries, chronology and revoked-access behavior."
+      ],
+      "acceptance": [
+        "One persistent attributed conversation is shared by permitted readers.",
+        "Mentions honor company-only policy at search/post/send.",
+        "Email contains the full comment, correct request link and intended deduplicated audience; send failure does not lose the comment."
+      ],
+      "related_issues": [
+        47,
+        53
+      ],
+      "related_findings": [
+        "SEC-07"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D5"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-B01",
+      "area": "Billing",
+      "title": "Understand readiness, existing coverage and proposed credits",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/billing"
+      ],
+      "steps": [
+        "Inspect ready-to-bill customers, pending periods, additions and credits.",
+        "Drill into why a line is proposed or excluded.",
+        "Compare prior invoice coverage with one current proposal."
+      ],
+      "acceptance": [
+        "Coverage and reasons are understandable before generation.",
+        "Credits have the expected sign and link to original coverage.",
+        "Already charged periods do not reappear as unexplained new charges."
+      ],
+      "related_issues": [
+        15,
+        19,
+        29
+      ],
+      "related_findings": [
+        "B02",
+        "B04",
+        "UI-09"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D2"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-B02",
+      "area": "Billing",
+      "title": "Generate, review and correct a billing run",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/billing/new",
+        "/msp/billing/:name"
+      ],
+      "steps": [
+        "Choose synthetic customer, period and type.",
+        "Inspect exceptions and service/quantity/rate/date breakdown.",
+        "Correct a split-row discount and revalidate."
+      ],
+      "acceptance": [
+        "Selected period/type/customer persist through review.",
+        "Each row can be traced to an assignment/segment and edited as intended.",
+        "Revalidation changes only intended results and explains exceptions."
+      ],
+      "related_issues": [
+        15,
+        33
+      ],
+      "related_findings": [
+        "B02",
+        "B03"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D2"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-B03",
+      "area": "Billing",
+      "title": "Approve, draft and post exactly one invoice with an accurate outcome",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/billing/:name",
+        "/msp/billing/invoices/:name"
+      ],
+      "steps": [
+        "Approve a synthetic run and create its draft.",
+        "Inspect draft, payment terms and invoice preview.",
+        "Submit with captured notification; inject notification failure and duplicate creation attempts in staging."
+      ],
+      "acceptance": [
+        "Exactly one accounting document pair is created for one run, including retries/concurrency.",
+        "Posted financial state remains truthful if notification fails.",
+        "Email-only recovery is available without reposting; permitted payment terms are preserved or clearly rejected before posting."
+      ],
+      "related_issues": [
+        15,
+        16,
+        21,
+        30,
+        33
+      ],
+      "related_findings": [
+        "B01",
+        "B05",
+        "B07",
+        "B10"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D2"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-B04",
+      "area": "Billing",
+      "title": "Read invoices and prints without mistaking drafts or credits",
+      "roles": [
+        "ADMIN",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/billing/invoices/:name",
+        "/msp/invoices",
+        "/msp/invoices/:name"
+      ],
+      "steps": [
+        "Open a draft, submitted invoice, cancelled invoice and credit.",
+        "Inspect PDF rows, discounts, net price, totals and status.",
+        "Check Manager and Operator affordances."
+      ],
+      "acceptance": [
+        "Draft/cancelled documents are unmistakably labeled; submitted documents are accurate.",
+        "Credit signs and billing history states agree.",
+        "Manager sees only permitted company invoices; Operator is not offered invoice access."
+      ],
+      "related_issues": [
+        29,
+        30,
+        31,
+        34
+      ],
+      "related_findings": [],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D2"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-B05",
+      "area": "Billing",
+      "title": "Email or resend a historical invoice without changing accounting",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/billing/invoices/:name"
+      ],
+      "steps": [
+        "Open a historical submitted invoice.",
+        "Review default accountant, add explicit valid To/CC, remove duplicates and inspect content/PDF.",
+        "Send to captured mail, then intentionally resend and inspect history."
+      ],
+      "acceptance": [
+        "Invoice identity, recipients and subject/message are reviewable before send.",
+        "Missing accountant requires an explicit valid recipient without broad fallback.",
+        "Sending changes no invoice amount/date/status and creates no billing run."
+      ],
+      "related_issues": [
+        21,
+        23
+      ],
+      "related_findings": [
+        "B08",
+        "B07"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D5"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-B06",
+      "area": "Billing",
+      "title": "Credit unused billed service coverage and reconcile original amounts",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/billing",
+        "/msp/billing/:name"
+      ],
+      "steps": [
+        "Use a staged advance-billed service ending early.",
+        "Inspect exact unused dates, previously credited amounts and precision.",
+        "Draft/submit a return with non-default income account and fixed tax; revisit history."
+      ],
+      "acceptance": [
+        "Quantity/amount never exceed remaining original entitlement.",
+        "Tax/account/dimension inheritance reconciles to the original invoice.",
+        "Repeated proposals/returns cannot credit the same entitlement twice."
+      ],
+      "related_issues": [
+        19,
+        29,
+        30,
+        33
+      ],
+      "related_findings": [
+        "B04",
+        "B09"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D2"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-B07",
+      "area": "Billing",
+      "title": "Understand and raise an invoice dispute where supported",
+      "roles": [
+        "MANAGER"
+      ],
+      "routes": [
+        "/msp/invoices/:name"
+      ],
+      "steps": [
+        "Inspect invoice details and linked service explanation.",
+        "Open any supported dispute/request path.",
+        "Save/submit a synthetic dispute and return to its invoice context."
+      ],
+      "acceptance": [
+        "The disputed invoice and amount remain explicit.",
+        "No misleading service-request route or lost invoice context.",
+        "Status and staff response are discoverable from the original invoice."
+      ],
+      "related_issues": [],
+      "related_findings": [],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D3"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-N01",
+      "area": "Notification management",
+      "title": "Find an event, understand its audience and change a permitted rule",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/notifications"
+      ],
+      "steps": [
+        "Search events and reminders; inspect protected events.",
+        "Open a rule and its audience/settings.",
+        "Change a synthetic permitted rule; revisit and inspect the captured next event."
+      ],
+      "acceptance": [
+        "Protection and editability are explained.",
+        "Previewed audience matches actual subsequent recipients.",
+        "Unauthorized roles cannot reach configuration through menus or direct URLs."
+      ],
+      "related_issues": [
+        40,
+        21,
+        47
+      ],
+      "related_findings": [
+        "B07"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D5"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-N02",
+      "area": "Notification management",
+      "title": "Configure reminder schedule, stop conditions and quiet hours",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/notifications"
+      ],
+      "steps": [
+        "Configure a staged reminder frequency/start delay/max sends/timezone.",
+        "Advance a controlled scheduler across retry/resolution/quiet-hour boundaries.",
+        "Inspect history and stopping behavior."
+      ],
+      "acceptance": [
+        "Labels express when/why the next message will send.",
+        "Resolution and limits stop sends; retries do not duplicate them.",
+        "Saved preferences survive migration/restart."
+      ],
+      "related_issues": [
+        40
+      ],
+      "related_findings": [
+        "SEC-08"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D5"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-N03",
+      "area": "Notification management",
+      "title": "Preview/version a template and investigate a failed send",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/notifications"
+      ],
+      "steps": [
+        "Inspect templates, locale, allowed variables and versions.",
+        "Preview representative data and edit a synthetic template.",
+        "Open queued/sent/failed history and inspect a safe retry."
+      ],
+      "acceptance": [
+        "Preview makes content and recipient context clear before saving.",
+        "Unsupported variables or invalid content are explained.",
+        "Delivery states and retry outcomes are observable without exposing raw database errors."
+      ],
+      "related_issues": [
+        40,
+        48
+      ],
+      "related_findings": [
+        "SEC-08"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D5"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-X01",
+      "area": "Administration",
+      "title": "Maintain account access and revoke it durably",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/accounts",
+        "/msp/accounts/:email"
+      ],
+      "steps": [
+        "Inspect roles, company memberships and effective rights.",
+        "Update a synthetic mixed-role account and explicitly revoke a customer membership.",
+        "Read it again, run staged maintenance and recheck access."
+      ],
+      "acceptance": [
+        "Staff and customer authorization can be maintained consistently.",
+        "Revocation remains effective after reads, reconciliation and migration.",
+        "No unrelated ERP Desk access is removed."
+      ],
+      "related_issues": [
+        7,
+        13,
+        17,
+        18,
+        32
+      ],
+      "related_findings": [
+        "SEC-03",
+        "SEC-04",
+        "SEC-05",
+        "SEC-09"
+      ],
+      "priority": "P1",
+      "implementation_acceptance_packages": [
+        "D1"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-X02",
+      "area": "Administration",
+      "title": "Review settings and preview an import with recoverable validation",
+      "roles": [
+        "ADMIN"
+      ],
+      "routes": [
+        "/msp/settings"
+      ],
+      "steps": [
+        "Inspect supported reference lists and import entry points.",
+        "Use a synthetic valid/invalid workbook; inspect mapping/preview/errors.",
+        "Check import file ownership in a staged negative test; perform only a disposable import."
+      ],
+      "acceptance": [
+        "Format and validation errors point to the affected row/field.",
+        "Preview and confirmation distinguish dry-run from mutation.",
+        "Only authorized import files are read; failure does not silently leave unexplained partial data."
+      ],
+      "related_issues": [],
+      "related_findings": [
+        "RISK-SEC-02"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D1"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-X03",
+      "area": "Administration",
+      "title": "Trace what changed and diagnose an unavailable schema",
+      "roles": [
+        "ADMIN",
+        "TECH"
+      ],
+      "routes": [
+        "/msp/activity",
+        "/msp/notifications",
+        "/msp/requests/:name"
+      ],
+      "steps": [
+        "Find an action in Activity and follow linked records.",
+        "In staging, simulate a missing required migration.",
+        "Inspect the user error and administrative diagnostic reference."
+      ],
+      "acceptance": [
+        "Actor, target, action and date are discoverable.",
+        "A user-facing failure is actionable and sanitized.",
+        "A support identifier leads to technical detail; readiness blocks an incomplete release."
+      ],
+      "related_issues": [
+        48,
+        49,
+        50
+      ],
+      "related_findings": [
+        "SEC-08",
+        "REL-02",
+        "UI-11",
+        "UI-02"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D0"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-U01",
+      "area": "Shared interaction",
+      "title": "Navigate core tasks using keyboard only",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp",
+        "/msp/requests/new",
+        "/msp/customers"
+      ],
+      "steps": [
+        "Use Tab/Shift-Tab, Enter, arrows and Escape from navigation through a dialog.",
+        "Open a short and searchable picker inside a dirty form.",
+        "Dismiss only the popup, then close/reopen the dialog."
+      ],
+      "acceptance": [
+        "Visible focus and accessible names describe controls and dialogs.",
+        "Focus stays inside the active dialog and returns to the opener.",
+        "Escape closes only the topmost layer; dirty data is not silently lost."
+      ],
+      "related_issues": [
+        9,
+        26
+      ],
+      "related_findings": [
+        "UI-01",
+        "UI-02",
+        "UI-03",
+        "UI-11"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D6"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-U02",
+      "area": "Shared interaction",
+      "title": "Complete core tasks at narrow and wide viewports",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp",
+        "/msp/requests",
+        "/msp/requests/new",
+        "/msp/billing"
+      ],
+      "steps": [
+        "Inspect representative desktop, tablet and mobile viewport widths.",
+        "Open sidebar, table actions, filters, long forms and dialogs.",
+        "Scroll to primary actions and resolve a field error."
+      ],
+      "acceptance": [
+        "No primary action or error is clipped/unreachable.",
+        "Wide tables have an obvious usable scroll/alternative layout.",
+        "Navigation and overlays do not obscure task context or trap touch/keyboard interaction."
+      ],
+      "related_issues": [],
+      "related_findings": [
+        "UI-02",
+        "UI-03",
+        "UI-10",
+        "UI-01"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D6"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-U03",
+      "area": "Shared interaction",
+      "title": "Recover from loading, empty, network and server-error states",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/requests",
+        "/msp/requests/new",
+        "/msp/billing"
+      ],
+      "steps": [
+        "Delay a synthetic response, return empty results and inject a recoverable error.",
+        "Retry safely and navigate away/back.",
+        "Submit a synthetic form twice around an interrupted response."
+      ],
+      "acceptance": [
+        "Loading is distinct from zero records.",
+        "Empty states offer an appropriate next step.",
+        "Failures preserve useful input and provide safe retry without falsely reporting success or duplicating work."
+      ],
+      "related_issues": [
+        26,
+        48,
+        49
+      ],
+      "related_findings": [
+        "B01",
+        "UI-01",
+        "SEC-08",
+        "UI-12"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D0",
+        "D6"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-U04",
+      "area": "Shared interaction",
+      "title": "Keep business names and identifiers intact during browser translation",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/services",
+        "/msp/services/detail",
+        "/msp/devices",
+        "/msp/requests/new"
+      ],
+      "steps": [
+        "Enable actual browser translation where available.",
+        "Compare list, detail, selector options/selected value, summary and modal title.",
+        "Inspect service names, hostnames, serials and request/invoice IDs."
+      ],
+      "acceptance": [
+        "Stored business values remain verbatim across all active surfaces.",
+        "Instructional UI remains translatable.",
+        "The same value does not change identity between steps."
+      ],
+      "related_issues": [
+        37
+      ],
+      "related_findings": [
+        "UI-04"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D6"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    },
+    {
+      "id": "J-U05",
+      "area": "Shared interaction",
+      "title": "Use filters, column preferences, Back and deep links without losing orientation",
+      "roles": [
+        "ADMIN",
+        "TECH",
+        "MANAGER",
+        "OPERATOR"
+      ],
+      "routes": [
+        "/msp/requests",
+        "/msp/users",
+        "/msp/devices",
+        "/msp/billing"
+      ],
+      "steps": [
+        "Apply search/filter/columns and open a result.",
+        "Use browser Back, refresh and a copied detail link.",
+        "Reset preferences and change permitted company."
+      ],
+      "acceptance": [
+        "Detail links open the intended record or a clear denial.",
+        "List context survives normal returns; company changes discard incompatible state.",
+        "Default/reset columns preserve required operational information."
+      ],
+      "related_issues": [
+        38
+      ],
+      "related_findings": [
+        "UI-05",
+        "UI-07",
+        "UI-08"
+      ],
+      "priority": "P2",
+      "implementation_acceptance_packages": [
+        "D6"
+      ],
+      "final_acceptance_package": "D7",
+      "candidate_journey_execution": "Not executed end to end on the candidate",
+      "accepted": false,
+      "evidence": [],
+      "note": "Source and component tests are recorded separately in msp-ai-plan.md; they do not establish an authenticated whole-journey result."
+    }
+  ],
+  "implementation_decisions": [
+    {
+      "id": "DEC-01",
+      "implementation": "Preserve existing ERPNext contractual payment terms and explicit schedules; use the MSP fallback only when no terms were supplied. Configurable posting-date issue #20 stays excluded.",
+      "business_acceptance": "Pending ERPNext fixture reconciliation"
+    },
+    {
+      "id": "DEC-02",
+      "implementation": "Keep existing Rejected/Cancelled statuses and append an immutable partial-closure summary. Completed actions stay completed. Require a remaining-work disposition and an enabled staff owner when work remains; default owner is the acting staff member.",
+      "business_acceptance": "Proposed branch behavior; pending journey acceptance. Original live service failure remains unreproduced."
+    },
+    {
+      "id": "DEC-03",
+      "implementation": "Mention candidates must belong to the request company; remove the unlinked global-technician fallback.",
+      "business_acceptance": "Established owner requirement in issue #53"
+    },
+    {
+      "id": "DEC-04",
+      "implementation": "Show selected people/devices and operation-specific exclusion reasons before adding a service action.",
+      "business_acceptance": "Established owner requirement in issue #28"
+    }
+  ],
+  "verification": {
+    "isolated_backend": {
+      "result": "passed",
+      "tests": 105,
+      "command": "python -m unittest discover -s tests/unit -v",
+      "boundary": "Actual production logic with framework/database doubles; not ERP integration",
+      "candidate_sha": "1da591c62585dbc36fd9b52b2bdedbd082a0e55a",
+      "run_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52815641528"
+    },
+    "frontend": {
+      "result": "Passed on GitHub run 52815641528",
+      "test_files": 86,
+      "tests": 890,
+      "lint": "Passed",
+      "production_build": "Passed",
+      "boundary": "JSDOM component execution and compilation; real role/browser acceptance remains pending",
+      "candidate_sha": "1da591c62585dbc36fd9b52b2bdedbd082a0e55a",
+      "run_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52815641528"
+    },
+    "database": {
+      "fresh_install_schema": "Passed on GitHub run 52815641528",
+      "migration_replay": "Two migrations completed on GitHub run 52815641528",
+      "build_identity_and_artifacts": "Matching source, clean tree and intact served browser files passed on GitHub run 52815641528",
+      "previous_blocker": "Obsolete frontend Yarn lock was rewritten by Bench; one npm lock is now canonical and root build reinstalls it with npm ci",
+      "native_erp_integration": "Failed: 2,830 tests; 103 failures, 366 errors, 1 skipped; corrective candidate must rerun",
+      "native_runtime_seconds": 2971.652,
+      "native_frameworks": {
+        "frappe": "16.69.1",
+        "erpnext": "16.64.2"
+      },
+      "fixture_correction": "Muted disposable test_site only: synthetic USD Company and verified accounting defaults; baseline float precision 3/currency 2, finer fractions scoped and restored"
+    },
+    "browser_uat": {
+      "result": "Not executed against this candidate; 44 journey cases retained"
+    },
+    "production": {
+      "deployed": false,
+      "live_accounts_changed": false,
+      "live_financial_documents_created": false
+    },
+    "desk_access": {
+      "result": "Passed",
+      "tests": 12,
+      "command": "python -m unittest discover -s tests -p test_desk_landing.py -v",
+      "boundary": "Controlled framework boundaries; actual role/session acceptance remains separate"
+    },
+    "repository_lint": {
+      "result": "Prior candidate failed; all 12 local pre-commit hooks pass after reviewed normalization; exact corrective candidate CI pending",
+      "check": "Frappe Linter",
+      "run_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52815879517",
+      "boundary": "Repository-wide pre-commit and Semgrep are separate from the successful frontend ESLint check",
+      "semgrep": "Original local semgrep ci blocked by automatic disclosure review. Both rule sets retained in pinned network-disabled Docker scan; execution pending."
+    },
+    "dependency_audit": {
+      "result": "Passed",
+      "check": "Vulnerable Dependency Check",
+      "run_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52815879517"
+    },
+    "local_corrective_regressions": {
+      "result": "Passed",
+      "tests": 112,
+      "command": "python -m unittest discover -s tests/unit -v",
+      "boundary": "Production logic with framework/database doubles; not native ORM or ERP integration"
+    },
+    "record_scope": "Historical evidence for the named candidate/local state. Current exact-head CI is authoritative on PR #54.",
+    "current_checks_url": "https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/pull/54/checks"
+  }
+}

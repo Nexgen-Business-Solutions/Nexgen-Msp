@@ -19,14 +19,15 @@ class MSPCustomerProfile(Document):
 		if getdate(self.contract_end_date) < getdate(self.contract_start_date):
 			frappe.throw(_("Contract End Date cannot be earlier than Contract Start Date."))
 
-
 	def validate_eligibility_rows(self):
 		seen = set()
 
 		for row in self.service_eligibility:
 			if row.service_item in seen:
 				frappe.throw(
-					_("Row {0}: service {1} is listed more than once.").format(row.idx, frappe.bold(row.service_item))
+					_("Row {0}: service {1} is listed more than once.").format(
+						row.idx, frappe.bold(row.service_item)
+					)
 				)
 			seen.add(row.service_item)
 

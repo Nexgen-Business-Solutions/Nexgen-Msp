@@ -28,6 +28,7 @@ import {
   type NewPersonValues,
   type RequestActionGroup,
   type RequestSubject,
+  type ServiceRequestSeed,
   type useRequestBuilder,
 } from '../hooks/useRequestBuilder';
 import RequestDevicePicker from './RequestDevicePicker';
@@ -1070,8 +1071,9 @@ const ActionEligibility: React.FC<{
   scopeLabel: string;
   counted: Tally;
   deviceScoped: boolean;
+  mixedScope?: boolean;
   onClose: () => void;
-}> = ({ option, label, scopeLabel, counted, deviceScoped, onClose }) => (
+}> = ({ option, label, scopeLabel, counted, deviceScoped, mixedScope, onClose }) => (
   <Modal
     open
     onClose={onClose}
@@ -1097,7 +1099,7 @@ const ActionEligibility: React.FC<{
         <Figure label="People selected" value={counted.people} />
         <Figure label="Linked devices" value={counted.machines} />
         <Figure
-          label={deviceScoped ? 'Eligible devices' : 'Eligible people'}
+          label={mixedScope ? 'Eligible targets' : deviceScoped ? 'Eligible devices' : 'Eligible people'}
           value={option.applicable_target_count}
         />
         <Figure label="Excluded" value={option.excluded_subject_count} />
@@ -1107,7 +1109,7 @@ const ActionEligibility: React.FC<{
         <table className="w-full">
           <thead className="bg-slate-50">
             <tr>
-              <Th>{deviceScoped ? 'Eligible device' : 'Eligible person'}</Th>
+              <Th>{mixedScope ? 'Eligible target' : deviceScoped ? 'Eligible device' : 'Eligible person'}</Th>
               <Th>Person</Th>
               <Th>Current state</Th>
             </tr>
@@ -1116,7 +1118,7 @@ const ActionEligibility: React.FC<{
             {option.targets.map((target) => (
               <tr key={keyOf(target)}>
                 <td className="px-3 py-2 text-sm font-medium text-slate-900">
-                  {target.device_label
+                  <BusinessText>{target.device_label
                     ? machineIdentity(
                         {
                           label: target.device_label,
@@ -1124,9 +1126,9 @@ const ActionEligibility: React.FC<{
                         },
                         Boolean(target.device_requirement_key)
                       )
-                    : target.full_name}
+                    : target.full_name}</BusinessText>
                 </td>
-                <td className="px-3 py-2 text-sm text-slate-600">{target.full_name}</td>
+                <td className="px-3 py-2 text-sm text-slate-600"><BusinessText>{target.full_name}</BusinessText></td>
                 <td className="px-3 py-2 text-sm text-slate-600">{target.current_state ?? '—'}</td>
               </tr>
             ))}
@@ -1155,7 +1157,7 @@ const ActionEligibility: React.FC<{
             <tbody className="divide-y divide-slate-100">
               {option.exclusions.map((row) => (
                 <tr key={`${row.subject_key}|${row.managed_device ?? 'none'}|${row.reason_code}`}>
-                  <td className="px-3 py-2 text-sm font-medium text-slate-900">{row.full_name}</td>
+                  <td className="px-3 py-2 text-sm font-medium text-slate-900"><BusinessText>{row.full_name}</BusinessText></td>
                   <td className="px-3 py-2 text-sm text-slate-600">
                     {row.device_label
                       ? machineIdentity({
@@ -1538,7 +1540,7 @@ const CompanyServices: React.FC<{
  * act reaches and why it misses the others, and the customer sees that exact list before the
  * action is added.
  */
-const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
+const RequestActionsStep: React.FC<{ builder: Builder; serviceContext?: ServiceRequestSeed | null }> = ({ builder, serviceContext }) => {
   const [picked, setPicked] = useState<Scope | null>(null);
   const [reading, setReading] = useState(false);
   const [service, setService] = useState<{
@@ -1550,6 +1552,7 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
     option: RequestOperationOption;
     label: string;
     deviceScoped: boolean;
+    mixedScope?: boolean;
   } | null>(null);
   const [statusOf, setStatusOf] = useState<RequestServiceOption | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
@@ -1810,6 +1813,8 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
             <p className="py-8 text-center text-sm text-slate-500">Reading what can be asked…</p>
           )}
 
+          {serviceContext && !operations.isLoading && !domains.some((domain) => domain.key !== 'Device' && domain.options.some((card) => card.object_key === serviceContext.serviceItem && card.actions.length > 0)) && <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">No available operation for <BusinessText>{serviceContext.serviceLabel}</BusinessText> in this selection. Review the selected targets or choose another available service.</p>}
+
           {domains
             .filter((domain) =>
               // all selected means all of it: the company's own services are offered there
@@ -1826,7 +1831,7 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
             domain.key === 'Company' ? (
               <CompanyServices
                 key={domain.key}
-                options={domain.options}
+                options={[...domain.options].sort((left, right) => Number(right.object_key === serviceContext?.serviceItem) - Number(left.object_key === serviceContext?.serviceItem))}
                 askedHere={askedHere}
                 onStatus={setStatusOf}
                 onAdd={(option, card, quantity) =>
@@ -1858,8 +1863,8 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {domain.options.map((card) => (
-                        <tr key={card.object_key}>
+                      {[...domain.options].sort((left, right) => Number(right.object_key === serviceContext?.serviceItem) - Number(left.object_key === serviceContext?.serviceItem)).map((card) => (
+                        <tr key={card.object_key} className={card.object_key === serviceContext?.serviceItem ? 'bg-blue-50/50' : undefined}>
                           <td className="px-3 py-2.5 align-middle">
                             <p className="text-sm font-semibold text-slate-900">
                               <BusinessText>{card.object_label}</BusinessText>
@@ -1876,7 +1881,9 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
                               </span>
                             </div>
                             <p className="mt-0.5 text-[10px] text-slate-500">
-                              {card.current_count} active
+                              {counting(counted.people, 'person', 'people')} selected
+                              {card.service_scope !== 'User' &&
+                                ` · ${counting(counted.machines, 'linked device', 'linked devices')}`}
                             </p>
                           </td>
                           <td className="px-3 py-2.5 align-middle">
@@ -1922,6 +1929,30 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
                               >
                                 <Info size={14} />
                               </button>
+                            </div>
+                            <div className="mt-1 flex flex-wrap justify-end gap-x-3 gap-y-1 text-[10px] text-slate-600 max-sm:justify-start">
+                              {card.actions.map((action) => (
+                                <p key={action.operation_code}>
+                                  {action.operation_label}: {action.excluded_subject_count > 0 &&
+                                    <>{exclusionNote(action)} — </>}
+                                  <button
+                                    type="button"
+                                    disabled={operations.isPreviousData}
+                                    aria-label={`${action.operation_label} ${card.object_label}: ${action.excluded_subject_count > 0 ? `Why only ${action.applicable_target_count}?` : 'View eligibility'}`}
+                                    onClick={() => setExplaining({
+                                      option: action,
+                                      label: card.object_label,
+                                      deviceScoped: card.service_scope === 'Device',
+                                      mixedScope: card.service_scope === 'Both',
+                                    })}
+                                    className="font-semibold text-blue-700 hover:underline disabled:cursor-wait disabled:opacity-50"
+                                  >
+                                    {action.excluded_subject_count > 0
+                                      ? `Why only ${action.applicable_target_count}?`
+                                      : 'View eligibility'}
+                                  </button>
+                                </p>
+                              ))}
                             </div>
                           </td>
                         </tr>
@@ -2110,6 +2141,7 @@ const RequestActionsStep: React.FC<{ builder: Builder }> = ({ builder }) => {
           scopeLabel={scope.label}
           counted={counted}
           deviceScoped={explaining.deviceScoped}
+          mixedScope={explaining.mixedScope}
           onClose={() => setExplaining(null)}
         />
       )}

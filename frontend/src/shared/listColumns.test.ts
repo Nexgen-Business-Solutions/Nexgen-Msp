@@ -27,8 +27,8 @@ describe('what every list may show', () => {
       const { columns } = defaultChoice(list);
       const named = list.columns.filter((column) => column.required).map((column) => column.key);
 
-      expect(list.limit, list.id).toBe(LIST_LIMIT);
-      expect(columns.length, list.id).toBeLessThanOrEqual(LIST_LIMIT);
+      expect(list.limit, list.id).toBe(list === INTERNAL_REQUEST_LIST ? 8 : LIST_LIMIT);
+      expect(columns.length, list.id).toBeLessThanOrEqual(list.limit ?? LIST_LIMIT);
       for (const key of named) expect(columns, list.id).toContain(key);
     }
   });
@@ -72,3 +72,8 @@ describe('what a customer may show', () => {
   });
 });
 
+it('preserves request submission and age columns in defaults and saved choices', () => {
+  expect(defaultChoice(INTERNAL_REQUEST_LIST).columns).toEqual(expect.arrayContaining(['submitted_on', 'age']));
+  localStorage.setItem(`msp:columns:${INTERNAL_REQUEST_LIST.id}`, JSON.stringify({ columns: ['request', 'users'], serviceColumns: [] }));
+  expect(loadChoice(INTERNAL_REQUEST_LIST).columns).toEqual(expect.arrayContaining(['submitted_on', 'age']));
+});

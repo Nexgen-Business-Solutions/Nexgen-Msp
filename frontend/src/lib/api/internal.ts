@@ -1,9 +1,12 @@
+import type { DatedServiceState } from './serviceState';
 import { download, get, post, postForm } from './client';
 import type {
   Paginated,
   Mentionable,
   RequestComment,
   RequestConversation,
+  RequestSubjectSnapshot,
+  RequestActionGroupSnapshot,
   SelectableClientUser,
   SelectableDevice,
   SelectablePage,
@@ -98,6 +101,7 @@ export type RequestDetailLine = {
 };
 
 export type RequestDetail = {
+  closure_summary?: import('./requestClosure').RequestClosure | null;
   name: string;
   customer: string;
   billing_run: string | null;
@@ -120,8 +124,8 @@ export type RequestDetail = {
   review: RequestReview | null;
   people?: Record<string, PersonFacts>;
   /** the people and the acts the customer built, when the request was raised from the request builder */
-  subjects?: import('./portal').RequestSubjectSnapshot[];
-  action_groups?: import('./portal').RequestActionGroupSnapshot[];
+  subjects?: RequestSubjectSnapshot[];
+  action_groups?: RequestActionGroupSnapshot[];
 };
 
 export type PersonFacts = {
@@ -177,7 +181,13 @@ export const listRequests = (params: RequestListParams = {}, signal?: AbortSigna
 export const getRequest = (name: string, signal?: AbortSignal) =>
   get<RequestDetail>(`${BASE}.get_request`, { name }, signal);
 
-export const runRequestAction = (payload: { name: string; action: string; reason?: string }) =>
+export const runRequestAction = (payload: {
+  name: string;
+  action: string;
+  reason?: string;
+  remaining_work_disposition?: string;
+  follow_up_owner?: string;
+}) =>
   post<RequestDetail>(`${BASE}.run_request_action`, payload);
 
 export const setRequestLineStatus = (payload: {
@@ -678,7 +688,7 @@ export type ContextDevice = {
   interfaces?: DeviceInterface[];
 };
 
-export type AssignmentInfo = {
+export type AssignmentInfo = DatedServiceState & {
   name: string;
   assignment_scope: string;
   managed_device: string | null;
@@ -814,7 +824,7 @@ export type UserDeviceHistory = Pick<
   'name' | 'hostname' | 'device_type' | 'status' | 'serial_number' | 'held_from' | 'held_until' | 'is_current'
 > & { holder_record: string };
 
-export type UserServiceRow = {
+export type UserServiceRow = DatedServiceState & {
   /** an Item MSP once sold with no MSP service definition on file; internal screens only */
   legacy_service?: boolean;
   name: string;
@@ -854,7 +864,7 @@ export type RemarkEntry = {
   idx: number;
 };
 
-export type UserServiceEntry = {
+export type UserServiceEntry = DatedServiceState & {
   name: string;
   service_item: string;
   service_name: string;
@@ -1067,9 +1077,10 @@ export type DeviceDetail = {
   requests: { name: string; status: string; priority: string; request_type: string; creation: string }[];
   /** a change already asked for this machine that nobody has carried out yet */
   pending_operation: {
-    request: string;
-    status: string;
-    operation_code: string;
+    /** Private pending work still suppresses duplicate requests without disclosing its details. */
+    request: string | null;
+    status: string | null;
+    operation_code: string | null;
     label: string;
     current_holder: string | null;
     current_holder_name: string | null;
@@ -1180,7 +1191,7 @@ export type ServiceAvailabilityTarget = {
   customer: string;
 };
 
-export type ServiceAvailabilityCurrent = {
+export type ServiceAvailabilityCurrent = DatedServiceState & {
   name: string;
   service_item: string;
   item_name: string;
@@ -1260,6 +1271,7 @@ export type ContractOptions = {
 
 export type ContractRow = {
   customer: string;
+  msp_free_of_charge?: number | boolean;
   last_billed_on: string | null;
   contract: string | null;
   contract_title: string | null;
@@ -1306,9 +1318,10 @@ export type ContractServiceRow = {
 };
 
 export type ContractReadiness = {
+  billing_exempt?: boolean;
   billable_assignments: number;
   priced_assignments: number;
-  coverage: number;
+  coverage: number | null;
   blockers: string[];
   ready: boolean;
   price_list_valid_upto: string | null;
@@ -1385,6 +1398,8 @@ export type BillingRunRow = {
 };
 
 export type BillingRunLine = {
+  /** Stable pricing/coverage identity across revalidation. */
+  segment_id?: string;
   idx: number;
   service_assignment: string;
   service_item: string;
@@ -1479,6 +1494,14 @@ export type BillingRunDetail = {
   sales_invoice: string | null;
   invoice_status: string | null;
   invoice_submitted: boolean;
+  notification?: {
+    state: 'Queued' | 'Sent' | 'Skipped' | 'Failed' | 'Unknown';
+    invoice: string;
+    to: string[];
+    cc: string[];
+    error?: string | null;
+    audit_error?: string;
+  } | null;
   /** what the ledger says about the document: 0 draft, 1 posted, 2 cancelled */
   invoice_docstatus: number | null;
   accounting_state: 'Draft' | 'Posted' | 'Cancelled' | null;
@@ -2787,10 +2810,14 @@ export type InvoiceEmailAttempt = {
   on: string | null;
   error?: string | null;
   repeated?: boolean;
+  subject?: string;
+  message?: string | null;
 };
 
 /** An invoice, who it can be sent to, and what was sent before: the billing run's own choice. */
 export type InvoiceEmailRecipients = InvoiceRecipients & {
+  subject: string;
+  message: string;
   invoice: string;
   customer_name: string | null;
   posting_date: string | null;
@@ -2810,17 +2837,25 @@ export const getInvoiceEmailRecipients = (name: string, signal?: AbortSignal) =>
     signal
   );
 
-export const sendInvoiceEmail = (payload: {
+export type InvoiceEmailDraft = {
+  to: string[];
+  cc: string[];
+  subject: string;
+  message: string;
+};
+
+export const sendInvoiceEmail = (payload: InvoiceEmailDraft & {
   name: string;
-  /** addresses the screen offered, never typed: the contact is written to, the rest copied */
-  recipients: string[];
-  /** the same attempt replayed is one attempt; a deliberate resend carries a new id */
+  /** One reviewed send, retained on an interrupted response; a resend uses a new id. */
   request_id: string;
-}) =>
-  post<InvoiceEmailAttempt>(`${BASE}.send_sales_invoice_email`, {
-    ...payload,
-    recipients: JSON.stringify(payload.recipients),
-  });
+}) => post<InvoiceEmailAttempt>(`${BASE}.send_sales_invoice_email`, {
+  ...payload,
+  to: JSON.stringify(payload.to),
+  cc: JSON.stringify(payload.cc),
+});
+
+export const downloadInvoiceEmailPdf = (invoice: string) =>
+  download(`${BASE}.download_sales_invoice_email_pdf`, { name: invoice }, `Invoice-${invoice}.pdf`);
 
 /** What the last charged period of one contract left behind, people named. */
 export type PendingAdjustments = {
@@ -3256,6 +3291,7 @@ export type CustomerAuthority = {
 export type AccountRights = {
   user: string;
   customer: string | null;
+  customers: string[];
   is_customer_account: boolean;
   named: boolean;
   department: string | null;
@@ -3266,13 +3302,14 @@ export type AccountRights = {
   effective_from: string | null;
   effective_to: string | null;
   deciding: boolean;
+  authority_enabled: boolean;
 };
 
-export const getAccountRights = (user: string, signal?: AbortSignal) =>
-  get<AccountRights>(`${BASE}.get_account_rights`, { user }, signal);
+export const getAccountRights = (user: string, signal?: AbortSignal, customer?: string) =>
+  get<AccountRights>(`${BASE}.get_account_rights`, { user, customer }, signal);
 
-export const setAccountRights = (user: string, rights: Record<string, unknown>) =>
-  post<AccountRights>(`${BASE}.set_account_rights`, { user, rights: JSON.stringify(rights) });
+export const setAccountRights = (user: string, rights: Record<string, unknown>, customer?: string) =>
+  post<AccountRights>(`${BASE}.set_account_rights`, { user, customer, rights: JSON.stringify(rights) });
 
 export const getCustomerAuthority = (customer: string, signal?: AbortSignal) =>
   get<CustomerAuthority>(`${BASE}.get_customer_authority`, { customer }, signal);
@@ -3464,6 +3501,18 @@ export type TeamOptions = {
 export const getTeamOptions = (signal?: AbortSignal) =>
   get<TeamOptions>(`${BASE}.get_team_options`, undefined, signal);
 
+export type InvitationDelivery = {
+  /** Kept for callers that already display the invitation's intended address. */
+  sent_to: string;
+  state: 'Queued' | 'Failed' | 'Unknown';
+  error?: string | null;
+};
+
+export type CreatedAccount = TeamMemberDetail & {
+  /** Account creation succeeds independently of the optional invitation. */
+  invitation: InvitationDelivery | null;
+};
+
 export const createAccount = (payload: {
   email: string;
   first_name: string;
@@ -3472,10 +3521,10 @@ export const createAccount = (payload: {
   role: string;
   customer?: string;
   send_email?: number;
-}) => post<TeamMember>(`${BASE}.create_account`, payload);
+}) => post<CreatedAccount>(`${BASE}.create_account`, payload);
 
 export const resendTeamInvitation = (email: string) =>
-  post<{ sent_to: string }>(`${BASE}.resend_team_invitation`, { email });
+  post<InvitationDelivery>(`${BASE}.resend_team_invitation`, { email });
 
 export const setTeamRole = (payload: { email: string; role: string }) =>
   post<TeamMember[]>(`${BASE}.set_team_role`, payload);
@@ -3532,6 +3581,7 @@ export const reactivateClientUser = (name: string) =>
 
 export const setBillingLineDiscount = (payload: {
   name: string;
+  segment_id?: string;
   service_assignment: string;
   discount_percent: number;
 }) => post<BillingRunDetail>(`${BASE}.set_billing_line_discount`, payload);

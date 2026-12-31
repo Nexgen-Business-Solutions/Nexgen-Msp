@@ -698,7 +698,7 @@ describe('step 1 — review lines', () => {
   it('reads the request through the shared presentation, action groups first', async () => {
     await renderPage(reviewing());
 
-    const group = await screen.findByText('Add VPN', { selector: 'p.text-sm' });
+    const group = await screen.findByText((_text, element) => element?.matches('p.text-sm') === true && element.textContent === 'Add VPN');
     expect(group).toBeInTheDocument();
     expect(screen.getByText('2 targets from 2 people')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'People' })).toBeInTheDocument();
@@ -836,7 +836,7 @@ describe('step 1 — review lines', () => {
   it('will not reject a line without a reason', async () => {
     await renderPage(reviewing());
 
-    const firstLine = (await screen.findByText('Person 1', { selector: 'td' })).closest('tr') as HTMLElement;
+    const firstLine = (await screen.findByText((_text, element) => element?.matches('tr[data-line-idx] > td') === true && element.textContent === 'Person 1')).closest('tr') as HTMLElement;
     fireEvent.click(within(firstLine).getByRole('button', { name: /^reject$/i }));
     const dialog = await screen.findByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: /reject line/i });
@@ -861,7 +861,7 @@ describe('step 1 — review lines', () => {
     await renderPage(reviewing());
     vi.mocked(internal.setRequestLineStatus).mockResolvedValue(reviewing());
 
-    const second = (await screen.findByText('Person 2', { selector: 'td' })).closest('tr') as HTMLElement;
+    const second = (await screen.findByText((_text, element) => element?.matches('tr[data-line-idx] > td') === true && element.textContent === 'Person 2')).closest('tr') as HTMLElement;
     fireEvent.click(within(second).getByRole('button', { name: /^accept$/i }));
 
     await waitFor(() =>
@@ -877,7 +877,7 @@ describe('step 1 — review lines', () => {
     await renderPage(reviewing([line(4)]), undefined, presentationOf([target(4)]));
     vi.mocked(internal.setRequestLineStatus).mockResolvedValue(reviewing([line(4)]));
 
-    const group = (await screen.findByText('Add VPN', { selector: 'p.text-sm' })).closest('[data-group]') as HTMLElement;
+    const group = (await screen.findByText((_text, element) => element?.matches('p.text-sm') === true && element.textContent === 'Add VPN')).closest('[data-group]') as HTMLElement;
     expect(within(group).queryByRole('table')).not.toBeInTheDocument();
     expect(within(group).getAllByRole('button', { name: /^accept$/i })).toHaveLength(1);
     expect(within(group).getAllByRole('button', { name: /^reject$/i })).toHaveLength(1);
@@ -917,7 +917,7 @@ describe('step 1 — review lines', () => {
       presentationOf([target(1), target(2, { line_status: 'Rejected', rejection_reason: 'Duplicate licence' })])
     );
 
-    const second = (await screen.findByText('Person 2', { selector: 'td' })).closest('tr') as HTMLElement;
+    const second = (await screen.findByText((_text, element) => element?.matches('tr[data-line-idx] > td') === true && element.textContent === 'Person 2')).closest('tr') as HTMLElement;
     expect(within(second).getByText('REJECTED')).toBeInTheDocument();
     expect(within(second).getByText('Duplicate licence')).toBeInTheDocument();
     expect(within(second).queryByRole('button', { name: /^reject$/i })).not.toBeInTheDocument();
@@ -3046,7 +3046,7 @@ describe('a machine to prepare for somebody on file', () => {
     const row = (await screen.findByText('LAPTOP-NEW', { exact: false })).closest('tr') as HTMLElement;
     expect(within(row).getByText('Person 1')).toBeInTheDocument();
     expect(within(row).getByText('UNRESOLVED')).toBeInTheDocument();
-    expect(within(row).getByText('Add Sophos')).toBeInTheDocument();
+    expect(within(row).getByText((_text, element) => element?.tagName === 'P' && element.textContent === 'Add Sophos')).toBeInTheDocument();
     expect(within(row).queryByText('NEW')).not.toBeInTheDocument();
     expect(screen.queryByText(/unnamed person/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^new person$/i)).not.toBeInTheDocument();
@@ -3092,7 +3092,7 @@ describe('a request that is no longer worked on', () => {
     await renderPage(request({ status: 'Completed' } as never), executed({ status: 'Completed' }), shown);
 
     expect(await screen.findByText('Completed request · final intent and fulfilment outcome.')).toBeInTheDocument();
-    expect(screen.getByText('Add Microsoft 365')).toBeInTheDocument();
+    expect(screen.getByText((_text, element) => element?.tagName === 'P' && element.textContent === 'Add Microsoft 365')).toBeInTheDocument();
     expect(screen.getByText('Created during fulfilment')).toBeInTheDocument();
     expect(screen.getByText('Existing Device selected')).toBeInTheDocument();
 
@@ -3110,5 +3110,30 @@ describe('what the page must never show', () => {
 
     expect(screen.queryByText(/portal access/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/invite/i)).not.toBeInTheDocument();
+  });
+});
+
+
+describe('closing a request after work was performed', () => {
+  it('requires the unfinished-work disposition and sends it with the decision', async () => {
+    const work = plan({ action_groups: [actionGroup([
+      card({ name: 'DONE', status: 'Completed', display_status: 'Completed' }),
+      card({ name: 'WAIT', status: 'Blocked', display_status: 'Needs information' }),
+    ])] });
+    vi.mocked(internal.runRequestAction).mockResolvedValue(request({ status: 'Rejected' }));
+    await renderPage(request(), work);
+    await waitFor(() => expect(internal.getRequestExecutionPlan).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Reason' }), { target: { value: 'Vendor action unavailable' } });
+    expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'What happens to unfinished work?' }), {
+      target: { value: 'I will follow up with the vendor tomorrow.' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(internal.runRequestAction).toHaveBeenCalledWith({
+      name: 'SR-0001', action: 'reject', reason: 'Vendor action unavailable',
+      remaining_work_disposition: 'I will follow up with the vendor tomorrow.',
+    }));
   });
 });

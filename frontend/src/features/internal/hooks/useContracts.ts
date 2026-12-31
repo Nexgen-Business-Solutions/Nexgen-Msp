@@ -90,8 +90,11 @@ export const useSaveCustomerAuthority = (customer: string) => {
 
   return useMutation({
     mutationFn: internal.saveCustomerAuthority,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: authorityKeys.one(customer) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: authorityKeys.one(customer) });
+      queryClient.invalidateQueries({ queryKey: ['team', 'rights'] });
+      queryClient.invalidateQueries({ queryKey: ['internal', 'team'] });
+    },
   });
 };
 

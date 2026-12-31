@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as internal from '@/lib/api/internal';
 import type {
   ContractDetail,
+  ContractServiceRow,
   ServiceAvailability,
   ServiceAvailabilityCurrent,
 } from '@/lib/api/internal';
@@ -32,6 +33,13 @@ const contract = {
   services: [],
   readiness: { ready: true, blockers: [] },
 } as unknown as ContractDetail;
+
+const unpricedService: ContractServiceRow = {
+  service_item: 'EMAIL', service_name: 'Business email', is_eligible: 1,
+  negotiated_rate: null, valid_from: null, valid_upto: null,
+  open_assignments: 2, billable_assignments: 2, in_use: true,
+  rate_versions: 0, covered_by_contract: null,
+};
 
 const heldService = (
   overrides: Partial<ServiceAvailabilityCurrent> = {}
@@ -152,11 +160,41 @@ describe('acting on a service the company holds', () => {
     expect(offered(menu)).toEqual(['Cancel pending service']);
   });
 
-  it('still offers to cancel a pending service carrying a dated change', async () => {
-    const menu = await openMenu(
-      heldService({ operational_status: 'Pending Setup', dated_change: true }),
-    );
-
-    expect(offered(menu)).toEqual(['Cancel pending service']);
+  it('does not cancel a provisioned service whose start is scheduled', async () => {
+    const row = heldService({
+      operational_status: 'Pending Setup',
+      recorded_operational_status: 'Active',
+      dated_change: true,
+      scheduled_changes: [{ action: 'activate', effective_date: '2099-12-01', status: 'Active' }],
+    });
+    await show(row);
+    expect(rowTrigger(row)).toBeDisabled();
+    expect(rowTrigger(row)).toHaveAccessibleDescription(DATED_REASON);
+    expect(screen.getByText('Starts on 2099-12-01')).toBeInTheDocument();
+    expect(screen.queryByText('Cancel pending service')).not.toBeInTheDocument();
   });
+});
+
+it('describes free-of-charge billing without contradicting an existing contract', async () => {
+  vi.mocked(internal.getCustomerDetails).mockResolvedValue({
+    customer_name: 'Acme Corp', msp_free_of_charge: 1, disabled: 0,
+    can: { manage_pricing: true }, counts: { users: 0, devices: 0, contracts: 1 },
+  } as never);
+  vi.mocked(internal.getContract).mockResolvedValue({ ...contract, services: [unpricedService], readiness: { ready: false, coverage: 0, billable_assignments: 2, priced_assignments: 0, blockers: ['Rates are missing.'] } } as never);
+  await show(heldService());
+  expect(screen.getByText('Billing exempt')).toBeInTheDocument();
+  expect(screen.queryByText('0%')).not.toBeInTheDocument();
+  expect(screen.queryByText(/no contract, no rates/i)).not.toBeInTheDocument();
+  expect(screen.queryByText('Rates are missing.')).not.toBeInTheDocument();
+  expect(screen.queryByText('blocking')).not.toBeInTheDocument();
+  expect(screen.getByText('No rate recorded')).toBeInTheDocument();
+  expect(screen.getByText('1 contract')).toBeInTheDocument();
+});
+
+it('retains missing-rate blockers for a chargeable customer', async () => {
+  vi.mocked(internal.getContract).mockResolvedValue({ ...contract, services: [unpricedService], readiness: { ready: false, coverage: 0, billable_assignments: 2, priced_assignments: 0, blockers: ['Rates are missing.'] } } as never);
+  await show(heldService());
+  expect(screen.getByText('0%')).toBeInTheDocument();
+  expect(screen.getByText('Rates are missing.')).toBeInTheDocument();
+  expect(screen.getByText('blocking')).toBeInTheDocument();
 });

@@ -30,9 +30,7 @@ def move_column(doctype, old=OLD, new=NEW):
 
 	rename_field(doctype, old, new)
 
-	stranded = frappe.db.sql(
-		f"select count(*) from `{table}` where not (`{new}` <=> `{old}`)"
-	)[0][0]
+	stranded = frappe.db.sql(f"select count(*) from `{table}` where not (`{new}` <=> `{old}`)")[0][0]
 
 	if stranded:
 		frappe.throw(f"{doctype}: {stranded} row(s) did not carry {old} into {new}.")

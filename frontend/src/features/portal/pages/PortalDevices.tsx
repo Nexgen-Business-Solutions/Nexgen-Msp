@@ -1,6 +1,9 @@
+import BusinessText from '@/shared/components/BusinessText';
+import { useListDetailLink } from '@/shared/hooks/useListReturn';
 import { useScopedWorkspace } from '@/shared/layout/useScopedWorkspace';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { usePortalListContext } from '../hooks/usePortalListContext';
+import { useNavigate } from 'react-router-dom';
 import { Eye, FilePlus2, Laptop, UserX } from 'lucide-react';
 import DataTable from '@/shared/components/DataTable';
 import FilterBar, { type FilterState } from '@/shared/components/FilterBar';
@@ -36,14 +39,8 @@ export default function PortalDevices() {
   const rights = useMyApprovalRights();
   const canSubmit = !scoped && rights.data?.can_submit !== false;
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [filters, setFilters] = useState<FilterState>({
-    ...EMPTY,
-    service: params.get('service') ?? '',
-  });
-  const [search, setSearch] = useState('');
-  const [start, setStart] = useState(0);
-  const [pageLength, setPageLength] = useState(20);
+  const detailLink = useListDetailLink();
+  const { filters, setFilters, search, setSearch, start, setStart, pageLength, setPageLength } = usePortalListContext(EMPTY);
 
   const summary = usePortalSummary();
   const services = useSubscribedServices();
@@ -69,13 +66,13 @@ export default function PortalDevices() {
           <td key={key} className="whitespace-nowrap px-4 py-3">
             <button
               type="button"
-              onClick={() => navigate(`/msp/devices/${row.name}`)}
+              onClick={() => navigate(detailLink(`/msp/devices/${encodeURIComponent(row.name)}`))}
               className="text-sm font-semibold text-slate-900 transition-colors hover:text-blue-700"
             >
-              {row.hostname}
+              <BusinessText>{row.hostname}</BusinessText>
             </button>
             {row.serial_number ? (
-              <p className="mt-0.5 font-mono text-xs text-slate-500">{row.serial_number}</p>
+              <p className="mt-0.5 font-mono text-xs text-slate-500"><BusinessText>{row.serial_number}</BusinessText></p>
             ) : (
               <p className="mt-0.5 text-xs text-slate-300">No serial</p>
             )}
@@ -123,7 +120,7 @@ export default function PortalDevices() {
                         {INTERFACE_LABEL[item.interface_type] ?? item.interface_type}
                       </span>
                       <span className="font-mono text-xs tracking-tight text-slate-800">
-                        {item.mac_address}
+                        <BusinessText>{item.mac_address}</BusinessText>
                       </span>
                     </div>
                   ))}
@@ -176,7 +173,6 @@ export default function PortalDevices() {
 
   const apply = (values: FilterState) => {
     setFilters(values);
-    setStart(0);
   };
 
   return (
@@ -207,10 +203,7 @@ export default function PortalDevices() {
         search={search}
         searchPlaceholder="Search a hostname, a serial or a holder…"
         subtitle="Every machine we look after for you."
-        onSearch={(value) => {
-          setSearch(value);
-          setStart(0);
-        }}
+        onSearch={setSearch}
         onApply={apply}
         onClear={() => apply(EMPTY)}
         onRefresh={() => list.refetch()}
@@ -254,17 +247,14 @@ export default function PortalDevices() {
         rowCount={rows.length}
         isLoading={list.isLoading}
         error={list.error}
-        emptyLabel="No machine matches these filters."
+        emptyLabel={search || Object.values(filters).some(Boolean) ? 'No machine matches these filters.' : 'No devices are available for this company.'}
         showToolbar={false}
         start={start}
         pageLength={pageLength}
         total={list.data?.total ?? 0}
         onPrevious={() => setStart(Math.max(start - pageLength, 0))}
         onNext={() => setStart(start + pageLength)}
-        onPageLengthChange={(size) => {
-          setPageLength(size);
-          setStart(0);
-        }}
+        onPageLengthChange={setPageLength}
       >
         {rows.map((row) => (
           <tr key={row.name} className="transition-colors hover:bg-slate-50">
@@ -276,7 +266,7 @@ export default function PortalDevices() {
                     {
                       label: 'Open device',
                       icon: Eye,
-                      onClick: () => navigate(`/msp/devices/${row.name}`),
+                      onClick: () => navigate(detailLink(`/msp/devices/${encodeURIComponent(row.name)}`)),
                     },
                     // a request is about a person, so it is offered for whoever holds it
                     ...(canSubmit && row.assigned_client_user

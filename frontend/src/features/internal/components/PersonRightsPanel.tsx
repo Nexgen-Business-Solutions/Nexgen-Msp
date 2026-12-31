@@ -27,13 +27,14 @@ const meaning = (customer: string, canSubmit: boolean, canApprove: boolean) => {
   if (canSubmit) {
     return `Their requests wait for someone at ${customer} who may approve.`;
   }
-  return `Not named: they may raise requests, which wait for someone at ${customer} who may approve.`;
+  return `No request or approval rights have been granted for ${customer}.`;
 };
 
 /** What one account decides for its company, edited where the account lives and saved as one. */
 const PersonRightsPanel: React.FC<Props> = ({ user }) => {
-  const rights = useAccountRights(user);
-  const save = useSetAccountRights(user);
+  const [customer, setCustomer] = useState('');
+  const rights = useAccountRights(user, customer || undefined);
+  const save = useSetAccountRights(user, rights.data?.customer ?? undefined);
   const departmentOptions = useDepartmentOptions(rights.data?.customer ?? null);
 
   const data = rights.data;
@@ -53,7 +54,12 @@ const PersonRightsPanel: React.FC<Props> = ({ user }) => {
     (departmentOptions.isLoading || Boolean(departmentOptions.error) || departmentChoices.length === 0);
 
   useEffect(() => {
-    if (!data) return;
+    setCustomer('');
+    setDirty(false);
+  }, [user]);
+
+  useEffect(() => {
+    if (!data?.customer) return;
     setForm({ can_submit: Boolean(data.can_submit), can_approve: Boolean(data.can_approve) });
     setDepartment(data.department ?? '');
     setDirty(false);
@@ -69,6 +75,8 @@ const PersonRightsPanel: React.FC<Props> = ({ user }) => {
     }
   };
 
+  if (rights.isLoading) return <p className="p-5 text-sm text-slate-500">Loading decision rights…</p>;
+  if (rights.error instanceof Error) return <p role="alert" className="p-5 text-sm text-red-700">{rights.error.message}</p>;
   if (!data || !data.is_customer_account) return null;
 
   return (
@@ -78,14 +86,32 @@ const PersonRightsPanel: React.FC<Props> = ({ user }) => {
           <SectionIcon icon={Users} />
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-slate-900">
-              What they decide for their company
+              Customer decision rights
             </h2>
             <p className="mt-0.5 text-sm text-slate-400">
-              Given to this account by name, for {data.customer}.
+              {data.customer ? `Given to this account by name, for ${data.customer}.` : 'Choose the company whose rights you want to review.'}
             </p>
           </div>
         </div>
 
+        {(data.customers ?? []).length > 1 && (
+          <label className="mt-4 block text-sm font-medium text-slate-700">
+            Customer for decision rights
+            <select
+              value={data.customer ?? ''}
+              disabled={dirty || save.isLoading}
+              onChange={(event) => setCustomer(event.target.value)}
+              className="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-2.5"
+            >
+              <option value="">Select a company</option>
+              {data.customers.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+        )}
+        {!data.customer && (data.customers ?? []).length === 0 && (
+          <p className="mt-4 text-sm text-amber-800">This account has no active customer membership. Review its access references first.</p>
+        )}
+        {data.customer && <>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {RIGHTS.map((right) => (
             <label
@@ -168,7 +194,9 @@ const PersonRightsPanel: React.FC<Props> = ({ user }) => {
         {data.named && !data.deciding && (
           <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
             <ShieldCheck size={16} className="mt-0.5 shrink-0 text-amber-600" />
-            {data.status === 'Inactive'
+            {data.authority_enabled === false
+              ? `Decision rights are disabled for ${data.customer}. The saved relationship is preserved.`
+              : data.status === 'Inactive'
               ? `This relationship is stood down, so they decide nothing for ${data.customer} at the moment. Put it back in force on the customer screen.`
               : data.effective_to
                 ? `This relationship ended on ${String(data.effective_to).slice(0, 10)}, so they decide nothing for ${data.customer} now.`
@@ -189,6 +217,13 @@ const PersonRightsPanel: React.FC<Props> = ({ user }) => {
         )}
 
         <div className="mt-4 flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+          {dirty && (
+            <button type="button" disabled={save.isLoading} className="text-sm text-slate-600" onClick={() => {
+              setForm({ can_submit: Boolean(data.can_submit), can_approve: Boolean(data.can_approve) });
+              setDepartment(data.department ?? '');
+              setDirty(false);
+            }}>Discard changes</button>
+          )}
           {!dirty && save.isSuccess && (
             <span className="inline-flex items-center gap-1.5 text-sm text-emerald-600">
               <CircleCheck size={15} />
@@ -208,6 +243,7 @@ const PersonRightsPanel: React.FC<Props> = ({ user }) => {
             )}
           </button>
         </div>
+        </>}
       </div>
     </div>
   );

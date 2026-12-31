@@ -69,6 +69,7 @@ const show = (state: AccountAccess, rights: AccountAbilities = abilities()) =>
 const expand = () => fireEvent.click(screen.getByRole('button', { name: 'Show access and rights' }));
 
 beforeEach(() => {
+  vi.clearAllMocks();
   vi.mocked(internal.resolveAccountAccess).mockResolvedValue({} as never);
   vi.mocked(internal.getTeamOptions).mockResolvedValue({
     internal_roles: [],
@@ -108,7 +109,7 @@ describe('the access references of an account', () => {
     expect(screen.getByText('Customer access needs review')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The Customer references on this account do not agree. Access remains restricted until the references are corrected.'
+        'Customer membership requires a matching Contact link and User Permission. Review any difference before granting access.'
       )
     ).toBeInTheDocument();
     expect(internal.resolveAccountAccess).not.toHaveBeenCalled();
@@ -120,7 +121,7 @@ describe('the access references of an account', () => {
     expect(screen.getByText('Reconcile Customer access?')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'This account answers for one company. It will see that company and no other.'
+        'Both membership references will match the selected companies. An empty selection revokes all customer access.'
       )
     ).toBeInTheDocument();
 
@@ -146,12 +147,12 @@ describe('the access references of an account', () => {
     expect(screen.queryByText('Needs review')).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'The MSP staff role grants access across customers.'
+        'The MSP staff role grants access across customers. Customer membership controls which companies this account represents.'
       )
     ).toBeInTheDocument();
 
     expand();
-    expect(screen.queryByRole('button', { name: 'Use the Contact link' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose companies' })).toBeInTheDocument();
   });
 });
 
@@ -196,7 +197,7 @@ describe('what the account may do', () => {
     expect(screen.queryByText('Reach')).not.toBeInTheDocument();
   });
 
-  it('answers for an account that is not a customer one, which has no references to show', () => {
+  it('allows a staff account to review its independent customer memberships', () => {
     show(
       access({ status: 'NOT_CUSTOMER_ACCOUNT', customer_roles: [], internal_roles: ['MSP Technician'] }),
       abilities({
@@ -218,8 +219,8 @@ describe('what the account may do', () => {
     expand();
     expect(screen.getByText('What a Technician can do here')).toBeInTheDocument();
     expect(screen.getByText('Carry requests out')).toBeInTheDocument();
-    expect(screen.queryByText('Contact link')).not.toBeInTheDocument();
-    expect(screen.queryByText('User Permission')).not.toBeInTheDocument();
+    expect(screen.getByText('Contact link')).toBeInTheDocument();
+    expect(screen.getByText('User Permission')).toBeInTheDocument();
   });
 
   it('names the role with the article its own name asks for', () => {
@@ -238,64 +239,41 @@ describe('what the account may do', () => {
   });
 });
 
-describe('settling which company the account answers for', () => {
-  const conflict = () =>
-    access({
-      status: 'CUSTOMER_REFERENCE_CONFLICT',
-      message: 'Customer access references disagree.',
-      contact_customers: ['ACME'],
-      permission_customers: ['BETA'],
-    });
-
-  it('offers one company to pick from a searchable list, never a typed-in line', async () => {
-    show(conflict());
+describe('reviewing customer memberships', () => {
+  it('can select several companies and reviews both original references before saving', async () => {
+    show(access({ status: 'CUSTOMER_REFERENCE_CONFLICT', contact_customers: ['ACME'], permission_customers: ['BETA'] }));
     expand();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Choose the company' }));
-
-    expect(screen.queryByPlaceholderText('Customer A, Customer B')).not.toBeInTheDocument();
-    expect(screen.getByText('Company')).toBeInTheDocument();
-    // the company already on the Contact is the one offered first
-    expect(screen.getByTitle('ACME')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTitle('ACME'));
-    await waitFor(() => expect(screen.getByRole('listbox')).toBeInTheDocument());
-    expect(screen.getByRole('option', { name: /GAMMA/ })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('option', { name: /GAMMA/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose companies' }));
+    const acme = await screen.findByRole('checkbox', { name: 'ACME' });
+    expect(acme).not.toBeChecked();
+    fireEvent.click(acme);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'BETA' }));
+    expect(screen.getByText('Contact links before')).toBeInTheDocument();
+    expect(screen.getByText('User Permissions before')).toBeInTheDocument();
+    expect(screen.getByText('Both references after')).toBeInTheDocument();
+    expect(screen.getByText('ACME, BETA')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Apply access references' }));
-
-    await waitFor(() =>
-      expect(vi.mocked(internal.resolveAccountAccess).mock.calls[0][0]).toEqual({
-        email: 'someone@acme.test',
-        customers: ['GAMMA'],
-      })
-    );
+    await waitFor(() => expect(vi.mocked(internal.resolveAccountAccess).mock.calls[0][0]).toEqual({
+      email: 'someone@acme.test', customers: ['ACME', 'BETA'],
+    }));
   });
 
-  it('sends exactly one company, never a list', async () => {
-    show(conflict());
+  it('revokes all memberships only after review, including on a healthy account', async () => {
+    show(access());
     expand();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Choose the company' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke all customer membership' }));
+    expect(internal.resolveAccountAccess).not.toHaveBeenCalled();
+    expect(screen.getByText('None')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Apply access references' }));
-
-    await waitFor(() =>
-      expect(vi.mocked(internal.resolveAccountAccess).mock.calls[0][0]).toEqual({
-        email: 'someone@acme.test',
-        customers: ['ACME'],
-      })
-    );
+    await waitFor(() => expect(vi.mocked(internal.resolveAccountAccess).mock.calls[0][0]).toEqual({
+      email: 'someone@acme.test', customers: [],
+    }));
   });
 
-  it('speaks of one company, not of several', () => {
-    show(conflict());
+  it('explains that changing a mixed account membership preserves global staff reach', () => {
+    show(access({ status: 'STAFF_WITH_CUSTOMER_ROLE', internal_roles: ['MSP Technician'] }));
     expand();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Use the Contact link' }));
-
-    expect(
-      screen.getByText('This account answers for one company. It will see that company and no other.')
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke all customer membership' }));
+    expect(screen.getByText('Review the customer memberships below. The staff role continues to grant access across customers.')).toBeInTheDocument();
   });
 });

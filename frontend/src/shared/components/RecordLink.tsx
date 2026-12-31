@@ -1,4 +1,5 @@
 import React from 'react';
+import BusinessText from './BusinessText';
 import { ExternalLink } from 'lucide-react';
 
 type Props = {
@@ -17,7 +18,7 @@ type Props = {
  * opens beside it and this page stays exactly where it was.
  */
 const RecordLink: React.FC<Props> = ({ name, kind, children, className = '' }) => {
-  if (!name) return <>{children}</>;
+  if (!name) return <BusinessText>{children}</BusinessText>;
 
   return (
     <a
@@ -28,7 +29,7 @@ const RecordLink: React.FC<Props> = ({ name, kind, children, className = '' }) =
       onClick={(event) => event.stopPropagation()}
       className={`group/record inline-flex max-w-full items-center gap-1 hover:text-blue-700 hover:underline ${className}`}
     >
-      {children !== undefined && <span className="truncate">{children}</span>}
+      {children !== undefined && <BusinessText className="truncate">{children}</BusinessText>}
       <ExternalLink
         size={11}
         className="shrink-0 text-slate-300 transition-colors group-hover/record:text-blue-600"

@@ -16,6 +16,8 @@ import Avatar from '@/shared/components/Avatar';
 import ConfirmModal from '@/shared/components/ConfirmModal';
 import PersonRightsPanel from '../components/PersonRightsPanel';
 import AccessReferencesPanel from '../components/AccessReferencesPanel';
+import InvitationFeedback from '../components/InvitationFeedback';
+import type { InvitationDelivery } from '@/lib/api/internal';
 import { useSession } from '@/shared/hooks/useSession';
 import {
   useResendTeamInvitation,
@@ -71,23 +73,23 @@ const Fact = ({ label, value }: { label: string; value: React.ReactNode }) => (
 const ACTION_CLASS =
   'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400';
 
-/** What each role opens — the old one always closes behind it. */
+/** Each confirmation names the independent grant being changed. */
 const ROLE_CHANGE: Record<string, { title: string; gains: string }> = {
   'MSP System Admin': {
     title: 'Make them an MSP System administrator?',
-    gains: 'They will reach billing, contracts, settings and the Frappe desk.',
+    gains: 'This explicitly grants administration of every customer, including billing, contracts and settings.',
   },
   'MSP Technician': {
     title: 'Make them a MSP Technician?',
-    gains: 'They will handle requests, people and devices, without billing, contracts or settings.',
+    gains: 'This explicitly grants operational access across every customer, including requests, people and devices.',
   },
   'MSP Customer Manager': {
     title: 'Make them a MSP Customer Manager?',
-    gains: 'They will use the customer portal for their company, invoices included.',
+    gains: 'This grants Customer Manager access for their linked companies, including invoices when acting as a customer-only account.',
   },
   'MSP Customer Operator': {
     title: 'Make them a MSP Customer Operator?',
-    gains: 'They will use the customer portal for their company, without the invoices.',
+    gains: 'This grants Customer Operator access for their linked companies.',
   },
 };
 
@@ -134,7 +136,11 @@ export default function AccountDetail() {
   const isRoot = account.name === 'Administrator';
   // the readable names come with the options, so a renamed role is never shown raw
   const labels = options.data?.labels ?? {};
-  const otherRoles = (options.data?.roles ?? []).filter((role) => role !== account.role);
+  const otherRoles = (options.data?.roles ?? []).filter((role) => !account.roles.includes(role));
+  const invitation: InvitationDelivery | null = resend.variables === account.name
+    ? resend.data ?? (resend.error ? { sent_to: account.name, state: 'Unknown' } : null)
+    : null;
+  const invitationPending = resend.isLoading && resend.variables === account.name;
 
   return (
     <div className="space-y-5 px-6 pb-6 pt-4">
@@ -179,27 +185,29 @@ export default function AccountDetail() {
             <button
               type="button"
               onClick={() => resend.mutate(account.name)}
-              disabled={resend.isLoading}
+              disabled={invitationPending || Boolean(invitation && invitation.state !== 'Failed')}
               title="Email a fresh link to set a password"
               className={ACTION_CLASS}
             >
               <KeyRound size={15} />
-              {resend.isSuccess ? 'Invitation sent' : 'Send a password link'}
+              {invitationPending ? 'Queueing invitation…' : invitation?.state === 'Queued'
+                ? 'Invitation queued' : invitation?.state === 'Failed'
+                  ? 'Try invitation again' : invitation ? 'Review delivery before resending' : 'Send a password link'}
             </button>
           )}
 
-          {account.role && !isRoot && otherRoles.length > 0 && (
+          {!isRoot && otherRoles.length > 0 && (
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setRoleMenu((open) => !open)}
                 disabled={setRole.isLoading}
                 aria-expanded={roleMenu}
-                title="Move this account to another role"
+                title="Change an explicit staff or customer role grant"
                 className={ACTION_CLASS}
               >
                 <ShieldCheck size={15} />
-                Change role
+                Edit role grants
                 <ChevronDown
                   size={14}
                   className={`transition-transform ${roleMenu ? 'rotate-180' : ''}`}
@@ -227,7 +235,7 @@ export default function AccountDetail() {
                         className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
                       >
                         <ShieldCheck size={15} className="text-slate-400" />
-                        Make {labels[role] ?? role}
+                        Set {labels[role] ?? role}
                       </button>
                     ))}
                   </div>
@@ -272,6 +280,8 @@ export default function AccountDetail() {
 
         </div>
 
+        {invitation && !invitationPending && <div className="mt-4"><InvitationFeedback receipt={invitation} /></div>}
+
         <div className="mt-5 grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
           <Fact label="Role" value={account.role || 'None'} />
           <Fact label="Account type" value={account.user_type} />
@@ -287,6 +297,7 @@ export default function AccountDetail() {
             }
           />
           <Fact label="Created on" value={fmtDate(account.creation)} />
+          <Fact label="MSP role grants" value={account.roles.map((role) => labels[role] ?? role).join(', ') || 'None'} />
           <Fact label="Last sign-in" value={fmtMoment(account.last_login)} />
           <Fact label="Last seen" value={fmtMoment(account.last_active)} />
           <Fact
@@ -296,11 +307,7 @@ export default function AccountDetail() {
           <Fact
             label="Sees"
             value={
-              account.customers.length > 0
-                ? account.customers.join(', ')
-                : account.roles.some((role) => role.startsWith('MSP Customer'))
-                  ? 'Nothing — no customer linked'
-                  : 'Every customer'
+              account.abilities.scope
             }
           />
         </div>
@@ -367,8 +374,8 @@ export default function AccountDetail() {
         open={Boolean(promoting)}
         tone="warning"
         title={ROLE_CHANGE[promoting ?? '']?.title ?? 'Change their role?'}
-        description={`${ROLE_CHANGE[promoting ?? '']?.gains ?? ''} Their current role is taken away: an account holds one role only.`}
-        confirmLabel="Change the role"
+        description={`${ROLE_CHANGE[promoting ?? '']?.gains ?? ''} This replaces the role in the selected family. The other MSP role family and unrelated ERP roles are preserved.`}
+        confirmLabel="Apply role grant"
         loading={setRole.isLoading}
         onCancel={() => setPromoting(null)}
         onConfirm={async () => {

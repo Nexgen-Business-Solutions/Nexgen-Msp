@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Ban, RefreshCw, ShieldCheck } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
+import BusinessText from '@/shared/components/BusinessText';
 import BillingExceptionGroup from '../components/BillingExceptionGroup';
 import InvoiceAccountingModal from '../components/InvoiceAccountingModal';
 import InvoicePanel from '../components/InvoicePanel';
@@ -226,6 +227,26 @@ export default function BillingRunDetail() {
         />
       </div>
 
+      {data.notification && (
+        <Banner title={`Invoice notification: ${data.notification.state}`}>
+          {data.notification.error || (data.notification.state === 'Unknown'
+            ? 'Review notification history and the email queue before deciding whether to resend.'
+            : data.notification.state === 'Sent'
+              ? 'The email queue reports the notice sent.'
+              : data.notification.state === 'Queued'
+                ? 'The notice is queued for the accounting contact.'
+                : 'The notice was not queued.')}
+          {data.notification.audit_error && <p>{data.notification.audit_error}</p>}
+          {data.invoice_submitted && data.sales_invoice && (
+            <button type="button" className="ml-2 font-semibold underline" onClick={() => navigate(data.notification?.state === 'Unknown'
+              ? '/msp/notifications'
+              : `/msp/billing/invoices/${encodeURIComponent(data.sales_invoice as string)}`)}>
+              {data.notification.state === 'Unknown' ? 'Review notifications' : 'Review invoice and send email'}
+            </button>
+          )}
+        </Banner>
+      )}
+
       {data.disputed && (
         <Banner title="Invoice disputed.">
           {data.dispute_reason} Settling a dispute does not alter the invoice; a credit note, if
@@ -333,7 +354,7 @@ export default function BillingRunDetail() {
                   .sort((left, right) => Number(Boolean(right.exception_code)) - Number(Boolean(left.exception_code)))
                   .map((line) => (
                     <LineRow
-                      key={line.service_assignment}
+                      key={line.segment_id || line.line || `${line.service_assignment}-${line.idx}`}
                       line={line}
                       currency={currency}
                       customer={data.customer}
@@ -343,6 +364,7 @@ export default function BillingRunDetail() {
                         setDiscount.mutate({
                           name: data.name,
                           service_assignment: line.service_assignment,
+                          segment_id: line.segment_id,
                           discount_percent: percent,
                         })
                       }
@@ -728,12 +750,12 @@ const LineRow = ({
   return (
     <tr className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60">
       <Td className="max-w-[16rem] whitespace-normal">
-        <p className="truncate text-xs font-bold text-slate-800">{line.service_name}</p>
-        <p className="truncate text-[11px] text-slate-400">{line.service_assignment}</p>
+        <p className="truncate text-xs font-bold text-slate-800"><BusinessText>{line.service_name}</BusinessText></p>
+        <p className="truncate text-[11px] text-slate-400"><BusinessText>{line.service_assignment}</BusinessText></p>
       </Td>
       <Td className="max-w-[14rem] whitespace-normal">
-        <p className="truncate text-xs text-slate-700">{subject}</p>
-        {under && <p className="truncate text-[11px] text-slate-400">{under}</p>}
+        <p className="truncate text-xs text-slate-700"><BusinessText>{subject}</BusinessText></p>
+        {under && <p className="truncate text-[11px] text-slate-400"><BusinessText>{under}</BusinessText></p>}
       </Td>
       <Td className="whitespace-normal tabular-nums">
         {line.segments && line.segments.length > 1 ? (
@@ -772,6 +794,7 @@ const LineRow = ({
         {canDiscount ? (
           <input
             type="number"
+            aria-label={`Discount for ${line.service_name}, ${line.covered_from} to ${line.covered_to}`}
             min="0"
             max="100"
             step="1"

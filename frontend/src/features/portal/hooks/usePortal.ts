@@ -170,7 +170,10 @@ export const useSaveRequestDraft = () => {
 
   return useMutation({
     mutationFn: (payload: Omit<portal.RequestPayload, 'customer'>) => portal.saveRequestDraft({ ...payload, customer: customer || undefined }),
-    onSuccess: () => forgetRequests(queryClient, customer),
+    onSuccess: (stored) => {
+      forgetRequests(queryClient, customer);
+      queryClient.setQueryData(portalKeys.request(stored.name), stored);
+    },
   });
 };
 
@@ -399,20 +402,24 @@ export const useUserChoices = () => {
   });
 };
 
-export const useDepartments = () =>
-  useQuery({
-    queryKey: [...portalKeys.all, 'departments'] as const,
-    queryFn: ({ signal }) => portal.listDepartments(signal),
+export const useDepartments = () => {
+  const customer = usePortalFilters((state) => state.customer);
+  return useQuery({
+    queryKey: [...portalKeys.all, 'departments', customer] as const,
+    queryFn: ({ signal }) => portal.listDepartments(customer || undefined, signal),
     staleTime: 5 * 60 * 1000,
   });
+};
 
-export const useMyApprovalRights = (enabled = true) =>
-  useQuery({
-    queryKey: ['portal', 'approvalRights'] as const,
-    queryFn: ({ signal }) => portal.getMyApprovalRights(signal),
+export const useMyApprovalRights = (enabled = true) => {
+  const customer = usePortalFilters((state) => state.customer);
+  return useQuery({
+    queryKey: ['portal', 'approvalRights', customer] as const,
+    queryFn: ({ signal }) => portal.getMyApprovalRights(customer || undefined, signal),
     staleTime: 60 * 1000,
     enabled,
   });
+};
 
 export const useDecideRequest = () => {
   const queryClient = useQueryClient();

@@ -1,3 +1,5 @@
+import BusinessText from '@/shared/components/BusinessText';
+import { useListReturn } from '@/shared/hooks/useListReturn';
 import { useState } from 'react';
 import ServiceState from '../components/ServiceState';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -86,6 +88,7 @@ const Empty = ({ span, children }: { span: number; children: React.ReactNode }) 
 export default function UserDetail({ portal = false }: { portal?: boolean } = {}) {
   const { name = '' } = useParams();
   const navigate = useNavigate();
+  const returnToList = useListReturn('/msp/users');
   const ours = useUserDetail(portal ? undefined : name);
   const theirs = usePortalUserFile(portal ? name : undefined);
   const detail = portal ? theirs : ours;
@@ -168,6 +171,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
 
     return buildServiceAssignmentRowActions({
       status: service.operational_status,
+      datedChange: service.dated_change,
       canWrite: canAct,
       // a machine they gave back is acted on from its next holder's page, not from here
       currentHolding: Boolean(service.current_holding),
@@ -191,7 +195,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
     <div className="space-y-4 px-6 pb-6 pt-4">
       <button
         type="button"
-        onClick={() => navigate('/msp/users')}
+        onClick={() => navigate(returnToList)}
         className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
       >
         <ArrowLeft size={15} />
@@ -275,7 +279,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
               {services.map((service) => (
                 <tr key={service.name} className="transition-colors hover:bg-slate-50">
                   <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-900">
-                    {service.service_name}
+                    <BusinessText>{service.service_name}</BusinessText>
                     {canAct && service.legacy_service && (
                       <button
                         type="button"
@@ -347,12 +351,16 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
                     <ServiceState
                       status={service.operational_status}
                       suspendedFrom={service.suspended_from}
+                      scheduledChanges={service.scheduled_changes}
                     />
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <div className="flex justify-end">
                       {canAct && service.operational_status !== 'Ended' && (
-                        <RowActionsMenu actions={serviceActions(service, deviceOf(service))} />
+                        <RowActionsMenu
+                          actions={serviceActions(service, deviceOf(service))}
+                          disabledReason={service.dated_change ? 'A change to this service is already set for a day to come.' : undefined}
+                        />
                       )}
                     </div>
                   </td>
@@ -403,7 +411,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
               {data.devices.map((slot) => (
                 <tr key={slot.device.name} className="transition-colors hover:bg-slate-50">
                   <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-900">
-                    {slot.device.hostname}
+                    <BusinessText>{slot.device.hostname}</BusinessText>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
                     {slot.device.device_type || 'N/A'}
@@ -426,7 +434,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-sm">
                     {slot.device.serial_number ? (
-                      <span className="font-mono text-xs text-slate-800">{slot.device.serial_number}</span>
+                      <span className="font-mono text-xs text-slate-800"><BusinessText>{slot.device.serial_number}</BusinessText></span>
                     ) : (
                       <span className="text-amber-600">Missing</span>
                     )}
@@ -619,7 +627,7 @@ export default function UserDetail({ portal = false }: { portal?: boolean } = {}
         onCancel={() => setDeleting(false)}
         onConfirm={async () => {
           await remove.mutateAsync(user.name);
-          navigate('/msp/users');
+          navigate(returnToList);
         }}
       />
       </>

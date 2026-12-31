@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useOverlayLayer } from './useOverlayLayer';
 
 export type DropdownPosition = {
   top: number;
@@ -22,6 +23,7 @@ export const useAnchoredDropdown = (
 ) => {
   const anchorRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  useOverlayLayer({ open, content: panelRef, anchor: anchorRef, onEscape: close });
   const [position, setPosition] = useState<DropdownPosition | null>(null);
 
   const measure = useCallback(() => {
@@ -74,7 +76,7 @@ export const useAnchoredDropdown = (
 
       // dismissing the panel must not also dismiss the dialog behind it, or the click
       // that closes a dropdown would throw away everything the user has typed
-      const dialog = document.querySelector('[role="dialog"]');
+      const dialog = anchorRef.current?.closest('[role="dialog"]');
 
       if (dialog && target instanceof Element && !dialog.contains(target)) {
         event.stopPropagation();
@@ -82,21 +84,15 @@ export const useAnchoredDropdown = (
       }
     };
 
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
-    };
-
     const onReflow = () => measure();
 
     // capture, so a container that stops propagation cannot keep the panel open
     document.addEventListener('mousedown', onDown, true);
-    document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onReflow);
     window.addEventListener('scroll', onReflow, true);
 
     return () => {
       document.removeEventListener('mousedown', onDown, true);
-      document.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onReflow);
       window.removeEventListener('scroll', onReflow, true);
     };

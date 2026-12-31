@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as internal from '@/lib/api/internal';
 import type { DeviceDetail as DeviceDetailData } from '@/lib/api/internal';
@@ -58,7 +58,9 @@ const buildDetail = (
   interface_types: [],
 });
 
-const renderDetail = async (detail: DeviceDetailData) => {
+const Address = () => { const location = useLocation(); return <output data-testid="address">{location.pathname + location.search}</output>; };
+
+const renderDetail = async (detail: DeviceDetailData, query = '') => {
   vi.mocked(internal.getDevice).mockResolvedValue(detail);
   vi.mocked(internal.getDeviceFilterOptions).mockResolvedValue({
     device_types: [],
@@ -72,9 +74,11 @@ const renderDetail = async (detail: DeviceDetailData) => {
 
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/msp/devices/${detail.device.name}`]}>
+      <MemoryRouter initialEntries={[`/msp/devices/${detail.device.name}${query}`]}>
+        <Address />
         <Routes>
           <Route path="/msp/devices/:name" element={<DeviceDetail />} />
+          <Route path="/msp/devices" element={<div>Returned to list</div>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
@@ -139,6 +143,48 @@ describe('which lifecycle actions a device offers', () => {
 
     expect(screen.getByRole('button', { name: /^reinstate$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^retire$/i })).toBeInTheDocument();
+  });
+});
+
+describe('a pending operation with restricted request details', () => {
+  it('shows a pending marker without a request link and preserves staff lifecycle actions', async () => {
+    await renderDetail({
+      ...buildDetail('Active'),
+      pending_operation: {
+        request: null,
+        status: null,
+        operation_code: null,
+        label: 'A change is pending for this device.',
+        current_holder: null,
+        current_holder_name: null,
+        requested_holder: null,
+        requested_holder_name: null,
+      },
+    });
+
+    expect(screen.getByText('A change is pending for this device.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View request' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^transfer$/i })).toBeInTheDocument();
+  });
+
+  it('keeps the holder details and request link when the request is visible', async () => {
+    await renderDetail({
+      ...buildDetail('Active'),
+      pending_operation: {
+        request: 'REQ-visible',
+        status: 'Submitted',
+        operation_code: 'device.transfer',
+        label: 'Change holder',
+        current_holder: 'person-current',
+        current_holder_name: 'Current Person',
+        requested_holder: 'person-next',
+        requested_holder_name: 'Next Person',
+      },
+    });
+
+    expect(screen.getByText('Holder change requested: Current Person → Next Person')).toBeInTheDocument();
+    expect(screen.getByText('Request REQ-visible · Submitted')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View request' })).toBeInTheDocument();
   });
 });
 
@@ -234,6 +280,21 @@ describe('the service row menu is the shared builder, item for item', () => {
     expect(shape).toEqual(expectedShape(builder(status)));
   });
 
+  it('shows a future resume while suppressing a duplicate operation', async () => {
+    const data = withServices('Suspended');
+    Object.assign(data.services[0], {
+      billing_status: 'On Hold',
+      recorded_operational_status: 'Active',
+      dated_change: true,
+      scheduled_changes: [{ action: 'resume', effective_date: '2099-12-01', status: 'Active' }],
+    });
+    await renderDetail(data);
+    const row = screen.getByText('Microsoft 365 Suspended').closest('tr') as HTMLElement;
+    expect(within(row).getByText('SUSPENDED')).toBeInTheDocument();
+    expect(within(row).getByText('Resumes on 2099-12-01')).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'More options' })).toBeDisabled();
+  });
+
   it.each(['Ended', 'Pending Setup'])(
     'renders no menu for a %s service, whose builder items are all disabled',
     async (status) => {
@@ -245,4 +306,11 @@ describe('the service row menu is the shared builder, item for item', () => {
       expect(within(row).queryByTitle('More options')).not.toBeInTheDocument();
     }
   );
+});
+
+it('returns to the originating customer, search and page context', async () => {
+  const origin = '/msp/devices?customer=ACME&q=laptop&start=40&rows=20';
+  await renderDetail(buildDetail('Stock'), `?returnTo=${encodeURIComponent(origin)}`);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to devices' }));
+  expect(screen.getByTestId('address')).toHaveTextContent(origin);
 });

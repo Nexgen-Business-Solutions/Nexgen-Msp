@@ -162,7 +162,13 @@ const useDetailMutation = <TVariables>(
 };
 
 export const useRunRequestAction = () =>
-  useDetailMutation((variables: { name: string; action: string; reason?: string }) =>
+  useDetailMutation((variables: {
+    name: string;
+    action: string;
+    reason?: string;
+    remaining_work_disposition?: string;
+    follow_up_owner?: string;
+  }) =>
     internal.runRequestAction(variables)
   );
 

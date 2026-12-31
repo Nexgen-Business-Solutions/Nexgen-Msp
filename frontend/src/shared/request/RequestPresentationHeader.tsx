@@ -1,3 +1,4 @@
+import BusinessText from '@/shared/components/BusinessText';
 import type { ReactNode } from 'react';
 import type { RequestPresentation, RequestPresentationMode } from './types';
 import { badgeClass, formatDate, formatStamp } from './format';
@@ -13,7 +14,7 @@ const subtitleOf = (presentation: RequestPresentation, mode: RequestPresentation
   if (mode === 'creation_review') return 'Confirm the exact snapshot and requested actions before submission.';
   if (mode === 'customer_approval') {
     const requester = request.requester_name || request.requester || request.customer_name || request.customer;
-    return `Review the exact request submitted by ${requester} before it is sent to Nexgen.`;
+    return <>Review the exact request submitted by <BusinessText>{requester}</BusinessText> before it is sent to Nexgen.</>;
   }
   if (mode === 'internal_review') return 'Review the customer-approved request before execution.';
   if (mode === 'completed_detail') return 'Completed request · final intent and fulfilment outcome.';
@@ -29,7 +30,7 @@ const Cell = ({ label, value }: { label: string; value: ReactNode }) => (
 
 export default function RequestPresentationHeader({ presentation, mode, actions }: Props) {
   const { request, summary } = presentation;
-  const title = mode === 'creation_review' || !request.name ? 'Review request' : `Request ${request.name}`;
+  const title = mode === 'creation_review' || !request.name ? 'Review request' : <>Request <BusinessText>{request.name}</BusinessText></>;
   const subtitle = subtitleOf(presentation, mode);
   const noteBy = [request.details_by, formatStamp(request.details_at)].filter(Boolean).join(' · ');
 
@@ -52,8 +53,8 @@ export default function RequestPresentationHeader({ presentation, mode, actions 
 
       <div className="space-y-3 border-t border-slate-100 px-5 py-4">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-          <Cell label="Customer" value={request.customer_name || request.customer} />
-          <Cell label="Requested by" value={request.requester_name || request.requester || '—'} />
+          <Cell label="Customer" value={<BusinessText>{request.customer_name || request.customer}</BusinessText>} />
+          <Cell label="Requested by" value={<BusinessText>{request.requester_name || request.requester || '—'}</BusinessText>} />
           <Cell label="Requested date" value={formatDate(request.requested_date) ?? '—'} />
           <Cell label="Priority" value={request.priority} />
           <Cell label="People" value={summary.people} />

@@ -1,15 +1,13 @@
 import frappe
 
-
-from nexgen_msp.utils.errors import ValidationError
 from nexgen_msp.api.internal.services.request_service import (
-    ADMIN_ROLES,
-    OPEN_STATUSES,
-    RequestService,
+	ADMIN_ROLES,
+	OPEN_STATUSES,
+	RequestService,
 )
-from nexgen_msp.utils import request_targets
+from nexgen_msp.utils import assignments, request_targets
 from nexgen_msp.utils.assignments import OPEN_ASSIGNMENT_STATUSES
-
+from nexgen_msp.utils.errors import ValidationError
 
 PERSON = request_targets.line_person_sql("srl")
 
@@ -26,85 +24,85 @@ ASSIGNMENT_JOIN = """
 HOLDER = "coalesce(holder.full_name, device_holder.full_name)"
 
 KPI_SOURCES = {
-    "billable_services": {
-        "title": "Billable services",
-        "description": "Every assignment currently flagged as billable.",
-        "fields": [
-            ("customer", "Customer", "sa.customer"),
-            ("user_name", "User", HOLDER),
-            ("service", "Service", "coalesce(item.item_name, sa.service_item)"),
-            ("hostname", "Device", "device.hostname"),
-            ("since", "Since", "sa.effective_start_date"),
-            ("status", "Status", "sa.operational_status"),
-        ],
-        "body": ASSIGNMENT_JOIN + " where sa.billing_status = 'Billable' ",
-        "order_by": "sa.customer asc, sa.effective_start_date desc",
-        "key": "sa.name",
-        "route": "concat('/msp/users/', coalesce(holder.name, device_holder.name))",
-    },
-    "services_added": {
-        "title": "Services started this month",
-        "description": "Assignments whose service began inside the current month.",
-        "fields": [
-            ("customer", "Customer", "sa.customer"),
-            ("user_name", "User", HOLDER),
-            ("service", "Service", "coalesce(item.item_name, sa.service_item)"),
-            ("hostname", "Device", "device.hostname"),
-            ("since", "Started", "sa.effective_start_date"),
-            ("status", "Status", "sa.operational_status"),
-        ],
-        "body": ASSIGNMENT_JOIN
-        + """
-            where sa.effective_start_date >= %(month_start)s
+	"billable_services": {
+		"title": "Billable services",
+		"description": "Every assignment currently being provided and billable.",
+		"fields": [
+			("customer", "Customer", "sa.customer"),
+			("user_name", "User", HOLDER),
+			("service", "Service", "coalesce(item.item_name, sa.service_item)"),
+			("hostname", "Device", "device.hostname"),
+			("since", "Since", "sa.effective_start_date"),
+			("status", "Status", assignments.status_sql(date_sql="%(today)s")),
+		],
+		"body": ASSIGNMENT_JOIN + f" where {assignments.status_sql(date_sql='%(today)s')} = 'Active' ",
+		"order_by": "sa.customer asc, sa.effective_start_date desc",
+		"key": "sa.name",
+		"route": "concat('/msp/users/', coalesce(holder.name, device_holder.name))",
+	},
+	"services_added": {
+		"title": "Services started this month",
+		"description": "Assignments whose service began inside the current month.",
+		"fields": [
+			("customer", "Customer", "sa.customer"),
+			("user_name", "User", HOLDER),
+			("service", "Service", "coalesce(item.item_name, sa.service_item)"),
+			("hostname", "Device", "device.hostname"),
+			("since", "Started", "sa.effective_start_date"),
+			("status", "Status", assignments.status_sql(date_sql="%(today)s")),
+		],
+		"body": ASSIGNMENT_JOIN
+		+ """
+            where sa.effective_start_date between %(month_start)s and %(today)s
               and sa.operational_status != 'Cancelled'
         """,
-        "order_by": "sa.effective_start_date desc",
-        "key": "sa.name",
-        "route": "concat('/msp/users/', coalesce(holder.name, device_holder.name))",
-    },
-    "services_removed": {
-        "title": "Services ended this month",
-        "description": "Assignments closed inside the current month.",
-        "fields": [
-            ("customer", "Customer", "sa.customer"),
-            ("user_name", "User", HOLDER),
-            ("service", "Service", "coalesce(item.item_name, sa.service_item)"),
-            ("hostname", "Device", "device.hostname"),
-            ("left_on", "Ended", "sa.effective_end_date"),
-            ("status", "Status", "sa.operational_status"),
-        ],
-        "body": ASSIGNMENT_JOIN + " where sa.effective_end_date >= %(month_start)s ",
-        "order_by": "sa.effective_end_date desc",
-        "key": "sa.name",
-        "route": "concat('/msp/users/', coalesce(holder.name, device_holder.name))",
-    },
+		"order_by": "sa.effective_start_date desc",
+		"key": "sa.name",
+		"route": "concat('/msp/users/', coalesce(holder.name, device_holder.name))",
+	},
+	"services_removed": {
+		"title": "Services ended this month",
+		"description": "Assignments closed inside the current month.",
+		"fields": [
+			("customer", "Customer", "sa.customer"),
+			("user_name", "User", HOLDER),
+			("service", "Service", "coalesce(item.item_name, sa.service_item)"),
+			("hostname", "Device", "device.hostname"),
+			("left_on", "Ended", "sa.effective_end_date"),
+			("status", "Status", assignments.status_sql(date_sql="%(today)s")),
+		],
+		"body": ASSIGNMENT_JOIN + " where sa.effective_end_date between %(month_start)s and %(today)s ",
+		"order_by": "sa.effective_end_date desc",
+		"key": "sa.name",
+		"route": "concat('/msp/users/', coalesce(holder.name, device_holder.name))",
+	},
 }
 
 
 class DashboardService:
-    @staticmethod
-    def get_dashboard():
-        """Operational picture for a technician; an admin gets the same plus the portfolio block."""
-        RequestService._guard_internal()
+	@staticmethod
+	def get_dashboard():
+		"""Operational picture for a technician; an admin gets the same plus the portfolio block."""
+		RequestService._guard_internal()
 
-        is_admin = bool(set(frappe.get_roles()).intersection(ADMIN_ROLES))
+		is_admin = bool(set(frappe.get_roles()).intersection(ADMIN_ROLES))
 
-        payload = {
-            "is_admin": is_admin,
-            "requests": DashboardService._request_counters(),
-            "queue": DashboardService._queue(),
-            "pending_lines": DashboardService._pending_lines(),
-        }
+		payload = {
+			"is_admin": is_admin,
+			"requests": DashboardService._request_counters(),
+			"queue": DashboardService._queue(),
+			"pending_lines": DashboardService._pending_lines(),
+		}
 
-        if is_admin:
-            payload["portfolio"] = DashboardService._portfolio()
+		if is_admin:
+			payload["portfolio"] = DashboardService._portfolio()
 
-        return payload
+		return payload
 
-    @staticmethod
-    def _request_counters():
-        rows = frappe.db.sql(
-            """
+	@staticmethod
+	def _request_counters():
+		rows = frappe.db.sql(
+			"""
             select status, priority,
                    count(*) as total,
                    sum(timestampdiff(hour, creation, now()) > 48) as ageing
@@ -114,28 +112,28 @@ class DashboardService:
             where status != 'Draft' and ifnull(refused_by_customer, 0) = 0
             group by status, priority
             """,
-            as_dict=True,
-        )
+			as_dict=True,
+		)
 
-        by_status = {}
-        counters = {"open": 0, "urgent_open": 0, "ageing_open": 0}
+		by_status = {}
+		counters = {"open": 0, "urgent_open": 0, "ageing_open": 0}
 
-        for row in rows:
-            by_status[row.status] = by_status.get(row.status, 0) + row.total
+		for row in rows:
+			by_status[row.status] = by_status.get(row.status, 0) + row.total
 
-            if row.status in OPEN_STATUSES:
-                counters["open"] += row.total
-                counters["ageing_open"] += frappe.utils.cint(row.ageing)
-                if row.priority in ("Urgent", "High"):
-                    counters["urgent_open"] += row.total
+			if row.status in OPEN_STATUSES:
+				counters["open"] += row.total
+				counters["ageing_open"] += frappe.utils.cint(row.ageing)
+				if row.priority in ("Urgent", "High"):
+					counters["urgent_open"] += row.total
 
-        counters["awaiting_review"] = by_status.get("Submitted", 0)
-        counters["under_review"] = by_status.get("Under Review", 0)
-        counters["in_progress"] = by_status.get("In Progress", 0)
-        counters["completed"] = by_status.get("Completed", 0)
-        # the card lists requests, so it counts requests too — the lines are its caption
-        counters["requests_to_execute"] = frappe.db.sql(
-            f"""
+		counters["awaiting_review"] = by_status.get("Submitted", 0)
+		counters["under_review"] = by_status.get("Under Review", 0)
+		counters["in_progress"] = by_status.get("In Progress", 0)
+		counters["completed"] = by_status.get("Completed", 0)
+		# the card lists requests, so it counts requests too — the lines are its caption
+		counters["requests_to_execute"] = frappe.db.sql(
+			f"""
             select count(distinct sr.name)
             from `tabMSP Request Line` srl
             join `tabMSP Request` sr on sr.name = srl.parent
@@ -152,10 +150,10 @@ class DashboardService:
                          or sad.assigned_client_user = {PERSON})
               )
             """
-        )[0][0]
+		)[0][0]
 
-        counters["lines_to_execute"] = frappe.db.sql(
-            f"""
+		counters["lines_to_execute"] = frappe.db.sql(
+			f"""
             select count(*)
             from `tabMSP Request Line` srl
             join `tabMSP Request` sr on sr.name = srl.parent
@@ -172,14 +170,14 @@ class DashboardService:
                          or sad.assigned_client_user = {PERSON})
               )
             """
-        )[0][0]
+		)[0][0]
 
-        return counters
+		return counters
 
-    @staticmethod
-    def _queue():
-        return frappe.db.sql(
-            f"""
+	@staticmethod
+	def _queue():
+		return frappe.db.sql(
+			f"""
             select
                 sr.name, sr.customer, sr.request_type, sr.status, sr.priority,
                 sr.creation,
@@ -198,15 +196,15 @@ class DashboardService:
             order by field(sr.priority, 'Urgent', 'High', 'Medium', 'Low'), sr.creation asc
             limit 8
             """,
-            {"statuses": ACTIONABLE_STATUSES},
-            as_dict=True,
-        )
+			{"statuses": ACTIONABLE_STATUSES},
+			as_dict=True,
+		)
 
-    @staticmethod
-    def _pending_lines():
-        """The actual bench work: approved lines with no assignment behind them yet."""
-        return frappe.db.sql(
-            f"""
+	@staticmethod
+	def _pending_lines():
+		"""The actual bench work: approved lines with no assignment behind them yet."""
+		return frappe.db.sql(
+			f"""
             select
                 srl.parent as request, srl.idx, srl.action,
                 sr.customer, sr.priority,
@@ -238,108 +236,104 @@ class DashboardService:
                      srl.requested_effective_date asc
             limit 10
             """,
-            as_dict=True,
-        )
+			as_dict=True,
+		)
 
-    @staticmethod
-    def _portfolio():
-        month_start = frappe.utils.get_first_day(frappe.utils.today())
+	@staticmethod
+	def _portfolio():
+		month_start = frappe.utils.get_first_day(frappe.utils.today())
 
-        added = frappe.db.count(
-            "MSP Service Assignment",
-            {"effective_start_date": (">=", month_start), "operational_status": ("!=", "Cancelled")},
-        )
-        removed = frappe.db.count(
-            "MSP Service Assignment", {"effective_end_date": (">=", month_start)}
-        )
+		totals = frappe.db.sql(
+			f"""
+            select sum({assignments.status_sql()} = 'Active') as active,
+                   sum(sa.effective_start_date between %(month_start)s and %(today)s
+                       and sa.operational_status != 'Cancelled') as added,
+                   sum(sa.effective_end_date between %(month_start)s and %(today)s) as removed
+            from `tabMSP Service Assignment` sa
+            """,
+			{"month_start": month_start, "today": frappe.utils.today()},
+			as_dict=True,
+		)[0]
 
-        by_service = frappe.db.sql(
-            """
+		by_service = frappe.db.sql(
+			f"""
             select coalesce(item.item_name, sa.service_item) as service,
                    count(*) as total,
-                   sum(sa.billing_status = 'Billable') as billable
+                   sum({assignments.status_sql()} = 'Active') as billable
             from `tabMSP Service Assignment` sa
             left join `tabItem` item on item.name = sa.service_item
-            where sa.operational_status in %(open)s
+            where {assignments.status_sql()} in %(open)s
             group by 1
             order by total desc
             """,
-            {"open": OPEN_ASSIGNMENT_STATUSES},
-            as_dict=True,
-        )
+			{"open": OPEN_ASSIGNMENT_STATUSES},
+			as_dict=True,
+		)
 
-        return {
-            "customers": frappe.db.count("Customer"),
-            "client_users": frappe.db.count("MSP Client User"),
-            "active_client_users": frappe.db.count("MSP Client User", {"lifecycle_status": "Active"}),
-            "devices": frappe.db.count("MSP Managed Device", {"status": "Active"}),
-            "active_services": frappe.db.count(
-                "MSP Service Assignment", {"operational_status": "Active"}
-            ),
-            "billable_services": frappe.db.count(
-                "MSP Service Assignment", {"billing_status": "Billable"}
-            ),
-            "added_this_month": added,
-            "removed_this_month": removed,
-            "by_service": by_service,
-            "rated_services": frappe.db.count(
-                "MSP Service Assignment", {"agreed_rate": (">", 0)}
-            ),
-        }
+		return {
+			"customers": frappe.db.count("Customer"),
+			"client_users": frappe.db.count("MSP Client User"),
+			"active_client_users": frappe.db.count("MSP Client User", {"lifecycle_status": "Active"}),
+			"devices": frappe.db.count("MSP Managed Device", {"status": "Active"}),
+			"active_services": int(totals.active or 0),
+			"billable_services": int(totals.active or 0),
+			"added_this_month": int(totals.added or 0),
+			"removed_this_month": int(totals.removed or 0),
+			"by_service": by_service,
+			"rated_services": frappe.db.count("MSP Service Assignment", {"agreed_rate": (">", 0)}),
+		}
 
+	@staticmethod
+	def list_kpi_rows(kpi=None, start=0, page_length=20):
+		"""Rows behind a dashboard figure, from the very predicate that produced it."""
+		RequestService._guard_internal()
 
-    @staticmethod
-    def list_kpi_rows(kpi=None, start=0, page_length=20):
-        """Rows behind a dashboard figure, from the very predicate that produced it."""
-        RequestService._guard_internal()
+		source = KPI_SOURCES.get(kpi)
 
-        source = KPI_SOURCES.get(kpi)
+		if not source:
+			raise ValidationError(f"Unknown KPI '{kpi}'.", "VALIDATION_ERROR")
 
-        if not source:
-            raise ValidationError(f"Unknown KPI '{kpi}'.", "VALIDATION_ERROR")
+		if kpi == "billable_services" and not set(frappe.get_roles()).intersection(ADMIN_ROLES):
+			raise ValidationError(
+				"Only an MSP administrator can review the billable portfolio.",
+				"PERMISSION_DENIED",
+				403,
+			)
 
-        if kpi == "billable_services" and not set(frappe.get_roles()).intersection(ADMIN_ROLES):
-            raise ValidationError(
-                "Only an MSP administrator can review the billable portfolio.",
-                "PERMISSION_DENIED",
-                403,
-            )
+		start = max(frappe.utils.cint(start), 0)
+		page_length = min(max(frappe.utils.cint(page_length) or 20, 1), 200)
 
-        start = max(frappe.utils.cint(start), 0)
-        page_length = min(max(frappe.utils.cint(page_length) or 20, 1), 200)
+		params = {
+			"month_start": frappe.utils.get_first_day(frappe.utils.today()),
+			"today": frappe.utils.today(),
+		}
 
-        params = {
-            "month_start": frappe.utils.get_first_day(frappe.utils.today()),
-        }
+		total = frappe.db.sql(f"select count(*) {source['body']}", params)[0][0]
 
-        total = frappe.db.sql(f"select count(*) {source['body']}", params)[0][0]
+		selected = ", ".join(f"{expression} as `{key}`" for key, _label, expression in source["fields"])
 
-        selected = ", ".join(
-            f"{expression} as `{key}`" for key, _label, expression in source["fields"]
-        )
+		if source.get("route"):
+			selected += f", {source['route']} as `route`"
 
-        if source.get("route"):
-            selected += f", {source['route']} as `route`"
-
-        rows = frappe.db.sql(
-            f"""
-            select {source['key']} as `name`, {selected}
-            {source['body']}
-            order by {source['order_by']}
+		rows = frappe.db.sql(
+			f"""
+            select {source["key"]} as `name`, {selected}
+            {source["body"]}
+            order by {source["order_by"]}
             limit {page_length} offset {start}
             """,
-            params,
-            as_dict=True,
-        )
+			params,
+			as_dict=True,
+		)
 
-        return {
-            "kpi": kpi,
-            "title": source["title"],
-            "description": source["description"],
-            "columns": [{"key": key, "label": label} for key, label, _e in source["fields"]],
-            "rows": rows,
-            "start": start,
-            "page_length": page_length,
-            "total": total,
-            "has_more": start + len(rows) < total,
-        }
+		return {
+			"kpi": kpi,
+			"title": source["title"],
+			"description": source["description"],
+			"columns": [{"key": key, "label": label} for key, label, _e in source["fields"]],
+			"rows": rows,
+			"start": start,
+			"page_length": page_length,
+			"total": total,
+			"has_more": start + len(rows) < total,
+		}

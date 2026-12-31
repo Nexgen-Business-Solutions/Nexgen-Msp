@@ -1,0 +1,2359 @@
+{
+  "scope": "117 assigned code segments in six rule classes; not all 1,014 full-checkout findings",
+  "scan_candidate": "8c97f3004820e69e2ca2f67aa1cf8a426b8c9cca",
+  "attribution_head": "b2d7e3fe100deffa6cec291d08987521cf5edf04",
+  "attribution_baseline": "3dd2e89af419184168f556bb2673b8253c1602ac",
+  "corrected_source_head": "20a309ff9c4ae950f5e4caabe551ada0dd2ca5b9",
+  "scanner": {
+    "version": "1.190.0",
+    "image": "semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402",
+    "frappe_rules_sha": "81a6e3d47a328249e8ddf04c586e493dd5553002"
+  },
+  "inputs": [
+    "linter-52830059226-finding-sections.json",
+    "linter-52830059226-163537202749.log",
+    "linter-52830059226-baseline-attribution.json"
+  ],
+  "important_limits": [
+    "Attribution is AST construct matching, not a baseline scanner run or proof that surrounding security behavior was unchanged.",
+    "The scan predates these source corrections; this review is not a rescan or a successful CI gate.",
+    "No local Frappe bench/database; all 28 newly added native tests remain unrun by this reviewer.",
+    "Existing incompatible DocShares remain effective until authorized, reviewed remediation; readiness blocks activation, but no actual site inventory or permission-data change was performed.",
+    "Built-in framework Administrator remains the explicit superuser/maintenance boundary; ordinary MSP System Admin is not that exception.",
+    "The final independent combined framework probe did not complete: automatic safety review blocked that turn. It was not rerun and contributes no test result to this report."
+  ],
+  "counts": {
+    "frappe-security-file-traversal": 2,
+    "frappe-setuser": 19,
+    "frappe-sql-format-injection": 86,
+    "frappe-ssti": 2,
+    "guest-whitelisted-method": 7,
+    "override-doctype-class": 1
+  },
+  "attribution_counts": {
+    "changed_construct_same_function": 20,
+    "exact_construct_at_baseline": 95,
+    "no_counterpart_same_function": 2
+  },
+  "confirmed_defects": [
+    {
+      "id": "SG-01",
+      "title": "Device search counters referenced an unjoined holder",
+      "commit": "b2ce6a4",
+      "result": "Added the same holder LEFT JOIN used by the list query; search/count now agree.",
+      "evidence": "Three actual-function/SQLite tests reproduced missing holder columns before correction and pass afterward; two native predicate tests added."
+    },
+    {
+      "id": "SG-02",
+      "title": "Device/person related history bypassed private-request visibility",
+      "commit": "952df20",
+      "result": "Shared history scope mirrors staff list visibility and portal company/own-Draft visibility, including device context and person activity.",
+      "evidence": "Six production-function/SQL regressions red then green; three native history cases added. A corrupt legacy foreign link was also tested defensively, without claiming normal cross-company writes were reproduced."
+    },
+    {
+      "id": "SG-03",
+      "title": "Pending operation DTO exposed private request metadata",
+      "commit": "7f2d3dc",
+      "result": "Unreadable pending work retains a truthy generic marker while private identifiers/operation/holders are null. DeviceDetail suppresses the null link; duplicate operations remain blocked.",
+      "evidence": "Three isolated regressions red then green; one native case; fifteen DeviceDetail tests passed including two new cases, targeted ESLint and TypeScript build passed."
+    },
+    {
+      "id": "SG-04",
+      "title": "Conflict validation exposed a private blocking request identifier",
+      "commit": "ca3b4bc",
+      "result": "Holder/service-change/service-addition conflicts preserve the blocking guard while including a request ID only when existing parent policy allows it.",
+      "evidence": "Four isolated tests with seven red assertions then green. One native case added; c859418 corrects that fixture to submit the second operation because Draft validation deliberately skips conflict checks."
+    },
+    {
+      "id": "SG-05",
+      "title": "Execution/requested-record read boundaries skipped parent visibility",
+      "commit": "355910c",
+      "result": "Public staff execution plans, requested snapshots, claimed work orders and requested-entity operations apply the current parent request guard before returning or changing work. Separate legitimate portal composition remains intact.",
+      "evidence": "Eight isolated tests with twenty-three red assertions then green; six native tests added. UX independent source review found no blocker."
+    },
+    {
+      "id": "SG-06",
+      "title": "Generic framework APIs bypassed request-family privacy",
+      "commit": "a2c5711",
+      "result": "Five standalone request-family DocTypes apply stored parent/state and candidate visibility; list conditions use the same policy and explicit permission user without session impersonation.",
+      "evidence": "Eight isolated tests with 173 red assertions then green; five initial native generic API tests. Independent review then found the distinct child-save gap SG-08, which the original set_value test did not cover."
+    },
+    {
+      "id": "SG-07",
+      "title": "DocShare fallback could override mandatory raw-access boundaries",
+      "commit": "dfe4a28",
+      "result": "New non-Administrator/Everyone grants are rejected for the exact fourteen existing protected DocTypes. A read-only aggregate/detail preflight blocks migration/release readiness for incompatible existing shares; no existing permission data is deleted.",
+      "evidence": "Eight share-policy tests plus one release gate regression; initial red run had 43 assertion failures, then all passed. Six native cases include actual framework fallback and explicit save-to-zero revocation. Billing independent review found no blocker."
+    },
+    {
+      "id": "SG-08",
+      "title": "Candidate child parents and parent-save child names could move private rows",
+      "commit": "c859418",
+      "follow_up_commit": "20a309f",
+      "result": "The four confirmed request/work-order child types check current stored owner tuples on direct saves, and both parent types batch-check all named supplied children before direct updates. Native get_values keeps ordered FOR UPDATE reads. The built-in Administrator maintenance convention remains explicit.",
+      "evidence": "Independent probe executed pinned Frappe child permission code and actual MSP guards, reproducing False-to-True permission changes for all four types. Six mutation-model regressions produced eleven red assertions, then passed; four native methods cover the denied paths plus allowed owned edits and portal composition. Native DB save/concurrency acceptance remains pending."
+    }
+  ],
+  "findings": [
+    {
+      "id": "SG-001",
+      "file": "nexgen_msp/api/auth/endpoints/v1.py",
+      "scan_line": 9,
+      "function": "pre_login",
+      "rule": "guest-whitelisted-method",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          9
+        ],
+        "matched_baseline_line": 9
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Intentional credential entry point: it authenticates credentials before minting a short-lived pending token, opens no session at that stage, and has both per-address and per-IP limits.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-002",
+      "file": "nexgen_msp/api/auth/endpoints/v1.py",
+      "scan_line": 29,
+      "function": "complete_login",
+      "rule": "guest-whitelisted-method",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          29
+        ],
+        "matched_baseline_line": 29
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Intentional completion endpoint: account identity comes from the server-side pending token, not the optional supplied username; OTP/enabled-account checks and rate limits precede session creation.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-003",
+      "file": "nexgen_msp/api/auth/endpoints/v1.py",
+      "scan_line": 44,
+      "function": "request_password_reset",
+      "rule": "guest-whitelisted-method",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          46
+        ],
+        "matched_baseline_line": 46
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Intentional public reset request with per-account and per-IP limits and enabled-account lookup. Reporting unknown accounts is an explicit existing product decision documented in AuthService, not a new policy changed during this review.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-004",
+      "file": "nexgen_msp/api/core/endpoints/v1.py",
+      "scan_line": 10,
+      "function": "get_session_context",
+      "rule": "guest-whitelisted-method",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          10
+        ],
+        "matched_baseline_line": 10
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Intentional bootstrap endpoint. Guest receives unauthenticated context with no customer/role payload; authenticated context is that of the current session, not a user-name parameter.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-005",
+      "file": "nexgen_msp/api/core/endpoints/v1.py",
+      "scan_line": 16,
+      "function": "get_csrf_token",
+      "rule": "guest-whitelisted-method",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          16
+        ],
+        "matched_baseline_line": 16
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Returns only the CSRF token of the calling session and its authentication flag; it accepts no target session/account selector.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-006",
+      "file": "nexgen_msp/api/internal/services/billing/accounting.py",
+      "scan_line": 383,
+      "function": "_locked",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          396
+        ],
+        "matched_baseline_line": 396
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The table identifier is supplied only by the internal RUN (MSP Billing Run) and INVOICE (Sales Invoice) constants at the reviewed callers. Document name remains a bound value; this locking helper is not a whitelisted entry point.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-007",
+      "file": "nexgen_msp/api/internal/services/billing_service.py",
+      "scan_line": 1684,
+      "function": "BillingService.build_lines",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          1576
+        ],
+        "matched_baseline_line": 1576
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The interpolated BILLED_TO expression is a fixed application SQL constant. Run/customer/period values are bound; the existing billing authorization and transaction boundary is preserved.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-008",
+      "file": "nexgen_msp/api/internal/services/billing_service.py",
+      "scan_line": 3384,
+      "function": "BillingService.list_runs",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          3229
+        ],
+        "matched_baseline_line": 3229
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Where fragments are selected from literal clauses and joined internally. Customer, status, and search data are bound; pagination is converted to integers. The public path requires the billing administration capability.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-009",
+      "file": "nexgen_msp/api/internal/services/billing_service.py",
+      "scan_line": 3390,
+      "function": "BillingService.list_runs",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          3235
+        ],
+        "matched_baseline_line": 3235
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Where fragments are selected from literal clauses and joined internally. Customer, status, and search data are bound; pagination is converted to integers. The public path requires the billing administration capability.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-010",
+      "file": "nexgen_msp/api/internal/services/billing_service.py",
+      "scan_line": 6157,
+      "function": "BillingService.net_covered",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          5843
+        ],
+        "matched_baseline_line": 5843
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The grouping selector is checked against the explicit contract/customer choices before entering SQL. Names and dates remain bound values; no caller-controlled column expression is accepted.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-011",
+      "file": "nexgen_msp/api/internal/services/catalogue_service.py",
+      "scan_line": 96,
+      "function": "CatalogueService.list_services",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          95
+        ],
+        "matched_baseline_line": 95
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Definition identifiers are fixed constants. Dated status SQL is built by assignments.status_sql from internal aliases and a parsed date; external search/filter values remain bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-012",
+      "file": "nexgen_msp/api/internal/services/catalogue_service.py",
+      "scan_line": 190,
+      "function": "CatalogueService.search_catalogue_items",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          193
+        ],
+        "matched_baseline_line": 193
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The where list contains only literal application clauses. Search text is a bound LIKE value and pagination is integer-normalized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-013",
+      "file": "nexgen_msp/api/internal/services/catalogue_service.py",
+      "scan_line": 191,
+      "function": "CatalogueService.search_catalogue_items",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          194
+        ],
+        "matched_baseline_line": 194
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The where list contains only literal application clauses. Search text is a bound LIKE value and pagination is integer-normalized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-014",
+      "file": "nexgen_msp/api/internal/services/catalogue_service.py",
+      "scan_line": 660,
+      "function": "CatalogueService.get_service",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          669,
+          697,
+          709
+        ],
+        "matched_baseline_line": 669
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The service-definition identifier is a constant and the current-status expression is the shared dated resolver using a literal alias. The service name is bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-015",
+      "file": "nexgen_msp/api/internal/services/contract_service.py",
+      "scan_line": 344,
+      "function": "ContractService.list_contracts",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          361
+        ],
+        "matched_baseline_line": 361
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The only added expression is the shared dated-state SQL with literal aliases. Existing static filter clauses, bound values, and administrative contract capability are preserved.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-016",
+      "file": "nexgen_msp/api/internal/services/contract_service.py",
+      "scan_line": 420,
+      "function": "ContractService.get_contract",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          452
+        ],
+        "matched_baseline_line": 452
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The dated-state expression is generated from an internal alias; contract identity is bound. The method retains the contract administration guard.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-017",
+      "file": "nexgen_msp/api/internal/services/coverage_resolver.py",
+      "scan_line": 34,
+      "function": "_rows_for",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          35
+        ],
+        "matched_baseline_line": 35
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The credit predicate chooses between two fixed SQL fragments. Invoice/run/source values are parameterized, and the helper is internal.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-018",
+      "file": "nexgen_msp/api/internal/services/customer_service.py",
+      "scan_line": 404,
+      "function": "CustomerService.list_customers",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          423
+        ],
+        "matched_baseline_line": 423
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The conditions are fixed application fragments; search and customer identifiers are bound. Customer scope uses the Contact and explicit Customer User Permission intersection, with an empty result denying access; staff policy remains distinct.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-019",
+      "file": "nexgen_msp/api/internal/services/dashboard_service.py",
+      "scan_line": 135,
+      "function": "DashboardService._request_counters",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          137
+        ],
+        "matched_baseline_line": 137
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The interpolated request-target expressions are internal request_targets helpers with literal aliases. Customer/identity values are supplied through parameters.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-020",
+      "file": "nexgen_msp/api/internal/services/dashboard_service.py",
+      "scan_line": 155,
+      "function": "DashboardService._request_counters",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          157
+        ],
+        "matched_baseline_line": 157
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The interpolated request-target expressions are internal request_targets helpers with literal aliases. Customer/identity values are supplied through parameters.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-021",
+      "file": "nexgen_msp/api/internal/services/dashboard_service.py",
+      "scan_line": 179,
+      "function": "DashboardService._queue",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          181
+        ],
+        "matched_baseline_line": 181
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The request-target SQL helpers receive only literal aliases and fixed field choices; filters are bound. No URL/query field becomes an SQL identifier.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-022",
+      "file": "nexgen_msp/api/internal/services/dashboard_service.py",
+      "scan_line": 206,
+      "function": "DashboardService._pending_lines",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          208
+        ],
+        "matched_baseline_line": 208
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The inserted target expressions come from fixed internal request_targets builders; all variable record values are bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-023",
+      "file": "nexgen_msp/api/internal/services/dashboard_service.py",
+      "scan_line": 246,
+      "function": "DashboardService._portfolio",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          256
+        ],
+        "matched_baseline_line": 256
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Both portfolio queries use shared status_sql with internal aliases and a normalized date. Their different source-line attribution does not make the generated expression user-controlled; customer filters are bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-024",
+      "file": "nexgen_msp/api/internal/services/dashboard_service.py",
+      "scan_line": 258,
+      "function": "DashboardService._portfolio",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "no_counterpart_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          256
+        ],
+        "matched_baseline_line": null
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Both portfolio queries use shared status_sql with internal aliases and a normalized date. Their different source-line attribution does not make the generated expression user-controlled; customer filters are bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-025",
+      "file": "nexgen_msp/api/internal/services/dashboard_service.py",
+      "scan_line": 311,
+      "function": "DashboardService.list_kpi_rows",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          315
+        ],
+        "matched_baseline_line": 315
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "A requested KPI key selects a complete fixed KPI_SOURCES registry entry, including fields/body/order. It cannot supply arbitrary SQL. Customer values are bound and limit is integer-normalized and bounded.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-026",
+      "file": "nexgen_msp/api/internal/services/dashboard_service.py",
+      "scan_line": 318,
+      "function": "DashboardService.list_kpi_rows",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          324
+        ],
+        "matched_baseline_line": 324
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "A requested KPI key selects a complete fixed KPI_SOURCES registry entry, including fields/body/order. It cannot supply arbitrary SQL. Customer values are bound and limit is integer-normalized and bounded.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-027",
+      "file": "nexgen_msp/api/internal/services/device_service.py",
+      "scan_line": 57,
+      "function": "DeviceService.get_stats.count",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          64
+        ],
+        "matched_baseline_line": 64
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Condition fragments are internal literals and search values are bound. A real missing holder JOIN was reproduced in this context and corrected (SG-01); it was a query correctness defect, not an injectable fragment.",
+      "related_confirmed_defects": [
+        "SG-01"
+      ],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-028",
+      "file": "nexgen_msp/api/internal/services/device_service.py",
+      "scan_line": 159,
+      "function": "DeviceService.list_devices",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          166
+        ],
+        "matched_baseline_line": 166
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Base FROM and condition fragments are literal application SQL; status_sql uses internal aliases. Search/customer values are bound and page limits are integer-normalized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-029",
+      "file": "nexgen_msp/api/internal/services/device_service.py",
+      "scan_line": 161,
+      "function": "DeviceService.list_devices",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          166,
+          168
+        ],
+        "matched_baseline_line": 168
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Base FROM and condition fragments are literal application SQL; status_sql uses internal aliases. Search/customer values are bound and page limits are integer-normalized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-030",
+      "file": "nexgen_msp/api/internal/services/device_service.py",
+      "scan_line": 326,
+      "function": "DeviceService._pending_operation",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          327
+        ],
+        "matched_baseline_line": 327
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The device-target expression uses a fixed request_targets helper. The SQL construction is controlled; a separate private-request metadata disclosure was corrected with a truthy redacted pending marker (SG-03).",
+      "related_confirmed_defects": [
+        "SG-03",
+        "SG-04"
+      ],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-031",
+      "file": "nexgen_msp/api/internal/services/device_service.py",
+      "scan_line": 433,
+      "function": "DeviceService.read_device",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          436,
+          455,
+          529
+        ],
+        "matched_baseline_line": 436
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Status and billing expressions are fixed internal helpers/constants, with bound device/customer values. Related-request visibility was missing in this reader and corrected using the existing request list policy (SG-02).",
+      "related_confirmed_defects": [
+        "SG-02"
+      ],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-032",
+      "file": "nexgen_msp/api/internal/services/device_service.py",
+      "scan_line": 454,
+      "function": "DeviceService.read_device",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          455
+        ],
+        "matched_baseline_line": 455
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Status and billing expressions are fixed internal helpers/constants, with bound device/customer values. Related-request visibility was missing in this reader and corrected using the existing request list policy (SG-02).",
+      "related_confirmed_defects": [
+        "SG-02"
+      ],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-033",
+      "file": "nexgen_msp/api/internal/services/device_service.py",
+      "scan_line": 973,
+      "function": "DeviceService.list_customer_devices",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          974
+        ],
+        "matched_baseline_line": 974
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The interpolated expression is the shared dated-state resolver with a literal alias. The resolved customer is a bound value.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-034",
+      "file": "nexgen_msp/api/internal/services/msp_contract_service.py",
+      "scan_line": 101,
+      "function": "MSPContractService.list_contracts",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          104
+        ],
+        "matched_baseline_line": 104
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The where list is composed from fixed predicates and bound filters, behind the existing administrative contract guard.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-035",
+      "file": "nexgen_msp/api/internal/services/notification_dispatch_service.py",
+      "scan_line": 939,
+      "function": "NotificationDispatchService.reconcile",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          962
+        ],
+        "matched_baseline_line": 962
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Cursor SQL is selected from fixed predicates; cursor values are bound and processing limit is integer-normalized. This is controlled dispatch reconciliation, not free-form query input.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-036",
+      "file": "nexgen_msp/api/internal/services/notification_reminder_service.py",
+      "scan_line": 186,
+      "function": "NotificationReminderService._candidates",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          188
+        ],
+        "matched_baseline_line": 188
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Fields, table, and where expression come only from the fixed CONDITIONS registry and its internal awaiting-customer/waiting-for-us builders. The selected condition is allowlisted; values are parameterized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-037",
+      "file": "nexgen_msp/api/internal/services/notification_template_service.py",
+      "scan_line": 636,
+      "function": "NotificationTemplateService._for_update",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          652
+        ],
+        "matched_baseline_line": 652
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The locale DocType is a fixed LOCALE constant and the row name is bound. This private locking helper is used behind the template administration guard.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-038",
+      "file": "nexgen_msp/api/internal/services/request_comment_service.py",
+      "scan_line": 279,
+      "function": "RequestCommentService._page",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          295
+        ],
+        "matched_baseline_line": 295
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The cursor predicate is either empty or one fixed clause. The cursor is first verified to belong to the requested thread; the thread reader applies request visibility and page size is bounded.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-039",
+      "file": "nexgen_msp/api/internal/services/request_execution_service.py",
+      "scan_line": 2796,
+      "function": "RequestExecutionService._claimed",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          2724
+        ],
+        "matched_baseline_line": 2724
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The table name is the fixed WORK_ORDER constant and the work-order name is bound. The adjacent parent visibility gap was corrected before claimed work is returned or changed (SG-05).",
+      "related_confirmed_defects": [
+        "SG-05",
+        "SG-06",
+        "SG-08"
+      ],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-040",
+      "file": "nexgen_msp/api/internal/services/request_service.py",
+      "scan_line": 291,
+      "function": "RequestService.list_requests",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          285
+        ],
+        "matched_baseline_line": 285
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Visibility/filter clauses are built from fixed role-policy expressions and bound values; pagination is integer-normalized. The same policy now also protects related-history and generic framework boundaries.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-041",
+      "file": "nexgen_msp/api/internal/services/request_service.py",
+      "scan_line": 294,
+      "function": "RequestService.list_requests",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          288
+        ],
+        "matched_baseline_line": 288
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Visibility/filter clauses are built from fixed role-policy expressions and bound values; pagination is integer-normalized. The same policy now also protects related-history and generic framework boundaries.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-042",
+      "file": "nexgen_msp/api/internal/services/request_service.py",
+      "scan_line": 370,
+      "function": "RequestService.get_stats",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          366
+        ],
+        "matched_baseline_line": 366
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The query uses the existing fixed request-list visibility/filter fragments and parameterized data, rather than accepting an arbitrary predicate.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-043",
+      "file": "nexgen_msp/api/internal/services/request_service.py",
+      "scan_line": 626,
+      "function": "RequestService._people_facts",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          605,
+          623,
+          655
+        ],
+        "matched_baseline_line": 605
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Interpolated expressions are the shared dated-state resolver and static request_targets person projection; callers provide literal aliases and record values remain bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-044",
+      "file": "nexgen_msp/api/internal/services/request_service.py",
+      "scan_line": 658,
+      "function": "RequestService._people_facts",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          655
+        ],
+        "matched_baseline_line": 655
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Interpolated expressions are the shared dated-state resolver and static request_targets person projection; callers provide literal aliases and record values remain bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-045",
+      "file": "nexgen_msp/api/internal/services/requested_device_service.py",
+      "scan_line": 67,
+      "function": "guard_request_work",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          67
+        ],
+        "matched_baseline_line": 67
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Referenced columns come only from the fixed REFERENCING_FIELDS registry. Record names remain parameters. Parent request visibility now precedes the relevant requested-entity read/write boundaries (SG-05).",
+      "related_confirmed_defects": [
+        "SG-05",
+        "SG-06",
+        "SG-08"
+      ],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-046",
+      "file": "nexgen_msp/api/internal/services/requested_device_service.py",
+      "scan_line": 505,
+      "function": "RequestedDeviceService.selectable_device_page",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          498
+        ],
+        "matched_baseline_line": 498
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Selector conditions are fixed fragments, customer/search are bound, and page limit is integer-normalized. Public paths retain staff or resolved-customer authorization.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-047",
+      "file": "nexgen_msp/api/internal/services/requested_device_service.py",
+      "scan_line": 526,
+      "function": "RequestedDeviceService.selectable_device_page",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          519
+        ],
+        "matched_baseline_line": 519
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Selector conditions are fixed fragments, customer/search are bound, and page limit is integer-normalized. Public paths retain staff or resolved-customer authorization.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-048",
+      "file": "nexgen_msp/api/internal/services/requested_entity_presentation.py",
+      "scan_line": 233,
+      "function": "RequestedEntityPresentation._lines",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          231
+        ],
+        "matched_baseline_line": 231
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Field tuples are chosen by internal entity-kind definitions; request/entity names are bound. Its public callers now check the parent request before returning snapshots (SG-05).",
+      "related_confirmed_defects": [
+        "SG-05",
+        "SG-06",
+        "SG-08"
+      ],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-049",
+      "file": "nexgen_msp/api/internal/services/sales_invoice_service.py",
+      "scan_line": 122,
+      "function": "list_invoices",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          104
+        ],
+        "matched_baseline_line": 104
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Selected fields and base where expressions are fixed SQL constants; customer/search/status values are bound and paging normalized. The commercial capability and reachable-customer checks remain in place.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-050",
+      "file": "nexgen_msp/api/internal/services/sales_invoice_service.py",
+      "scan_line": 128,
+      "function": "list_invoices",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          112
+        ],
+        "matched_baseline_line": 112
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Selected fields and base where expressions are fixed SQL constants; customer/search/status values are bound and paging normalized. The commercial capability and reachable-customer checks remain in place.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-051",
+      "file": "nexgen_msp/api/internal/services/service_lifecycle_service.py",
+      "scan_line": 545,
+      "function": "ServiceLifecycleService._lock_target",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          541
+        ],
+        "matched_baseline_line": 541
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The target table is selected by the fixed User/Device/Customer scope-to-DocType map, while target name is bound. It remains a locking internal helper, not a caller-supplied identifier.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-052",
+      "file": "nexgen_msp/api/internal/services/user_360_service.py",
+      "scan_line": 209,
+      "function": "User360Service._personal_services",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          205
+        ],
+        "matched_baseline_line": 205
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The dated status expression receives an internal alias; person/customer values are bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-053",
+      "file": "nexgen_msp/api/internal/services/user_360_service.py",
+      "scan_line": 302,
+      "function": "User360Service._service_portfolio",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          308
+        ],
+        "matched_baseline_line": 308
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Selected portfolio fields are an internal fixed field list; target/customer values are bound. No caller-controlled SQL field list is accepted.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-054",
+      "file": "nexgen_msp/api/internal/services/user_360_service.py",
+      "scan_line": 324,
+      "function": "User360Service._service_portfolio",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          330
+        ],
+        "matched_baseline_line": 330
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Selected portfolio fields are an internal fixed field list; target/customer values are bound. No caller-controlled SQL field list is accepted.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-055",
+      "file": "nexgen_msp/api/internal/services/user_360_service.py",
+      "scan_line": 417,
+      "function": "User360Service._closed_personal_services",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          427
+        ],
+        "matched_baseline_line": 427
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The dated status expression is produced by the shared resolver with a literal alias; person/customer values are bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-056",
+      "file": "nexgen_msp/api/internal/services/user_360_service.py",
+      "scan_line": 614,
+      "function": "User360Service._requests_touching",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          660
+        ],
+        "matched_baseline_line": 660
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The target expression and history visibility fragments are internal helpers and limits are integer-normalized. Missing request visibility in related person history was corrected (SG-02).",
+      "related_confirmed_defects": [
+        "SG-02"
+      ],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-057",
+      "file": "nexgen_msp/api/internal/services/user_360_service.py",
+      "scan_line": 652,
+      "function": "User360Service._request_lines",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          700
+        ],
+        "matched_baseline_line": 700
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The target selection expression is a static request_targets person helper with literal aliases; request/person values are parameterized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-058",
+      "file": "nexgen_msp/api/internal/services/user_service.py",
+      "scan_line": 147,
+      "function": "UserService.get_stats.count",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          154
+        ],
+        "matched_baseline_line": 154
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Only fixed condition fragments are composed; search/customer values are bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-059",
+      "file": "nexgen_msp/api/internal/services/user_service.py",
+      "scan_line": 283,
+      "function": "UserService.list_users",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          292
+        ],
+        "matched_baseline_line": 292
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The where and attention clauses are fixed expressions; dated status comes from the shared resolver. Search/customer are bound and pagination is integer-normalized. Existing staff access policy remains.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-060",
+      "file": "nexgen_msp/api/internal/services/user_service.py",
+      "scan_line": 286,
+      "function": "UserService.list_users",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          292,
+          295
+        ],
+        "matched_baseline_line": 295
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The where and attention clauses are fixed expressions; dated status comes from the shared resolver. Search/customer are bound and pagination is integer-normalized. Existing staff access policy remains.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-061",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 259,
+      "function": "PortalService._count_kpi",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          264
+        ],
+        "matched_baseline_line": 264
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "KPI expressions are selected from an internal registry and the dated resolver, not supplied SQL. The public caller first resolves the permitted customer and binds it.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-062",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 285,
+      "function": "PortalService.list_kpi_rows",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          288
+        ],
+        "matched_baseline_line": 288
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "A KPI key selects a fixed registry entry. The resolved customer and filters are bound; pagination is normalized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-063",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 429,
+      "function": "PortalService._add_service_counts",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          432,
+          449
+        ],
+        "matched_baseline_line": 432
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The only varying SQL expression is status_sql with a fixed alias. The helper enriches rows already scoped by the resolved customer and binds variable values.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-064",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 446,
+      "function": "PortalService._add_service_counts",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          432,
+          449
+        ],
+        "matched_baseline_line": 449
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The only varying SQL expression is status_sql with a fixed alias. The helper enriches rows already scoped by the resolved customer and binds variable values.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-065",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 685,
+      "function": "PortalService._add_device_service_counts",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          684
+        ],
+        "matched_baseline_line": 684
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The shared dated-state expression is built with a fixed alias; input device/customer values are bound and originate from the scoped portal reader.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-066",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 736,
+      "function": "PortalService.list_service_assignments",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "no_counterpart_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [],
+        "matched_baseline_line": null
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The replacement SQL uses a constant assignment field list, fixed predicates, and internal dated status expression. Customer/search data are bound after _resolve_customer and paging is normalized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-067",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 833,
+      "function": "PortalService.get_request",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          808
+        ],
+        "matched_baseline_line": 808
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The interpolated service status expression is internally generated. Request access is checked against the resolved customer and own-Draft policy before returning content.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-068",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 2926,
+      "function": "PortalService.list_users_with_services",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          2952
+        ],
+        "matched_baseline_line": 2952
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Base FROM and where clauses are fixed application fragments; resolved customer/search values are bound and paging is normalized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-069",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 2948,
+      "function": "PortalService.list_users_with_services",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          2974
+        ],
+        "matched_baseline_line": 2974
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Base FROM and where clauses are fixed application fragments; resolved customer/search values are bound and paging is normalized.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-070",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 2965,
+      "function": "PortalService.list_subscribed_services",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          2991
+        ],
+        "matched_baseline_line": 2991
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The inserted status expression is the shared resolver with fixed aliases; customer is resolved by the portal scope guard and passed as a parameter.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-071",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 3010,
+      "function": "PortalService.service_portfolio",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          3036
+        ],
+        "matched_baseline_line": 3036
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The dated-state SQL is internal and the requested customer is first resolved, then bound as data.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-072",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 3142,
+      "function": "PortalService.list_service_rows",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          3168
+        ],
+        "matched_baseline_line": 3168
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Billing expression BILLED_TO and base FROM are fixed constants; condition fragments are fixed. Customer, service, and search values remain bound after portal scope resolution.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-073",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 3175,
+      "function": "PortalService.list_service_rows",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          3201
+        ],
+        "matched_baseline_line": 3201
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Billing expression BILLED_TO and base FROM are fixed constants; condition fragments are fixed. Customer, service, and search values remain bound after portal scope resolution.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-074",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 3519,
+      "function": "PortalService.download_breakdown",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          3551
+        ],
+        "matched_baseline_line": 3551
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The billing-run reader first checks the customer-facing invoice capability, resolves the permitted customer, and requires an invoiced run. Only then does the fixed Administrator elevation render the breakdown; a finally block restores the asking user.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-075",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 3523,
+      "function": "PortalService.download_breakdown",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          3555
+        ],
+        "matched_baseline_line": 3555
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The billing-run reader first checks the customer-facing invoice capability, resolves the permitted customer, and requires an invoiced run. Only then does the fixed Administrator elevation render the breakdown; a finally block restores the asking user.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-076",
+      "file": "nexgen_msp/api/portal/services/portal_service.py",
+      "scan_line": 3880,
+      "function": "PortalService.service_state",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "changed_construct_same_function",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          3917
+        ],
+        "matched_baseline_line": 3917
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Scope clauses are selected from fixed branches and status_sql uses literal aliases; customer/target/service values remain bound and customer access is resolved before the read.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-077",
+      "file": "nexgen_msp/api/portal/services/request_builder_service.py",
+      "scan_line": 54,
+      "function": "RequestBuilderService.search_users",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          55
+        ],
+        "matched_baseline_line": 55
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The composed conditions are literal clauses; resolved customer and search values are bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-078",
+      "file": "nexgen_msp/api/portal/services/request_builder_service.py",
+      "scan_line": 107,
+      "function": "RequestBuilderService._selection",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          108
+        ],
+        "matched_baseline_line": 108
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The condition argument has only the two reviewed internal constant callers. The selection/customer values are parameters; this is not a public free-form condition argument.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-079",
+      "file": "nexgen_msp/api/portal/services/request_scope_service.py",
+      "scan_line": 468,
+      "function": "_in_flight",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          498
+        ],
+        "matched_baseline_line": 498
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "TargetSQL is generated from internal target helpers using literal aliases/columns. Customer/request/status values are bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-080",
+      "file": "nexgen_msp/api/two_factor/endpoints/v1.py",
+      "scan_line": 16,
+      "function": "start_two_factor_setup",
+      "rule": "guest-whitelisted-method",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          16
+        ],
+        "matched_baseline_line": 16
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Enrollment derives the account from a password-authenticated pending token or the current signed-in user. It is rate limited and cannot take an arbitrary target user.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-081",
+      "file": "nexgen_msp/api/two_factor/endpoints/v1.py",
+      "scan_line": 26,
+      "function": "verify_two_factor_setup",
+      "rule": "guest-whitelisted-method",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          26
+        ],
+        "matched_baseline_line": 26
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Enrollment confirmation derives the same protected setup identity, validates the pending secret/OTP, and is rate limited. It does not authenticate a caller-selected arbitrary account.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-082",
+      "file": "nexgen_msp/hooks.py",
+      "scan_line": 67,
+      "function": "",
+      "rule": "override-doctype-class",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          67
+        ],
+        "matched_baseline_line": 67
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Intentional baseline User subclass. MSPUser overrides password_reset_mail for branded delivery/portal host handling; it inherits framework authentication, password, session, and permission behavior. No additional User authentication override was introduced here.",
+      "related_confirmed_defects": [
+        "SG-06",
+        "SG-07",
+        "SG-08"
+      ],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-083",
+      "file": "nexgen_msp/patches/build_department_catalogue.py",
+      "scan_line": 98,
+      "function": "_collect_raw_values",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          98
+        ],
+        "matched_baseline_line": 98
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Migration table and field names come from fixed source-controlled definitions, not request input. This patch is not a whitelisted API.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-084",
+      "file": "nexgen_msp/patches/build_department_catalogue.py",
+      "scan_line": 176,
+      "function": "_rewrite",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          178
+        ],
+        "matched_baseline_line": 178
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Migration identifiers come from the fixed rewrite mapping, while rewritten values are bound. No public caller supplies table/column SQL.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-085",
+      "file": "nexgen_msp/patches/remarks_to_log.py",
+      "scan_line": 17,
+      "function": "execute",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          17
+        ],
+        "matched_baseline_line": 17
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The table identifier comes from the fixed PARENTS migration tuple; the patch has no client-controlled identifier argument.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-086",
+      "file": "nexgen_msp/patches/rename_request_doctypes.py",
+      "scan_line": 65,
+      "function": "settle_stored_names",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          65
+        ],
+        "matched_baseline_line": 65
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Old/new table and column names are fixed migration constants, with data values bound. This is not an exposed arbitrary table-update endpoint.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-087",
+      "file": "nexgen_msp/patches/rename_request_field.py",
+      "scan_line": 33,
+      "function": "move_column",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          33
+        ],
+        "matched_baseline_line": 33
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "OWNERS, OLD, and NEW identifiers are fixed migration constants. Index names come from database schema metadata, not HTTP input.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-088",
+      "file": "nexgen_msp/patches/rename_request_field.py",
+      "scan_line": 55,
+      "function": "move_column",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          57
+        ],
+        "matched_baseline_line": 57
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "OWNERS, OLD, and NEW identifiers are fixed migration constants. Index names come from database schema metadata, not HTTP input.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-089",
+      "file": "nexgen_msp/patches/requested_entities.py",
+      "scan_line": 183,
+      "function": "_rows",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          181
+        ],
+        "matched_baseline_line": 181
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Fields/history/DocType fragments are supplied only by the reviewed fixed migration constructors; request and parent values are bound.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-090",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 245,
+      "function": "setup",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          245
+        ],
+        "matched_baseline_line": 245
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-091",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 376,
+      "function": "submitted_request",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          372
+        ],
+        "matched_baseline_line": 372
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-092",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 425,
+      "function": "submitted_request",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          423
+        ],
+        "matched_baseline_line": 423
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-093",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 465,
+      "function": "add_request",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          463
+        ],
+        "matched_baseline_line": 463
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-094",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 497,
+      "function": "add_request",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          495,
+          510
+        ],
+        "matched_baseline_line": 495
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-095",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 500,
+      "function": "add_request",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          498
+        ],
+        "matched_baseline_line": 498
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-096",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 512,
+      "function": "add_request",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          495,
+          510
+        ],
+        "matched_baseline_line": 510
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-097",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 555,
+      "function": "new_person_request",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          553
+        ],
+        "matched_baseline_line": 553
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-098",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 621,
+      "function": "new_person_request",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          619
+        ],
+        "matched_baseline_line": 619
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-099",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 638,
+      "function": "journey_ground",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          636
+        ],
+        "matched_baseline_line": 636
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-100",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 702,
+      "function": "journey_teardown",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          704
+        ],
+        "matched_baseline_line": 704
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-101",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 712,
+      "function": "journey_teardown",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          714
+        ],
+        "matched_baseline_line": 714
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The table name comes from a fixed fixture cleanup loop and identifiers are bound. The entry point is non-whitelisted and guarded by test_site_only/allow_tests.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-102",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 784,
+      "function": "teardown",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          798
+        ],
+        "matched_baseline_line": 798
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-103",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 887,
+      "function": "_matrix_counts",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          907
+        ],
+        "matched_baseline_line": 907
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "MATRIX_REAL supplies a fixed internal table list; fixture names are bound. Reviewed callers are non-whitelisted test-site entry points.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-104",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 915,
+      "function": "matrix_ground",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          935
+        ],
+        "matched_baseline_line": 935
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-105",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 1125,
+      "function": "matrix_teardown",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          1140
+        ],
+        "matched_baseline_line": 1140
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-106",
+      "file": "nexgen_msp/utils/e2e_fixture.py",
+      "scan_line": 1193,
+      "function": "matrix_facts",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          1210
+        ],
+        "matched_baseline_line": 1210
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Non-whitelisted fixture entry point, decorated with test_site_only and requiring allow_tests. Identity changes are fixed fixture actors; these methods are not public authentication or arbitrary impersonation APIs. No fixture was run against production.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-107",
+      "file": "nexgen_msp/utils/export_columns.py",
+      "scan_line": 143,
+      "function": "fill_people_extras",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          143
+        ],
+        "matched_baseline_line": 143
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The inserted target expression is a fixed person helper; selected entity names remain bound and originate in the authorized export path.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-108",
+      "file": "nexgen_msp/utils/export_columns.py",
+      "scan_line": 274,
+      "function": "of_people",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          275
+        ],
+        "matched_baseline_line": 275
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The operator is selected only as literal IN or NOT IN. The entity-name list is bound; no arbitrary operator/string enters SQL.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-109",
+      "file": "nexgen_msp/utils/export_columns.py",
+      "scan_line": 303,
+      "function": "of_devices",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          304
+        ],
+        "matched_baseline_line": 304
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The operator is selected only as literal IN or NOT IN. The entity-name list is bound and originates in the authorized export path.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-110",
+      "file": "nexgen_msp/utils/import_mappings.py",
+      "scan_line": 31,
+      "function": "export_mappings",
+      "rule": "frappe-security-file-traversal",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          31
+        ],
+        "matched_baseline_line": 31
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The path is always get_app_path(\"nexgen_msp\") plus literal data/import_mappings.json. No filename/path parameter is accepted. Export is reached through administrative settings and ensure is installation/migration work; no request-controlled traversal input was found.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-111",
+      "file": "nexgen_msp/utils/import_mappings.py",
+      "scan_line": 49,
+      "function": "ensure_mappings",
+      "rule": "frappe-security-file-traversal",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          49
+        ],
+        "matched_baseline_line": 49
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "The path is always get_app_path(\"nexgen_msp\") plus literal data/import_mappings.json. No filename/path parameter is accepted. Export is reached through administrative settings and ensure is installation/migration work; no request-controlled traversal input was found.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-112",
+      "file": "nexgen_msp/utils/invoice_pdf.py",
+      "scan_line": 57,
+      "function": "render",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          57
+        ],
+        "matched_baseline_line": 57
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "A non-whitelisted PDF helper elevates only when an authorized caller explicitly requests it and always restores the user in finally. Reviewed elevated portal callers first establish run/customer/invoice access; the new historical-invoice preview caller requires contract administration, reachable customer, and submitted invoice status.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-113",
+      "file": "nexgen_msp/utils/invoice_pdf.py",
+      "scan_line": 64,
+      "function": "render",
+      "rule": "frappe-setuser",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          64
+        ],
+        "matched_baseline_line": 64
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "A non-whitelisted PDF helper elevates only when an authorized caller explicitly requests it and always restores the user in finally. Reviewed elevated portal callers first establish run/customer/invoice access; the new historical-invoice preview caller requires contract administration, reachable customer, and submitted invoice status.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-114",
+      "file": "nexgen_msp/utils/load_bench.py",
+      "scan_line": 255,
+      "function": "_purge",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          253
+        ],
+        "matched_baseline_line": 253
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Identifiers are fixed table/column tuples and the cleanup tag is bound. This is a non-whitelisted developer CLI benchmark helper. It does not itself implement the e2e fixture allow_tests decorator; no such guard is claimed.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-115",
+      "file": "nexgen_msp/utils/notifications.py",
+      "scan_line": 409,
+      "function": "render",
+      "rule": "frappe-ssti",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          415
+        ],
+        "matched_baseline_line": 415
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Template source is stored Email Template subject/body, whose pinned upstream write/create permission is System Manager; Desk User has read only. Record values are rendering context, not appended template source, and HTML body values are escaped except application-built markup. The separate MSP template editor uses its own restricted tokens. Frappe uses its sandboxed Jinja environment with safe_render enabled. Custom site permission changes were not inventoried.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-116",
+      "file": "nexgen_msp/utils/notifications.py",
+      "scan_line": 410,
+      "function": "render",
+      "rule": "frappe-ssti",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          416
+        ],
+        "matched_baseline_line": 416
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Template source is stored Email Template subject/body, whose pinned upstream write/create permission is System Manager; Desk User has read only. Record values are rendering context, not appended template source, and HTML body values are escaped except application-built markup. The separate MSP template editor uses its own restricted tokens. Frappe uses its sandboxed Jinja environment with safe_render enabled. Custom site permission changes were not inventoried.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    },
+    {
+      "id": "SG-117",
+      "file": "nexgen_msp/utils/pricing.py",
+      "scan_line": 33,
+      "function": "customer_price",
+      "rule": "frappe-sql-format-injection",
+      "baseline_attribution": {
+        "status": "exact_construct_at_baseline",
+        "basis": "AST construct match in same file/function; not a baseline Semgrep run",
+        "baseline_lines": [
+          33
+        ],
+        "matched_baseline_line": 33
+      },
+      "rule_disposition": "no_exploitable_input_flow_established_in_reviewed_callers",
+      "rationale": "Optional price-list/currency predicates are fixed literal clauses and the values are parameters. Customer/item arguments are not inserted as SQL fragments.",
+      "related_confirmed_defects": [],
+      "suppression_added": false
+    }
+  ]
+}

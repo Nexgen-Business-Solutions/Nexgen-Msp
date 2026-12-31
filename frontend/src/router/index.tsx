@@ -36,6 +36,8 @@ import RoleDetail from './RoleDetail';
 import InvoiceGuard from './guards/InvoiceGuard';
 import AdminGuard from './guards/AdminGuard';
 import CustomersList from '@/features/internal/pages/CustomersList';
+import CustomerProfiles from '@/features/internal/pages/CustomerProfiles';
+import CustomerProfile from '@/features/internal/pages/CustomerProfile';
 import ServicesList from '@/features/internal/pages/ServicesList';
 import CustomerContract from '@/features/internal/pages/CustomerContract';
 import Billing from '@/features/internal/pages/Billing';
@@ -99,6 +101,8 @@ export const router = createBrowserRouter([
           </InvoiceGuard>
         ),
       },
+      { path: 'customer-profiles', element: <CustomerProfiles /> },
+      { path: 'customer-profiles/:customer', element: <CustomerProfile /> },
       { path: 'requests/new', element: <NewServiceRequest /> },
       {
         path: 'requests',

@@ -836,7 +836,7 @@ describe('Email Management', () => {
       await pickAndWriteNote(dialog);
 
       const confirm = (await screen.findByText('Attach this queue entry?')).closest('[role="dialog"]') as HTMLElement;
-      fireEvent.click(within(confirm).getAllByRole('button', { name: 'Cancel' })[1]);
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
 
       await waitFor(() => expect(screen.queryByText('Attach this queue entry?')).not.toBeInTheDocument());
       expect(within(dialog).getByLabelText('Select EQ-2')).toBeChecked();

@@ -1,0 +1,10 @@
+{
+  "baseline_commit": "3dd2e89af419184168f556bb2673b8253c1602ac",
+  "head_commit": "8591129636b64ce64da1b99caa8fb4f98b5e238c",
+  "engine_version": "1.190.0",
+  "engine_image": "semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402",
+  "frappe_rules_commit": "81a6e3d47a328249e8ddf04c586e493dd5553002",
+  "frappe_rules_clean": true,
+  "python_rules_sha256": "e2bc7707be622c085685d174ef425567b50da8093b47d310316608de88ccdae1",
+  "scan_exit_code": 1
+}

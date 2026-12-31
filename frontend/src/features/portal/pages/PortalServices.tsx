@@ -224,7 +224,8 @@ export default function PortalServices() {
                           icon: FilePlus2,
                           onClick: () =>
                             navigate(
-                              `/msp/requests/new?service=${encodeURIComponent(row.service_item)}`
+                              `/msp/requests/new?service=${encodeURIComponent(row.service_item)}`,
+                              { state: { serviceSeed: { serviceItem: row.service_item, serviceLabel: row.service_name } } }
                             ),
                         },
                         {

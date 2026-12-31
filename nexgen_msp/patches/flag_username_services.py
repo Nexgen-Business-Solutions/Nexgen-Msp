@@ -15,9 +15,7 @@ def execute():
 
 	flagged = 0
 
-	for name, key in frappe.get_all(
-		"MSP Service Mapping", fields=["name", "service_key"], as_list=True
-	):
+	for name, key in frappe.get_all("MSP Service Mapping", fields=["name", "service_key"], as_list=True):
 		wanted = 1 if (key or "").strip().lower() in NEEDS_USERNAME else 0
 
 		if frappe.db.get_value("MSP Service Mapping", name, "requires_username") == wanted:

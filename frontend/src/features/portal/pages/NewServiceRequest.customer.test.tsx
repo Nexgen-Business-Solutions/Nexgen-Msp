@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as portal from '@/lib/api/portal';
 import { usePortalFilters } from '../store/usePortalFilters';
@@ -86,11 +86,7 @@ const renderPage = (at = '/msp/requests/new') => {
 
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[at]}>
-        <Routes>
-          <Route path="/msp/requests/new" element={<NewServiceRequest />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([{ path: '/msp/requests/new', element: <NewServiceRequest /> }], { initialEntries: [at] })} />
     </QueryClientProvider>
   );
 };
@@ -507,7 +503,7 @@ describe('a draft is worked on for the company it was written for', () => {
 
     expect(await screen.findByText('Alice Ndom')).toBeInTheDocument();
     expect(
-      screen.getByText('This request was written for ACI. Raise a new one to act for another company.')
+      screen.getByText((_, element) => element?.tagName === 'P' && element.textContent?.replace(/\s+/g, ' ').trim() === 'This request was written for ACI. Raise a new one to act for another company.')
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /acting for which customer/i })

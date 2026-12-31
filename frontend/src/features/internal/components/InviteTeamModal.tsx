@@ -3,6 +3,8 @@ import { UserPlus } from 'lucide-react';
 import Modal from '@/shared/components/Modal';
 import Select from '@/shared/components/Select';
 import FieldLabel from '@/shared/components/FieldLabel';
+import BusinessText from '@/shared/components/BusinessText';
+import InvitationFeedback from './InvitationFeedback';
 import { useCreateAccount, useTeamOptions } from '../hooks/useTeam';
 
 const inputClass =
@@ -67,21 +69,26 @@ const InviteTeamModal: React.FC<{ open: boolean; onClose: () => void }> = ({ ope
     Boolean(role) &&
     (kind === 'internal' || Boolean(customer)) &&
     (role !== ADMIN_ROLE || adminUnderstood);
+  const created = create.data;
+  const close = () => { if (!create.isLoading) onClose(); };
 
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       icon={UserPlus}
       tone="blue"
-      title="Open an account"
-      subtitle="They receive a link to choose their own password — no password is set here."
+      title={created ? 'Account created' : 'Open an account'}
+      subtitle={created ? undefined : 'Choose whether to email a link to set a password. The result will confirm whether it was queued.'}
       widthClass="max-w-xl"
       footer={
-        <div className="flex items-center justify-end gap-2">
+        created ? <div className="flex justify-end"><button type="button" onClick={close}
+          className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Done</button></div>
+          : <div className="flex items-center justify-end gap-2">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
+            disabled={create.isLoading}
             className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
           >
             Cancel
@@ -89,8 +96,8 @@ const InviteTeamModal: React.FC<{ open: boolean; onClose: () => void }> = ({ ope
           <button
             type="button"
             disabled={!valid || create.isLoading}
-            onClick={async () => {
-              await create.mutateAsync({
+            onClick={() => {
+              create.mutate({
                 email: email.trim(),
                 first_name: firstName.trim(),
                 last_name: lastName.trim() || undefined,
@@ -99,7 +106,6 @@ const InviteTeamModal: React.FC<{ open: boolean; onClose: () => void }> = ({ ope
                 customer: kind === 'customer' ? customer : undefined,
                 send_email: sendEmail ? 1 : 0,
               });
-              onClose();
             }}
             className="flex min-w-[8rem] items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
@@ -112,7 +118,12 @@ const InviteTeamModal: React.FC<{ open: boolean; onClose: () => void }> = ({ ope
         </div>
       }
     >
-      <div className="space-y-4">
+      {created ? <div className="space-y-4">
+        <p className="text-sm text-slate-700">The account for <BusinessText>{created.name}</BusinessText> has been created.</p>
+        {created.invitation ? <InvitationFeedback receipt={created.invitation} />
+          : sendEmail ? <InvitationFeedback receipt={{ sent_to: created.name, state: 'Unknown' }} />
+            : <p className="text-sm text-slate-600">No invitation was requested. You can send a password link from the account.</p>}
+      </div> : <fieldset disabled={create.isLoading} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <FieldLabel required>First name</FieldLabel>
@@ -225,7 +236,7 @@ const InviteTeamModal: React.FC<{ open: boolean; onClose: () => void }> = ({ ope
             {create.error.message}
           </p>
         )}
-      </div>
+      </fieldset>}
     </Modal>
   );
 };

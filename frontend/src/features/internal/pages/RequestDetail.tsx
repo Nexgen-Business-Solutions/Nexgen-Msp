@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Check, ClipboardList, TriangleAlert } from 'lucide-react';
 import RequestComments from '@/shared/components/RequestComments';
+import RequestClosureSummary from '@/shared/components/RequestClosureSummary';
 import Modal from '@/shared/components/Modal';
 import WorkflowStepper, { type WorkflowStep } from '@/shared/components/WorkflowStepper';
 import FulfilmentHeader from '../components/fulfilment/FulfilmentHeader';
@@ -74,6 +75,7 @@ export default function RequestDetail() {
 
   const [prompt, setPrompt] = useState<{ action: string; label: string } | null>(null);
   const [reason, setReason] = useState('');
+  const [disposition, setDisposition] = useState('');
   const [viewing, setViewing] = useState<StepKey | null>(null);
 
   const data = detail.data;
@@ -157,14 +159,18 @@ export default function RequestDetail() {
     savedNow ||
     Boolean(
       plan.data &&
-        (plan.data.action_groups.some((group) => group.work.some((card) => card.display_status === 'Completed')) ||
+        (plan.data.recap.length > 0 ||
+          plan.data.action_groups.some((group) => group.work.some((card) => ['Completed', 'Awaiting Verification'].includes(card.status))) ||
           plan.data.requested_entities.some((entity) => entity.status === 'Resolved'))
     );
 
   const confirmPrompt = async () => {
     if (!prompt || !reason.trim()) return;
     try {
-      await runAction.mutateAsync({ name, action: prompt.action, reason: reason.trim() });
+      await runAction.mutateAsync({
+        name, action: prompt.action, reason: reason.trim(),
+        ...(disposition.trim() ? { remaining_work_disposition: disposition.trim() } : {}),
+      });
       setPrompt(null);
     } catch {
       // rendered in the dialog
@@ -192,6 +198,7 @@ export default function RequestDetail() {
       type="button"
       onClick={() => {
         setReason('');
+        setDisposition('');
         setPrompt({ action: action.action, label: action.label });
       }}
       className="inline-flex items-center rounded-lg border border-red-200 bg-white px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
@@ -373,6 +380,8 @@ export default function RequestDetail() {
         </>
       )}
 
+      <RequestClosureSummary summary={data.closure_summary} />
+
       <RequestComments
         requestName={name}
         api={{
@@ -402,7 +411,7 @@ export default function RequestDetail() {
             <button
               type="button"
               onClick={confirmPrompt}
-              disabled={!reason.trim() || runAction.isLoading}
+              disabled={!reason.trim() || (saved && !disposition.trim()) || runAction.isLoading}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
             >
               Confirm
@@ -423,6 +432,21 @@ export default function RequestDetail() {
           aria-label="Reason"
           className="w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
         />
+        <div className="mt-3 space-y-2">
+          <label htmlFor="closure-disposition" className="block text-sm font-medium">What happens to unfinished work?</label>
+          <p className="text-xs text-slate-600">
+            {saved ? 'Work has already been performed and will remain in place. ' : ''}
+            Record the follow-up or explain why no further action is needed. You will be recorded as the owner of any remaining follow-up.
+          </p>
+          <textarea
+            id="closure-disposition"
+            rows={3}
+            value={disposition}
+            onChange={(event) => setDisposition(event.target.value)}
+            required={saved}
+            className="w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+          />
+        </div>
       </Modal>
 
       <Modal
