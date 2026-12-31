@@ -1,0 +1,106 @@
+name: MSP scan evidence
+
+on:
+  push:
+    branches: [msp-ai-scan-evidence-20261231]
+
+permissions:
+  contents: read
+
+jobs:
+  scan-evidence:
+    name: Capture the reviewed candidate's raw Semgrep findings
+    runs-on: ubuntu-latest
+    env:
+      MSP_SEMGREP_IMAGE: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+      MSP_BASE_SHA: 3dd2e89af419184168f556bb2673b8253c1602ac
+      MSP_HEAD_SHA: 8591129636b64ce64da1b99caa8fb4f98b5e238c
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: 8591129636b64ce64da1b99caa8fb4f98b5e238c
+
+      - name: Prepare the same pinned public scanner and rules
+        run: |
+          git clone https://github.com/frappe/semgrep-rules.git "$RUNNER_TEMP/msp-semgrep-rules"
+          git -C "$RUNNER_TEMP/msp-semgrep-rules" checkout --detach 81a6e3d47a328249e8ddf04c586e493dd5553002
+          test -z "$(git -C "$RUNNER_TEMP/msp-semgrep-rules" status --porcelain --untracked-files=all)"
+          curl --fail --silent --show-error --location \
+            https://semgrep.dev/c/r/python.lang.correctness \
+            --output "$RUNNER_TEMP/msp-python-correctness.yml"
+          python - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"])
+          expected = "e2bc7707be622c085685d174ef425567b50da8093b47d310316608de88ccdae1"
+          if hashlib.sha256((root / "msp-python-correctness.yml").read_bytes()).hexdigest() != expected:
+              raise SystemExit("The public Python rule pack changed; review and repin it before scanning.")
+          source = Path("scripts/run_semgrep_offline.sh").read_text()
+          needle = "exec semgrep scan --oss-only --metrics=off --disable-version-check --error --strict"
+          if source.count(needle) != 1:
+              raise SystemExit("Unexpected scanner wrapper; do not alter its scan semantics.")
+          replacement = "semgrep --version > /results/engine-version.txt\n" + needle + " --json --output /results/semgrep.json"
+          (root / "msp-evidence-scan.sh").write_text(source.replace(needle, replacement))
+          (root / "msp-scan-results").mkdir()
+          PY
+          docker pull "$MSP_SEMGREP_IMAGE"
+
+      - name: Record raw findings without changing the candidate or its running tests
+        run: |
+          set +e
+          docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges --tmpfs /tmp \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp --env XDG_CONFIG_HOME=/tmp --env XDG_CACHE_HOME=/tmp \
+            --env GIT_CONFIG_GLOBAL=/tmp/msp-gitconfig \
+            --env SEMGREP_SETTINGS_FILE=/tmp/settings.yml \
+            --env SEMGREP_LOG_FILE=/tmp/semgrep.log \
+            --env SEMGREP_APP_TOKEN= \
+            --env MSP_BASE_SHA --env MSP_HEAD_SHA \
+            --volume "$GITHUB_WORKSPACE:/src:ro" \
+            --volume "$RUNNER_TEMP/msp-semgrep-rules/rules:/rules/frappe:ro" \
+            --volume "$RUNNER_TEMP/msp-python-correctness.yml:/rules/python-correctness.yml:ro" \
+            --volume "$RUNNER_TEMP/msp-evidence-scan.sh:/evidence-scan.sh:ro" \
+            --volume "$RUNNER_TEMP/msp-scan-results:/results:rw" \
+            --workdir /tmp "$MSP_SEMGREP_IMAGE" \
+            /bin/sh /evidence-scan.sh
+          scan_exit_code=$?
+          set -e
+          export scan_exit_code
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"])
+          rule_root = root / "msp-semgrep-rules"
+          def git(*args):
+              return subprocess.check_output(["git", "-C", str(rule_root), *args], text=True).strip()
+          metadata = {
+              "baseline_commit": os.environ["MSP_BASE_SHA"],
+              "head_commit": os.environ["MSP_HEAD_SHA"],
+              "engine_version": (root / "msp-scan-results/engine-version.txt").read_text().strip(),
+              "engine_image": os.environ["MSP_SEMGREP_IMAGE"],
+              "frappe_rules_commit": git("rev-parse", "HEAD"),
+              "frappe_rules_clean": not git("status", "--porcelain", "--untracked-files=all"),
+              "python_rules_sha256": hashlib.sha256((root / "msp-python-correctness.yml").read_bytes()).hexdigest(),
+              "scan_exit_code": int(os.environ["scan_exit_code"]),
+          }
+          (root / "msp-scan-results/scan-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+          PY
+          exit "$scan_exit_code"
+
+      - name: Preserve the full raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msp-semgrep-8591129
+          path: ${{ runner.temp }}/msp-scan-results/
+          if-no-files-found: error
+          retention-days: 30
