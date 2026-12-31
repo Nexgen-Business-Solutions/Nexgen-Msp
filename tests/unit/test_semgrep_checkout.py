@@ -4,6 +4,7 @@ The fixed container mount paths are remapped into a temporary directory. The
 scanner double performs real baseline checkout/writes, but does not analyze code.
 """
 
+import json
 import os
 import subprocess
 import tempfile
@@ -19,6 +20,8 @@ class OfflineScanCheckoutTests(unittest.TestCase):
 		self.source = self.root / "source"
 		self.source.mkdir()
 		self.worktree = self.root / "scanner-source"
+		self.results = self.root / "results"
+		self.results.mkdir()
 		self.bin = self.root / "bin"
 		self.bin.mkdir()
 		self.env = {
@@ -51,10 +54,12 @@ class OfflineScanCheckoutTests(unittest.TestCase):
 			script.read_text()
 			.replace("/tmp/msp-semgrep-source", str(self.worktree))
 			.replace("/src", str(self.source))
+			.replace("/results", str(self.results))
 		)
 		scanner = self.bin / "semgrep"
 		scanner.write_text(
 			"#!/bin/sh\nset -eu\n"
+			'if [ "$1" = "--version" ]; then printf "1.190.0\\n"; exit 0; fi\n'
 			'printf "%s\\n" "$@" > "$MSP_SCAN_ARGS"\n'
 			'pwd > "$MSP_SCAN_DIRECTORY"\n'
 			'git rev-parse HEAD > "$MSP_SCANNED_HEAD"\n'
@@ -98,6 +103,9 @@ class OfflineScanCheckoutTests(unittest.TestCase):
 				"--disable-version-check",
 				"--error",
 				"--strict",
+				"--json",
+				"--output",
+				str(self.results / "semgrep.json"),
 				"--baseline-commit",
 				self.base,
 				"--config",
@@ -106,6 +114,11 @@ class OfflineScanCheckoutTests(unittest.TestCase):
 				"/rules/python-correctness.yml",
 				".",
 			],
+		)
+		self.assertEqual((self.results / "engine-version.txt").read_text().strip(), "1.190.0")
+		self.assertEqual(
+			json.loads((self.results / "source-revisions.json").read_text()),
+			{"head_commit": self.head, "baseline_commit": self.base},
 		)
 
 	def test_foreign_owned_source_is_cloned_without_trusting_unrelated_repositories(self):
@@ -151,4 +164,9 @@ class OfflineScanCheckoutTests(unittest.TestCase):
 	def test_scanner_failure_is_not_reported_as_a_pass(self):
 		result = self.scan(MSP_SCANNER_RESULT="1")
 		self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+		self.assertTrue((self.root / "scan-args").exists())
+
+	def test_scanner_tool_error_preserves_its_raw_exit_code(self):
+		result = self.scan(MSP_SCANNER_RESULT="2")
+		self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
 		self.assertTrue((self.root / "scan-args").exists())

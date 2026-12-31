@@ -53,8 +53,16 @@ if [ "$baseline" = "$MSP_HEAD_SHA" ]; then
 fi
 printf 'PR head: %s\nPR base: %s\nScan merge base: %s\n' "$actual_head" "$actual_base" "$baseline"
 
-# Keep both pinned rule sets, parser-error enforcement, and failure on findings.
-# A passing differential check does not clear findings inherited from the base.
+# The only writable host mount is the dedicated results directory. Keep the raw
+# report and actual revision/engine evidence for the separately reviewed gate.
+printf '{"head_commit":"%s","baseline_commit":"%s"}\n' "$actual_head" "$baseline" \
+    > /results/source-revisions.json
+semgrep --version > /results/engine-version.txt
+
+# Keep both pinned rule sets, parser-error enforcement, and the raw finding exit
+# status. The workflow evaluates only individually reviewed, unchanged findings;
+# a passing reviewed baseline does not mean this raw report has zero findings.
 exec semgrep scan --oss-only --metrics=off --disable-version-check --error --strict \
+    --json --output /results/semgrep.json \
     --baseline-commit "$baseline" \
     --config /rules/frappe --config /rules/python-correctness.yml .

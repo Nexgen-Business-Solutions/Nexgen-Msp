@@ -5,6 +5,8 @@ import type {
   Mentionable,
   RequestComment,
   RequestConversation,
+  RequestSubjectSnapshot,
+  RequestActionGroupSnapshot,
   SelectableClientUser,
   SelectableDevice,
   SelectablePage,
@@ -122,8 +124,8 @@ export type RequestDetail = {
   review: RequestReview | null;
   people?: Record<string, PersonFacts>;
   /** the people and the acts the customer built, when the request was raised from the request builder */
-  subjects?: import('./portal').RequestSubjectSnapshot[];
-  action_groups?: import('./portal').RequestActionGroupSnapshot[];
+  subjects?: RequestSubjectSnapshot[];
+  action_groups?: RequestActionGroupSnapshot[];
 };
 
 export type PersonFacts = {
