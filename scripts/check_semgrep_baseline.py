@@ -16,6 +16,7 @@ import subprocess
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime
 from functools import lru_cache
+from operator import attrgetter
 from pathlib import Path, PurePosixPath
 from zoneinfo import ZoneInfo
 
@@ -123,7 +124,7 @@ class _SourceIndex:
 		self.calls = defaultdict(list)
 		self._walk(self.tree, (), "<module>")
 		for calls in self.calls.values():
-			calls.sort(key=lambda node: (node.lineno, node.col_offset))
+			calls.sort(key=attrgetter("lineno", "col_offset"))
 
 	def _walk(self, node, names, owner):
 		if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

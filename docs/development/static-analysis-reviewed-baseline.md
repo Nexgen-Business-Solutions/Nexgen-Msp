@@ -165,3 +165,24 @@ unevaluated string annotations or suppression comments do not close that work.
 
 These local results do not replace the fresh network-disabled scanner job or
 native ERP suite. See the PR's current check results for the exact published head.
+
+## Completed native run and first reviewed-gate run
+
+The branch-push [CI run 52989975883](https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52989975883)
+tested recovery candidate `8591129636b64ce64da1b99caa8fb4f98b5e238c` and passed all
+three jobs. Its real ERP suite ran **2,880 tests in 2,885.345 seconds**, with zero
+failures/errors and one skip. The early accounting and request-visibility modules
+also passed (12 and five tests respectively). The companion frontend result was
+911 passing tests in 88 files. This is actual native evidence for the functional
+corrections, distinct from the later scanner-policy commit and whole-journey
+acceptance.
+
+The first exact-candidate [reviewed-gate run 52998294379](https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52998294379)
+scanned `21b1547949874992cabb62b459f7579cf6435688`. The raw report contained **no
+parser errors**. It matched all 834 registered findings, then correctly failed
+on one additional, unregistered Python correctness finding in the new checker.
+The rule interpreted a sorting lambda inside `_SourceIndex.__init__` as a return
+from the constructor. Replacing that key with the equivalent standard-library
+`attrgetter("lineno", "col_offset")` removes the unnecessary lambda. No exception
+was added for the new warning; the policy and production-context hash are
+unchanged. A fresh scan must verify the final checker revision.

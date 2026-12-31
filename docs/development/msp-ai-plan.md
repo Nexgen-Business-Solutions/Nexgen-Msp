@@ -247,3 +247,37 @@ pass locally after this follow-up, as do all 12 pre-commit hooks. CI now runs th
 corrected native accounting and request-visibility modules before the complete
 application suite so those failures surface sooner; the full suite remains
 mandatory. The subsequent real scan and native results are still required.
+
+## 31 December 2026: native recovery passed; reviewed scanner gate
+
+Recovery candidate `8591129636b64ce64da1b99caa8fb4f98b5e238c` completed
+[branch-push CI](https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52989975883)
+successfully. The full native ERP suite ran **2,880 tests in 2,885.345 seconds**,
+with zero failures/errors and one skip. The corrected accounting and related
+request boundaries also passed their early native checks. Frontend validation
+passed **911 tests in 88 files**. These results clear the earlier six failures
+and 37 errors; browser/business acceptance remains separate.
+
+The project owner approved an individually reviewed baseline for the scanner's
+inherited input-contract debt and intentional constructions. The
+[reviewed-baseline policy and evidence](static-analysis-reviewed-baseline.md)
+preserve the original audited base, all raw findings, exact source/caller hashes,
+review reasons, ownership and follow-up references. There are **750 accepted
+legacy typing findings** across 235 endpoints and **84 individually reviewed
+SQL/authentication/transaction findings**. They are not declared fixed. The
+[family backlog](static-analysis-backlog.md) records the separate contract
+migration and review obligations. Exceptions expire after 2027-03-31 in the
+America/Toronto calendar date and fail sooner if the reviewed context changes.
+
+The new gate rejects changed pins/base/head, missing/malformed reports, any
+parser/tool error, unknown/new/duplicate findings, changed source/callers,
+expired reviews and unused records. A real diagnostic run confirmed that the
+TypeScript import-type parsing warning was removed, accepted the 834 exact
+registered matches, and blocked a new correctness warning in the checker rather
+than extending the baseline. The equivalent constructor sort-key correction
+receives a fresh scan; no new warning exception is introduced.
+
+Local verification passed **224 isolated tests**, **12 Desk tests**, all 12
+pre-commit hooks, TypeScript checking and focused ESLint. The type-only parser
+correction emits identical JavaScript. All 44 whole-journey acceptance records
+remain unaccepted. This work does not merge or deploy the branch.
