@@ -184,3 +184,54 @@ The [acceptance ledger](msp-ai-acceptance.json) preserves 44 distinct audit entr
 ## Reviewable remaining administration
 
 [Proposed branch protection](msp-ai-branch-protection.json) records the exact GitHub Actions checks and one independent approval. It is not applied by committing the JSON. The [independent review record](msp-ai-review.md) preserves reproduced problems and corrections. The [release checklist](msp-ai-release-checklist.md) describes the concrete remaining migration, role, financial, browser and owner-acceptance gates. The six missing native roadmap phase epics and GitHub Project updates remain separate from the complete source-controlled phase map.
+
+## 31 December 2026: remaining native failures and scanner preparation
+
+Published candidate `4e9d16b1f7d8477ff0a29b646189113d494ee53c` completed
+[the full native run](https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52842713094/job/163580155308)
+with **2,879 tests, 6 failures, 37 errors and one skip** in 2,707.390 seconds.
+Frontend, isolated regressions and the dependency check passed. The separate
+[Frappe Linter](https://github.com/Nexgen-Business-Solutions/Nexgen-Msp/actions/runs/52842713167/job/163588475425)
+passed all 12 pre-commit hooks, then failed before scanning because copying the
+source also attempted to read restrictive ignored Ruff cache files.
+
+The next correction batch maps every reported native failure/error to its cause:
+
+| Group | Previous result | Correction |
+| --- | --- | --- |
+| Repeated service Item rows | 10 errors | Enable the documented selling configuration only in the guarded, muted disposable test site. |
+| Context Action visibility fixtures | 9 errors | Explicitly use the empty action accepted by the production Context Action creation path. |
+| Private versus visible request resolution | 4 errors | Require private-state NOT_FOUND/404 and retain the exact business-state rejection for visible records. |
+| Related-request conflict disclosure | 2 errors | Use the visibility-aware label in the early portal check; assert its precise application error and keep each disclosure assertion inside its subtest. |
+| Invoice PDF rendering | 4 errors | Install Frappe's pinned patched-Qt wkhtmltopdf build in CI and check the renderer actually called by the tests. |
+| Fine-fraction customer credits | 3 errors | Apply scoped six-decimal native quantity fixtures while retaining explicit insufficient-precision refusal tests. |
+| Catalogue company/currency | 2 errors, 1 failure | Use the configured synthetic company's currency and receivable account. |
+| Print tax account | 1 error | Select or create a synthetic tax account belonging to the invoice company. |
+| Discounted source invoice | 1 error | Discount the original through normal billing operations before posting; retain source-pricing mismatch refusal. |
+| Credit period and provenance metadata | 1 error, 2 failures | Assert exact credited dates plus original billing-line and invoice-row references. |
+| Lost invoice payment terms | 3 failures | Transfer the source order's terms with ERPNext's native method when creating an invoice; preserve later draft edits at submission. |
+
+Payment totals are recalculated after conversion-rate assignment. The schedule
+totals reader uses the native helper on current ERPNext 16 and a source-verified
+equivalent on earlier supported 16 releases. Independent review caught both the
+missing early-16 helper and the native company-currency property distinction;
+regressions cover both. A new native test requires fixed-date 50/50 installments
+to survive invoice creation. No accounting validation is bypassed.
+
+The scanner now validates the mounted checkout's exact revisions and clean state
+before making a local Git clone without hardlinks. This excludes ignored caches
+while preserving the baseline history, both rule sets, strict parsing, finding
+failures and the network-disabled container. Six preparation tests reproduce the
+old failure and check revision identity, dirty-source rejection, source isolation
+and scanner exit propagation. They do not substitute for a real Semgrep run.
+
+Before publication, **197 isolated regressions**, **12 Desk-access tests**, and
+**all 12 repository-wide pre-commit hooks** passed on the correction batch.
+The isolated suites ran locally on Python 3.12; GitHub still must establish the
+configured Python 3.14 and native Frappe/ERPNext results. An independent billing
+review reran all 41 billing regressions and found no remaining blocking concern.
+
+The full native suite and actual offline scan must run on the new published
+candidate. PDF byte/status-text tests do not establish logo/layout fidelity.
+All 44 whole-journey acceptance records remain unaccepted, and this correction
+does not merge or deploy the branch.

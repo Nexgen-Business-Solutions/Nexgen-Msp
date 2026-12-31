@@ -5,7 +5,7 @@ import frappe
 from nexgen_msp.api.internal.services.device_service import DeviceService
 from nexgen_msp.api.internal.services.user_360_service import User360Service
 from nexgen_msp.api.portal.services.portal_service import PortalService
-from nexgen_msp.utils.errors import NotFoundError
+from nexgen_msp.utils.errors import NotFoundError, ValidationError
 
 from .base import MSPTestCase
 
@@ -115,28 +115,30 @@ class TestRelatedRequestVisibility(MSPTestCase):
 		frappe.db.set_value("MSP Request", request, "status", "Awaiting Customer Approval")
 		frappe.db.commit()
 		for user, visible in ((self.tech, False), (self.reader, True)):
-			with self.subTest(user=user), self.assertRaises(frappe.ValidationError) as caught:
-				# Open-conflict validation runs when sent, not while a draft is incomplete.
-				self.as_user(
-					user,
-					lambda: PortalService.create_request(
-						customer=self.customer,
-						lines=[
-							{
-								"target_scope": "Device",
-								"managed_device": self.device,
-								"requested_for_user": self.person,
-								"current_holder": self.person,
-								**fields,
-							}
-						],
-					),
-				)
-			frappe.db.rollback()
-			self.assertIn("pending holder change", str(caught.exception))
-			if visible:
-				self.assertIn(request, str(caught.exception))
-			else:
-				self.assertNotIn(request, str(caught.exception))
-				self.assertIn("another request", str(caught.exception))
+			with self.subTest(user=user):
+				with self.assertRaises(ValidationError) as caught:
+					# Open-conflict validation runs when sent, not while a draft is incomplete.
+					self.as_user(
+						user,
+						lambda: PortalService.create_request(
+							customer=self.customer,
+							lines=[
+								{
+									"target_scope": "Device",
+									"managed_device": self.device,
+									"requested_for_user": self.person,
+									"current_holder": self.person,
+									**fields,
+								}
+							],
+						),
+					)
+				frappe.db.rollback()
+				self.assertEqual(caught.exception.code, "DEVICE_REQUEST_CONFLICT")
+				self.assertIn("pending holder change", str(caught.exception))
+				if visible:
+					self.assertIn(request, str(caught.exception))
+				else:
+					self.assertNotIn(request, str(caught.exception))
+					self.assertIn("another request", str(caught.exception))
 		self.assertEqual(frappe.db.count("MSP Request", {"customer": self.customer}), 1)

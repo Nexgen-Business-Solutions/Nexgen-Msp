@@ -291,6 +291,91 @@ class BillingBoundary(unittest.TestCase):
 		self.assertEqual(invoice.due_date, "2026-11-15")
 		self.B._payment_terms_template.assert_not_called()
 
+	def test_new_invoice_fetches_order_terms_when_native_mapping_omits_them(self):
+		# ERPNext's mapper deliberately does not map payment_terms_template.
+		# Its optional global setting may therefore leave a same-day fallback
+		# schedule even though the MSP order carries the agreed payment terms.
+		order = Row(
+			name="SO-1",
+			payment_terms_template="Contract 50/50",
+			payment_schedule=[Row(invoice_portion=50), Row(invoice_portion=50)],
+		)
+		events = []
+		invoice = Row(
+			payment_terms_template=None,
+			payment_schedule=[Row(invoice_portion=100, due_date="2026-09-30")],
+			calculate_taxes_and_totals=Mock(
+				side_effect=lambda: events.append(("totals", invoice.conversion_rate))
+			),
+			get_payment_schedule_grand_totals=Mock(side_effect=lambda: events.append("read") or (120, 180)),
+			fetch_payment_terms_from_order=Mock(side_effect=lambda *args, **kwargs: events.append("terms")),
+		)
+		mapper = types.ModuleType("erpnext.selling.doctype.sales_order.sales_order")
+		mapper.make_sales_invoice = Mock(return_value=invoice)
+		self.dimensions.stamp = Mock(side_effect=lambda doc, _: doc)
+		self.bridge.insert = Mock(side_effect=lambda doc, **kwargs: doc)
+		with patch.dict(sys.modules, {mapper.__name__: mapper}):
+			self.assertIs(self.B._invoice_from_order(order, 1.5), invoice)
+		invoice.fetch_payment_terms_from_order.assert_called_once_with(
+			"SO-1", "Sales Order", 120, 180, automatically_fetch_payment_terms=True
+		)
+		self.assertEqual(invoice.posting_date, "2026-09-30")
+		self.assertEqual(invoice.conversion_rate, 1.5)
+		self.assertEqual(events, [("totals", 1.5), "read", "terms"])
+		self.bridge.insert.assert_called_once_with(invoice, ignore_permissions=True)
+
+	def test_legacy_payment_schedule_totals_keep_native_currency_and_advance_semantics(self):
+		party_module = types.ModuleType("erpnext.accounts.party")
+		party_module.get_party_account_currency = Mock(return_value="USD")
+		cases = [
+			({}, (120.0, 180.0)),
+			({"rounded_total": 0, "base_rounded_total": 0}, (120.25, 180.375)),
+			({"write_off_amount": 0.5, "base_write_off_amount": 0.75}, (119.5, 179.25)),
+			({"party_account_currency": "CAD", "total_advance": 30}, (100.0, 150.0)),
+			({"party_account_currency": "USD", "total_advance": 30}, (90.0, 135.0)),
+			({"party_account_currency": None, "total_advance": 30}, (90.0, 135.0)),
+		]
+		with patch.dict(sys.modules, {party_module.__name__: party_module}):
+			for changes, expected in cases:
+				with self.subTest(changes=changes):
+					invoice = Row(
+						doctype="Sales Invoice",
+						company="Nexgen",
+						party_account_currency="USD",
+						company_currency="CAD",
+						conversion_rate=1.5,
+						grand_total=120.25,
+						base_grand_total=180.375,
+						rounded_total=120,
+						base_rounded_total=180,
+						write_off_amount=0,
+						base_write_off_amount=0,
+						total_advance=0,
+						get_party=Mock(return_value=("Customer", "Customer A")),
+						precision=lambda field: 2,
+					)
+					invoice.update(changes)
+					self.assertEqual(self.B._payment_schedule_totals(invoice), expected)
+		party_module.get_party_account_currency.assert_called_once_with("Customer", "Customer A", "Nexgen")
+
+	def test_legacy_company_currency_property_controls_advance_conversion(self):
+		class LegacyInvoice(Row):
+			@property
+			def company_currency(self):
+				return "CAD"
+
+		invoice = LegacyInvoice(
+			doctype="Sales Invoice",
+			party_account_currency="CAD",
+			conversion_rate=1.5,
+			grand_total=120,
+			base_grand_total=180,
+			total_advance=30,
+			precision=lambda field: 2,
+		)
+		self.assertIsNone(invoice.get("company_currency"))
+		self.assertEqual(self.B._payment_schedule_totals(invoice), (100.0, 150.0))
+
 	def test_repeated_invoice_creation_returns_existing_under_lock(self):
 		run = self.run_doc()
 		events = []

@@ -5,6 +5,7 @@ import frappe
 from nexgen_msp.api.internal.endpoints import v1
 from nexgen_msp.api.internal.services.requested_client_user_service import RequestedClientUserService
 from nexgen_msp.api.internal.services.requested_device_service import RequestedDeviceService
+from nexgen_msp.utils.errors import NotFoundError
 from nexgen_msp.utils.errors import ValidationError as Refused
 
 from .test_requested_execution import RequestedWorkCase
@@ -12,6 +13,7 @@ from .writer_case import LINE, REQUESTED_CLIENT_USER, REQUESTED_DEVICE
 
 REFUSAL = "This requested target belongs to a request that is not being carried out."
 CLOSED = ("Draft", "Awaiting Customer Approval", "Submitted", "Rejected", "Cancelled", "Completed")
+PRIVATE = ("Draft", "Awaiting Customer Approval")
 
 
 class TestResolutionFollowsTheRequest(RequestedWorkCase):
@@ -55,6 +57,13 @@ class TestResolutionFollowsTheRequest(RequestedWorkCase):
 		self.assertEqual(caught.exception.message, REFUSAL)
 		self.assertEqual(caught.exception.code, "REQUEST_NOT_IN_PROGRESS")
 
+	def hidden(self, fn):
+		with self.assertRaises(NotFoundError) as caught:
+			self.as_tech(fn)
+
+		self.assertEqual(caught.exception.code, "NOT_FOUND")
+		self.assertEqual(caught.exception.http_status_code, 404)
+
 	def untouched(self):
 		self.assertEqual(frappe.db.get_value(REQUESTED_CLIENT_USER, self.rcu, "status"), "Open")
 		self.assertEqual(frappe.db.get_value(REQUESTED_DEVICE, self.rdev, "status"), "Open")
@@ -65,14 +74,15 @@ class TestResolutionFollowsTheRequest(RequestedWorkCase):
 			self.status(status)
 
 			with self.subTest(status=status):
-				self.refused(lambda: RequestedClientUserService.resolve_create(self.rcu))
-				self.refused(lambda: RequestedClientUserService.resolve_existing(self.rcu, self.franck))
-				self.refused(lambda: RequestedClientUserService.cancel(self.rcu, "No"))
-				self.refused(lambda: RequestedDeviceService.resolve_existing(self.rdev, self.shelf))
-				self.refused(
+				refused = self.hidden if status in PRIVATE else self.refused
+				refused(lambda: RequestedClientUserService.resolve_create(self.rcu))
+				refused(lambda: RequestedClientUserService.resolve_existing(self.rcu, self.franck))
+				refused(lambda: RequestedClientUserService.cancel(self.rcu, "No"))
+				refused(lambda: RequestedDeviceService.resolve_existing(self.rdev, self.shelf))
+				refused(
 					lambda: RequestedDeviceService.resolve_new(self.rdev, {"hostname": f"ZZG{self.tag[:4]}"})
 				)
-				self.refused(lambda: RequestedDeviceService.cancel(self.rdev, "No"))
+				refused(lambda: RequestedDeviceService.cancel(self.rdev, "No"))
 				self.untouched()
 
 		self.assertIsNone(frappe.db.get_value("MSP Managed Device", self.shelf, "assigned_client_user"))
@@ -99,10 +109,11 @@ class TestResolutionFollowsTheRequest(RequestedWorkCase):
 			self.status(status)
 
 			with self.subTest(status=status):
-				self.refused(
+				refused = self.hidden if status in PRIVATE else self.refused
+				refused(
 					lambda: RequestedClientUserService.mark_reviewed(self.rcu, {"email": "x@example.invalid"})
 				)
-				self.refused(lambda: RequestedDeviceService.mark_reviewed(self.rdev, {"hostname": "zz-x"}))
+				refused(lambda: RequestedDeviceService.mark_reviewed(self.rdev, {"hostname": "zz-x"}))
 
 		self.assertFalse(frappe.db.get_value(REQUESTED_CLIENT_USER, self.rcu, "reviewed_at"))
 		self.assertFalse(frappe.db.get_value(REQUESTED_DEVICE, self.rdev, "reviewed_at"))

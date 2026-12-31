@@ -94,6 +94,17 @@ jobs:
           sudo apt-get install -y mariadb-client libmariadb-dev
           npm install --global yarn@1.22.22
           pip install frappe-bench
+      - name: Install the invoice PDF renderer
+        run: |
+          # Match Frappe version-16's native CI renderer. A browser on the runner
+          # cannot replace the wkhtmltopdf binary used by frappe.utils.pdf.get_pdf.
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
+            https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6.1-2/wkhtmltox_0.12.6.1-2.jammy_amd64.deb \
+            --output "$RUNNER_TEMP/wkhtmltox.deb"
+          dpkg-deb -x "$RUNNER_TEMP/wkhtmltox.deb" "$RUNNER_TEMP/wkhtmltox"
+          sudo install "$RUNNER_TEMP/wkhtmltox/usr/local/bin/wkhtmltopdf" /usr/local/bin/
+          wkhtmltopdf --version
+          test "$(wkhtmltopdf --version)" = 'wkhtmltopdf 0.12.6.1 (with patched qt)'
       - name: Initialize the supported Frappe branch
         run: bench init --frappe-branch "$FRAPPE_BRANCH" --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
       - name: Install ERPNext before MSP

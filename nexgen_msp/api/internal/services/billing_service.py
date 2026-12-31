@@ -2809,10 +2809,60 @@ class BillingService:
 
 		if conversion_rate:
 			invoice.conversion_rate = flt(conversion_rate)
+			invoice.calculate_taxes_and_totals()
+
+		# ERPNext's order mapper excludes payment_terms_template unless its
+		# global automatic-fetch setting is enabled. This new MSP invoice must
+		# carry the terms already chosen on its order, including installments
+		# and fixed dates. Use the native transfer so date rules and advance /
+		# currency amounts retain ERPNext's semantics. Existing invoice edits
+		# are still preserved by submit_invoice; this runs only at creation.
+		if order.get("payment_terms_template") or order.get("payment_schedule"):
+			grand_total, base_grand_total = BillingService._payment_schedule_totals(invoice)
+			invoice.fetch_payment_terms_from_order(
+				order.name,
+				"Sales Order",
+				grand_total,
+				base_grand_total,
+				automatically_fetch_payment_terms=True,
+			)
 
 		return erpnext_bridge.insert(
 			AccountingDimensionService.stamp(invoice, dimensions), ignore_permissions=True
 		)
+
+	@staticmethod
+	def _payment_schedule_totals(invoice):
+		"""Read native schedule totals across the supported ERPNext 16 range."""
+		native = getattr(invoice, "get_payment_schedule_grand_totals", None)
+		if callable(native):
+			return native()
+
+		# ERPNext 16.0.0 computes these inline in AccountsController's
+		# set_payment_schedule/validate_payment_schedule_amount. Preserve its
+		# rounded-total, write-off and advance-currency rules on those releases.
+		party_currency = invoice.get("party_account_currency")
+		if not party_currency:
+			party_type, party = invoice.get_party()
+			if party_type and party:
+				from erpnext.accounts.party import get_party_account_currency
+
+				party_currency = get_party_account_currency(party_type, party, invoice.company)
+		base_total = flt(invoice.get("base_rounded_total") or invoice.get("base_grand_total"))
+		total = flt(invoice.get("rounded_total") or invoice.get("grand_total"))
+		if invoice.doctype in ("Sales Invoice", "Purchase Invoice"):
+			base_total -= flt(invoice.get("base_write_off_amount"))
+			total -= flt(invoice.get("write_off_amount"))
+		if invoice.get("total_advance"):
+			if party_currency == invoice.company_currency:
+				base_total -= invoice.get("total_advance")
+				total = flt(base_total / invoice.get("conversion_rate"), invoice.precision("grand_total"))
+			else:
+				total -= invoice.get("total_advance")
+				base_total = flt(
+					total * invoice.get("conversion_rate"), invoice.precision("base_grand_total")
+				)
+		return total, base_total
 
 	@staticmethod
 	def _period_label(doc):

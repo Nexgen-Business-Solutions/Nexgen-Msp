@@ -361,8 +361,13 @@ class TestTwoStretchesOfOneLine(AdvanceCase):
 		written = frappe.parse_json(doc.lines[0].billable_segments_json or "[]")
 
 		self.assertEqual(
-			[(part["from"], part["to"]) for part in written],
+			[(part["from"], part["to"]) for part in written if "from" in part and "to" in part],
 			[("2026-09-25", "2026-09-26"), ("2026-09-29", "2026-09-30")],
+		)
+		original = frappe.get_doc("MSP Billing Run", run).lines[0]
+		self.assertEqual(BillingService._credit_source(doc.lines[0]), original.name)
+		self.assertEqual(
+			BillingService._invoice_item_of(doc.lines[0]), BillingService._invoice_item_of(original)
 		)
 
 	def test_and_those_six_days_cannot_be_credited_again(self):

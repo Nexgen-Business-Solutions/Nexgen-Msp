@@ -1461,8 +1461,9 @@ class PortalService:
 		pending = PortalService._pending_holder_request(device, ignore)
 
 		if pending:
+			label = request_intents._conflict_request_label(pending, customer)
 			raise ValidationError(
-				f"This Device already has a pending holder change in request {pending}.",
+				f"This Device already has a pending holder change in {label}.",
 				"DEVICE_REQUEST_CONFLICT",
 			)
 

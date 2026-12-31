@@ -200,9 +200,28 @@ class TestWhatCameOffEachLine(PrintCase):
 class TestTheTotalIsTheDocumentsOwn(PrintCase):
 	def test_a_part_month_a_tax_and_a_discount_on_the_invoice_still_add_up(self):
 		service = self.offering("PMIX")
+		company = frappe.defaults.get_global_default("company")
 		account = frappe.db.get_value(
-			"Account", {"account_type": "Tax", "is_group": 0, "disabled": 0}, "name"
-		) or frappe.db.get_value("Account", {"is_group": 0, "disabled": 0}, "name")
+			"Account", {"company": company, "account_type": "Tax", "is_group": 0, "disabled": 0}, "name"
+		)
+		if not account:
+			parent = frappe.db.get_value(
+				"Account",
+				{"company": company, "root_type": "Liability", "is_group": 1, "disabled": 0},
+				"name",
+			)
+			self.assertTrue(parent, "the synthetic company needs a liability group for its tax account")
+			tax = frappe.get_doc(
+				{
+					"doctype": "Account",
+					"account_name": f"ZZTEST Print VAT {self.tag}",
+					"company": company,
+					"parent_account": parent,
+					"account_type": "Tax",
+					"is_group": 0,
+				}
+			).insert(ignore_permissions=True)
+			account = self.track("Account", tax.name)
 		doc = self.invoice(
 			[
 				{
@@ -438,7 +457,7 @@ class TestTheStandingSurvivesTheRenderer(PrintCase):
 	"""
 
 	CANCELLED_SETTING = "allow_print_for_cancelled"
-	RENDERERS = ("wkhtmltopdf", "chromium", "chromium-browser", "google-chrome", "chrome")
+	RENDERERS = ("wkhtmltopdf",)
 
 	def setUp(self):
 		super().setUp()
@@ -457,9 +476,8 @@ class TestTheStandingSurvivesTheRenderer(PrintCase):
 
 		if not found:
 			self.skipTest(
-				"No PDF renderer is installed on this bench "
-				f"({', '.join(self.RENDERERS)}): the printed HTML is covered by the tests "
-				"above, and the PDF itself cannot be produced here."
+				"wkhtmltopdf, required by frappe.utils.pdf.get_pdf, is not installed on this bench: "
+				"the printed HTML is covered above, but the native PDF cannot be produced here."
 			)
 
 		return found

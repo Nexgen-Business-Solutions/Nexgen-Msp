@@ -20,24 +20,29 @@ if [ ! -d /src/.git ]; then
     exit 2
 fi
 
-# Semgrep checks out the baseline during a differential scan. Copy both source
-# and Git data so those writes never touch the runner's read-only source mount.
-# Plain -R avoids ownership-preservation operations with all capabilities dropped.
-mkdir /tmp/msp-semgrep-source
-cp -R /src/. /tmp/msp-semgrep-source/
-cd /tmp/msp-semgrep-source
-git config --global --add safe.directory /tmp/msp-semgrep-source
-
-actual_head=$(git rev-parse --verify 'HEAD^{commit}')
-actual_base=$(git rev-parse --verify "${MSP_BASE_SHA}^{commit}")
+# Validate the mounted checkout before cloning, so a fresh clone cannot conceal
+# tracked edits or untracked source. Ignored tool caches are not scan inputs.
+git config --global --add safe.directory /src
+actual_head=$(git -C /src rev-parse --verify 'HEAD^{commit}')
+actual_base=$(git -C /src rev-parse --verify "${MSP_BASE_SHA}^{commit}")
 if [ "$actual_head" != "$MSP_HEAD_SHA" ] || [ "$actual_base" != "$MSP_BASE_SHA" ]; then
     printf '%s\n' 'The offline checkout does not match the PR revision metadata.' >&2
     exit 2
 fi
-if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+source_status=$(git --no-optional-locks -C /src status --porcelain --untracked-files=all)
+if [ -n "$source_status" ]; then
     printf '%s\n' 'The scanner checkout must be clean before comparing revisions.' >&2
     exit 2
 fi
+
+# Semgrep writes a baseline checkout during a differential scan. A local clone
+# retains Git history and committed source without reading restrictive ignored
+# files such as pre-commit's .ruff_cache. No hardlinks or writes reach /src.
+git clone --quiet --no-hardlinks --no-checkout /src /tmp/msp-semgrep-source
+cd /tmp/msp-semgrep-source
+git config --global --add safe.directory /tmp/msp-semgrep-source
+git checkout --quiet --detach "$MSP_HEAD_SHA"
+
 baseline=$(git merge-base "$MSP_BASE_SHA" "$MSP_HEAD_SHA")
 if [ "$baseline" = "$MSP_HEAD_SHA" ]; then
     printf '%s\n' 'The PR head cannot be its own scan baseline.' >&2

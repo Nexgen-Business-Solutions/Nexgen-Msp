@@ -58,6 +58,12 @@ def configure_accounting():
 	settings = frappe.get_single("MSP Invoice Settings")
 	settings.default_cost_center = company.cost_center
 	settings.save(ignore_permissions=True)
+	# Split service rates and invoice print fixtures legitimately use multiple
+	# rows for one Item. Enable ERPNext's documented selling configuration on
+	# this guarded disposable site; production settings remain untouched.
+	selling = frappe.get_single("Selling Settings")
+	selling.allow_multiple_items = 1
+	selling.save(ignore_permissions=True)
 	frappe.db.commit()
 
 	return {
@@ -67,5 +73,6 @@ def configure_accounting():
 		"selling_price_list": price_list.name,
 		"native_quantity_precision": quantity_precision,
 		"currency_precision": 2,
+		"allow_multiple_items": bool(cint(selling.allow_multiple_items)),
 		"mute_emails": bool(cint(frappe.conf.mute_emails)),
 	}

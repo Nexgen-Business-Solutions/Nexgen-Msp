@@ -1872,6 +1872,7 @@ class TestWhatAChangeOwesBack(CompanyBillingCase):
 		self.assertEqual(len(mine), 1, mine)
 		self.assertAlmostEqual(flt(mine[0]["amount"]), round(expected, 2), places=1)
 
+	@native_quantity_precision(6)
 	def test_a_partial_credit_leaves_the_rest_paid_for(self):
 		"""F33-H4: a credit is money back, not a day struck off the calendar.
 
@@ -1913,6 +1914,7 @@ class TestWhatAChangeOwesBack(CompanyBillingCase):
 			f"five units are still paid for over those days: {[(flt(r.quantity), flt(r.billable_months)) for r in rows]}",
 		)
 
+	@native_quantity_precision(6)
 	def test_the_same_partial_credit_cannot_be_given_twice(self):
 		"""F33-08: months left on a line is not the same question as money still owed.
 
@@ -2011,6 +2013,7 @@ class TestWhatAChangeOwesBack(CompanyBillingCase):
 			"and each piece keeps the days it is worth",
 		)
 
+	@native_quantity_precision(6)
 	def test_the_proposal_the_stored_line_and_the_return_all_say_the_same_money(self):
 		"""One number, carried through three places without being rounded on the way.
 

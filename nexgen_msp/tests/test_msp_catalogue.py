@@ -491,12 +491,17 @@ class TestTheBillingUnitOnAnInvoice(CatalogueCase):
 	"""The unit the spec says to prove: a non-Month Item billed in Months, factor 1."""
 
 	def invoice(self, item, qty):
-		company = frappe.db.get_value("Company", {}, "name")
+		company = frappe.defaults.get_global_default("company")
+		currency, receivable = frappe.db.get_value(
+			"Company", company, ["default_currency", "default_receivable_account"]
+		)
 		doc = frappe.get_doc(
 			{
 				"doctype": "Sales Invoice",
 				"customer": self.customer,
 				"company": company,
+				"currency": currency,
+				"debit_to": receivable,
 				"due_date": frappe.utils.today(),
 				"items": [
 					{"item_code": item, "qty": qty, "uom": "Month", "conversion_factor": 1, "rate": 20}

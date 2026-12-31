@@ -164,3 +164,28 @@ class TestAnInvoiceReallyReachesTheLedger(BillingHistoryCase):
 			getdate(invoice.payment_schedule[0].due_date),
 			add_days(getdate(invoice.posting_date), 30),
 		)
+
+	def test_new_invoice_preserves_the_orders_explicit_fixed_date_installments(self):
+		service = self.offering("BOUNDTERMS")
+		dates = [add_days(getdate(self.today), days) for days in (35, 65)]
+		order = frappe.get_doc(
+			{
+				"doctype": "Sales Order",
+				"company": frappe.defaults.get_global_default("company"),
+				"customer": self.customer,
+				"order_type": "Sales",
+				"transaction_date": self.today,
+				"delivery_date": self.today,
+				"items": [{"item_code": service, "qty": 1, "uom": "Month", "rate": 20}],
+				"payment_schedule": [{"invoice_portion": 50, "due_date": due_date} for due_date in dates],
+			}
+		)
+		erpnext_bridge.insert(order, ignore_permissions=True)
+		self.track("Sales Order", order.name)
+		erpnext_bridge.submit(order)
+		invoice = BillingService._invoice_from_order(order, 1)
+		self.track("Sales Invoice", invoice.name)
+		invoice.reload()
+		self.assertEqual([getdate(row.due_date) for row in invoice.payment_schedule], dates)
+		self.assertEqual([row.invoice_portion for row in invoice.payment_schedule], [50, 50])
+		self.assertEqual(sum(row.payment_amount for row in invoice.payment_schedule), invoice.grand_total)

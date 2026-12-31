@@ -550,18 +550,15 @@ class TestACreditGivesBackWhatWasTaken(CreditCase):
 
 	def test_the_credit_carries_the_discount_the_charge_was_given(self):
 		first = self.billed_ahead()
-		run = self.charge()
-		frappe.db.set_value("MSP Billing Run Line", {"parent": run}, "discount_percent", 20)
-		frappe.db.set_value(
-			"MSP Billing Run Line",
-			{"parent": run},
-			"amount",
-			flt(
-				frappe.db.get_value("MSP Billing Run Line", {"parent": run}, "gross_amount") * 0.8,
-				2,
-			),
+		run = self.drawn(start=self.START, end=self.END)
+		BillingService.set_line_discount(name=run, service_assignment=first, discount_percent=20)
+		BillingService.finalise(run)
+		BillingService.submit_invoice(name=run, notify=0)
+		invoice = frappe.get_doc(
+			"Sales Invoice", frappe.db.get_value("MSP Billing Run", run, "sales_invoice")
 		)
-		frappe.db.commit()
+		self.assertEqual(flt(invoice.items[0].discount_percentage), 20)
+		self.assertEqual(flt(invoice.items[0].rate), self.RATE * 0.8)
 
 		made = wizard.create(
 			kind="credit_note",
@@ -957,9 +954,16 @@ class TestACreditAnswersTheLineItWasBilledOn(CreditCase):
 
 		self.assertTrue(line.billable_segments_json)
 		self.assertEqual(
-			frappe.parse_json(line.billable_segments_json),
+			[
+				part
+				for part in frappe.parse_json(line.billable_segments_json)
+				if "from" in part and "to" in part
+			],
 			[{"from": "2026-09-05", "to": "2026-09-13"}],
 		)
+		original = frappe.get_doc("MSP Billing Run", run).lines[0]
+		self.assertEqual(BillingService._credit_source(line), original.name)
+		self.assertEqual(BillingService._invoice_item_of(line), BillingService._invoice_item_of(original))
 
 
 class TestOnlyTheFigureThatWasReviewedIsWritten(CreditCase):
@@ -1221,9 +1225,16 @@ class TestWhatIsLeftEitherSideOfACredit(CreditCase):
 		line = frappe.get_doc("MSP Billing Run", rest["run"]).lines[0]
 
 		self.assertEqual(
-			frappe.parse_json(line.billable_segments_json),
+			[
+				part
+				for part in frappe.parse_json(line.billable_segments_json)
+				if "from" in part and "to" in part
+			],
 			[{"from": "2026-09-25", "to": "2026-09-26"}, {"from": "2026-09-29", "to": "2026-09-30"}],
 		)
+		original = frappe.get_doc("MSP Billing Run", run).lines[0]
+		self.assertEqual(BillingService._credit_source(line), original.name)
+		self.assertEqual(BillingService._invoice_item_of(line), BillingService._invoice_item_of(original))
 
 	def test_nothing_is_proposed_once_both_sides_are_back(self):
 		first = self.billed_ahead()
